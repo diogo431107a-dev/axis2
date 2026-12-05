@@ -1,0 +1,124 @@
+// The middleware against a stand-in for accounts that answers what the real one does.
+import assert from "node:assert/strict";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
+import { after, before, test } from "node:test";
+import { accountsAuth, watchDeletedUsers } from "./server.ts";
+
+let fake: Server;
+let fakeUrl: string;
+const deleted = [
+  { seq: 1, id: "u-1", deletedAt: 1 },
+  { seq: 2, id: "u-2", deletedAt: 2 },
+  { seq: 3, id: "u-3", deletedAt: 3 },
+];
+let whoamiModule: string | null = null;
+
+before(async () => {
+  fake = createServer((req, res) => {
+    const url = new URL(req.url ?? "/", "http://x");
+    const json = (status: number, body: unknown) => {
+      res.writeHead(status, { "content-type": "application/json" });
+      res.end(JSON.stringify(body));
+    };
+    if (url.pathname === "/whoami") {
+      whoamiModule = url.searchParams.get("module");
+      const cookie = req.headers.cookie ?? "";
+      if (cookie.includes("axis2_session=ok"))
+        return json(200, { id: "u-9", username: "ana", name: "Ana", expiresAt: 1 });
+      if (cookie.includes("axis2_session=free")) return json(403, { error: "No access", noAccess: true });
+      return json(401, { error: "Not signed in" });
+    }
+    if (url.pathname === "/internal/deleted") {
+      const afterSeq = Number(url.searchParams.get("after"));
+      const page = deleted.filter((d) => d.seq > afterSeq).slice(0, 2);
+      return json(200, { deleted: page, last: page.at(-1)?.seq ?? afterSeq });
+    }
+    json(404, {});
+  });
+  await new Promise<void>((resolve) => fake.listen(0, "127.0.0.1", resolve));
+  fakeUrl = `http://127.0.0.1:${(fake.address() as AddressInfo).port}`;
+});
+after(() => new Promise<void>((resolve) => fake.close(() => resolve())));
+
+/** Runs a middleware against a fake request; returns the status and body, or "next". */
+async function run(
+  mw: (req: IncomingMessage, res: ServerResponse, next: () => void) => void | Promise<void>,
+  headers: Record<string, string>,
+  method = "GET",
+): Promise<{ status: number; body: unknown } | "next"> {
+  const req = { headers, method } as unknown as IncomingMessage;
+  let out: { status: number; body: unknown } | "next" = "next";
+  const res = {
+    statusCode: 200,
+    setHeader() {},
+    end(text: string) {
+      out = { status: this.statusCode, body: JSON.parse(text) };
+    },
+  } as unknown as ServerResponse;
+  await mw(req, res, () => {});
+  return out;
+}
+
+test("requireUser lets a signed-in user through and names the module", async () => {
+  const auth = accountsAuth({ internalUrl: fakeUrl, publicUrl: "https://acc.test", module: "calendar" });
+  const req = { headers: { cookie: "axis2_session=ok" }, method: "GET" } as unknown as IncomingMessage;
+  let passed = false;
+  await auth.requireUser(req, {} as ServerResponse, () => {
+    passed = true;
+  });
+  assert.equal(passed, true);
+  assert.equal(whoamiModule, "calendar");
+  assert.deepEqual(auth.user(req), { id: "u-9", username: "ana", name: "Ana" });
+});
+
+test("requireUser answers 401 with where to sign in, and marks a plan without the module", async () => {
+  const auth = accountsAuth({ internalUrl: fakeUrl, publicUrl: "https://acc.test", module: "calendar" });
+  assert.deepEqual(await run(auth.requireUser, {}), {
+    status: 401,
+    body: { error: "Not signed in", loginUrl: "https://acc.test" },
+  });
+  assert.deepEqual(await run(auth.requireUser, { cookie: "axis2_session=free" }), {
+    status: 401,
+    body: { error: "No access to this module", loginUrl: "https://acc.test", noAccess: true },
+  });
+});
+
+test("requireUser answers 503 when accounts can't be reached", async () => {
+  const auth = accountsAuth({ internalUrl: "http://127.0.0.1:1", module: "calendar", timeoutMs: 500 });
+  const out = await run(auth.requireUser, { cookie: "axis2_session=ok" });
+  assert.equal(out === "next" ? 0 : out.status, 503);
+});
+
+test("sameOriginWrites refuses foreign origins and non-JSON bodies", async () => {
+  const auth = accountsAuth({ internalUrl: fakeUrl, module: "calendar" });
+  const own = { host: "cal.test", origin: "https://cal.test", "content-type": "application/json" };
+  assert.equal(await run(auth.sameOriginWrites, own, "POST"), "next");
+  assert.equal(await run(auth.sameOriginWrites, { host: "cal.test" }, "GET"), "next");
+  const foreign = await run(auth.sameOriginWrites, { ...own, origin: "https://evil.test" }, "POST");
+  assert.equal(foreign === "next" ? 0 : foreign.status, 403);
+  const form = await run(auth.sameOriginWrites, { ...own, "content-type": "text/plain" }, "POST");
+  assert.equal(form === "next" ? 0 : form.status, 415);
+});
+
+test("watchDeletedUsers hands over every deleted id, page by page, from the saved seq on", async () => {
+  let saved = 1;
+  const got: string[] = [];
+  const watcher = watchDeletedUsers({
+    internalUrl: fakeUrl,
+    lastSeq: () => saved,
+    onDeleted: (ids, seq) => {
+      got.push(...ids);
+      saved = seq;
+    },
+  });
+  try {
+    // The first check runs at once; this one finds nothing new after it.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.deepEqual(got, ["u-2", "u-3"]);
+    assert.equal(saved, 3);
+    assert.equal(await watcher.check(), 0);
+  } finally {
+    watcher.stop();
+  }
+});

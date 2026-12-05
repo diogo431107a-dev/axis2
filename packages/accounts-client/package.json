@@ -1,0 +1,32 @@
+{
+  "name": "@axis2/accounts-client",
+  "version": "0.0.0",
+  "private": true,
+  "description": "How a module of Axis 2 learns who is signed in to accounts",
+  "type": "module",
+  "engines": {
+    "node": ">=24.11"
+  },
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    "./server": {
+      "development": "./src/server.ts",
+      "default": "./dist/server.js"
+    },
+    "./browser": {
+      "development": "./src/browser.ts",
+      "default": "./dist/browser.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b",
+    "test": "node --test \"src/**/*.test.ts\""
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}

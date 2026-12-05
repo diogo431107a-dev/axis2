@@ -1,0 +1,174 @@
+// Server side: Node.js middleware (Express- and Connect-compatible) that asks accounts who is
+// signed in. It forwards the browser's cookie to accounts' GET /whoami on every request, so
+// signing out in accounts signs the user out of every module at once.
+import type { IncomingMessage, ServerResponse } from "node:http";
+
+export interface AccountsUser {
+  /** Never changes. Store this as the owner of a module's data, never the username or name. */
+  id: string;
+  /** Unique, but may change. For showing, not for storing. */
+  username: string;
+  /** Display name. It can change at any time. */
+  name: string;
+}
+
+export interface AccountsOptions {
+  /** Where this server reaches accounts. Default: $ACCOUNTS_INTERNAL_URL, else http://127.0.0.1:4000. */
+  internalUrl?: string;
+  /** Where browsers reach accounts to sign in. Default: $ACCOUNTS_PUBLIC_URL, else http://127.0.0.1:4000. */
+  publicUrl?: string;
+  /** How long to wait for accounts before answering 503. Default: 5000. */
+  timeoutMs?: number;
+  /**
+   * This module's name in deploy/modules.conf, which accounts checks against the user's plan.
+   * Default: $AXIS_MODULE (written by deploy/install.sh), else the package name pnpm sets when
+   * running a script.
+   */
+  module?: string;
+}
+
+type Next = (err?: unknown) => void;
+export type Middleware = (req: IncomingMessage, res: ServerResponse, next: Next) => void | Promise<void>;
+export type Handler = (req: IncomingMessage, res: ServerResponse) => void;
+
+const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+const BODY_METHODS = new Set(["POST", "PUT", "PATCH"]);
+
+function sendJson(res: ServerResponse, status: number, body: unknown): void {
+  res.statusCode = status;
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.setHeader("Cache-Control", "no-store");
+  res.end(JSON.stringify(body));
+}
+
+const defaultUrl = (value: string | undefined) => value ?? "http://127.0.0.1:4000";
+
+export function accountsAuth(options: AccountsOptions = {}) {
+  const internalUrl = options.internalUrl ?? defaultUrl(process.env.ACCOUNTS_INTERNAL_URL);
+  const publicUrl = options.publicUrl ?? defaultUrl(process.env.ACCOUNTS_PUBLIC_URL);
+  const timeoutMs = options.timeoutMs ?? 5000;
+  const moduleName = (options.module ?? process.env.AXIS_MODULE ?? process.env.npm_package_name ?? "").trim();
+  if (!moduleName) throw new Error("accountsAuth() needs the module's name: options.module or $AXIS_MODULE.");
+  const whoami = new URL("/whoami", internalUrl);
+  whoami.searchParams.set("module", moduleName);
+  const users = new WeakMap<IncomingMessage, AccountsUser>();
+
+  /**
+   * Answers 401 { error, loginUrl } unless someone is signed in whose plan includes this module.
+   * Then user(req) returns them. The browser helper (./browser) turns that 401 into a trip to
+   * accounts, which signs them in, or shows a signed-in user without access how to get it.
+   */
+  const requireUser: Middleware = async (req, res, next) => {
+    let r: Response;
+    try {
+      r = await fetch(whoami, {
+        headers: { cookie: req.headers.cookie ?? "" },
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch (err) {
+      console.error("accounts unreachable:", err instanceof Error ? err.message : err);
+      return sendJson(res, 503, { error: "Sign-in service unavailable" });
+    }
+    if (r.status === 401) return sendJson(res, 401, { error: "Not signed in", loginUrl: publicUrl });
+    if (r.status === 403) {
+      // Signed in, but not on a plan that includes this module. Sending the page to accounts
+      // shows them the plans page instead of signing them in again.
+      return sendJson(res, 401, { error: "No access to this module", loginUrl: publicUrl, noAccess: true });
+    }
+    const body = r.ok ? ((await r.json().catch(() => null)) as Partial<AccountsUser> | null) : null;
+    if (typeof body?.id !== "string" || typeof body.username !== "string" || typeof body.name !== "string") {
+      console.error(`accounts /whoami answered ${r.status} without a user`);
+      return sendJson(res, 503, { error: "Sign-in service unavailable" });
+    }
+    users.set(req, { id: body.id, username: body.username, name: body.name });
+    next();
+  };
+
+  /**
+   * The accounts cookie is sent by every sibling subdomain, so writes must come from this
+   * module's own pages: a foreign Origin is refused, and bodies must be JSON, which needs a
+   * CORS preflight that is never granted.
+   */
+  const sameOriginWrites: Middleware = (req, res, next) => {
+    const method = req.method ?? "GET";
+    if (READ_METHODS.has(method)) return next();
+    const origin = req.headers.origin;
+    if (origin) {
+      let host: string | undefined;
+      try {
+        host = new URL(origin).host;
+      } catch {
+        // malformed: treat as foreign
+      }
+      if (host !== req.headers.host) return sendJson(res, 403, { error: "Cross-origin request refused" });
+    }
+    const type = req.headers["content-type"]?.split(";")[0]?.trim().toLowerCase();
+    if (BODY_METHODS.has(method) && type !== "application/json") {
+      return sendJson(res, 415, { error: "Expected application/json" });
+    }
+    next();
+  };
+
+  /** The signed-in user. Only valid in handlers that run after requireUser. */
+  function user(req: IncomingMessage): AccountsUser {
+    const found = users.get(req);
+    if (!found) throw new Error("user(req) called on a route that requireUser doesn't cover");
+    return found;
+  }
+
+  /** GET /api/me: the signed-in user, and where they manage their account. */
+  const me: Handler = (req, res) => sendJson(res, 200, { ...user(req), accountUrl: publicUrl });
+
+  return { requireUser, sameOriginWrites, user, me, publicUrl, internalUrl };
+}
+
+export interface DeletedUsersOptions {
+  /** Where this server reaches accounts. Default: $ACCOUNTS_INTERNAL_URL, else http://127.0.0.1:4000. */
+  internalUrl?: string;
+  /** The last `seq` handled, as saved by the module (0 the first time). */
+  lastSeq: () => number | Promise<number>;
+  /**
+   * Deletes everything of these users, then saves `seq` as the new lastSeq, ideally in the same
+   * transaction. Called again with the same ids if it throws.
+   */
+  onDeleted: (ids: string[], seq: number) => void | Promise<void>;
+  /** How often to ask. Default: every hour. */
+  intervalMs?: number;
+}
+
+/**
+ * Asks accounts for the users deleted since the module last asked, now and then every hour, and
+ * hands their ids to onDeleted. This is the only way a module learns to delete a user's data.
+ * Returns a function that stops it, and `check`, which asks once (also for tests).
+ */
+export function watchDeletedUsers(options: DeletedUsersOptions): { stop: () => void; check: () => Promise<number> } {
+  const internalUrl = options.internalUrl ?? defaultUrl(process.env.ACCOUNTS_INTERNAL_URL);
+
+  /** Asks until accounts has nothing more. Returns how many users were handed over. */
+  async function check(): Promise<number> {
+    let handled = 0;
+    for (;;) {
+      const after = await options.lastSeq();
+      const url = new URL("/internal/deleted", internalUrl);
+      url.searchParams.set("after", String(after));
+      const r = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+      if (!r.ok) throw new Error(`accounts /internal/deleted answered ${r.status}`);
+      const body = (await r.json()) as { deleted: { seq: number; id: string }[]; last: number };
+      if (body.deleted.length === 0) return handled;
+      await options.onDeleted(
+        body.deleted.map((d) => d.id),
+        body.last,
+      );
+      handled += body.deleted.length;
+    }
+  }
+
+  const run = () =>
+    check().catch((err: unknown) =>
+      console.error("Could not ask accounts for deleted users:", err instanceof Error ? err.message : err),
+    );
+  void run();
+  const timer = setInterval(run, options.intervalMs ?? 60 * 60_000);
+  timer.unref();
+  return { stop: () => clearInterval(timer), check };
+}
