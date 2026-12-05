@@ -1,0 +1,29 @@
+{
+  "name": "accounts",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Axis 2 accounts: sign-in, registration, tiers and the admin panel",
+  "type": "module",
+  "engines": {
+    "node": ">=24.11"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b && node server/write-versions.ts",
+    "typecheck": "tsc -b",
+    "test": "node --test \"server/**/*.test.ts\"",
+    "start": "node dist/server/index.js",
+    "dev": "node --env-file=dev.env --watch server/index.ts",
+    "cli": "node --env-file=dev.env server/cli.ts"
+  },
+  "dependencies": {
+    "nodemailer": "^7.0.10"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/nodemailer": "^7.0.3",
+    "typescript": "catalog:"
+  }
+}

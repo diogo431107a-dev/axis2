@@ -1,0 +1,118 @@
+// The accounts database: users, their sessions, the links sent by email, the feed of deleted
+// users for the modules, the apps list's counts and the record of admin actions.
+//
+// One SQLite file in the default rollback-journal mode (no WAL), so a backup is that one file.
+// Every time is a Unix time in milliseconds (INTEGER), compared as numbers.
+import { DatabaseSync } from "node:sqlite";
+import { mkdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+
+/** systemd sets STATE_DIRECTORY (/var/lib/axis2-accounts); locally it falls back to ./data. */
+export function defaultDbFile(): string {
+  return join(process.env.STATE_DIRECTORY ?? "data", "accounts.db");
+}
+
+// Each entry upgrades the schema by one version; PRAGMA user_version records how far we got.
+// Add new steps to the end, never edit old ones.
+const migrations: ((db: DatabaseSync) => void)[] = [
+  // v1
+  (db) => {
+    db.exec(`
+      CREATE TABLE users (
+        id                 TEXT PRIMARY KEY,                     -- random, never changes; what modules store
+        username           TEXT NOT NULL UNIQUE COLLATE NOCASE,  -- lower case, may be changed
+        name               TEXT NOT NULL,                        -- display name
+        email              TEXT NOT NULL UNIQUE COLLATE NOCASE,
+        email_confirmed_at INTEGER,                              -- NULL until the link is followed
+        password_hash      TEXT,                                 -- NULL until a password is set
+        tier               TEXT NOT NULL CHECK (tier IN ('free', '1', '2', '3', 'admin')),
+        created_at         INTEGER NOT NULL
+      );
+
+      CREATE TABLE sessions (
+        token_hash   TEXT PRIMARY KEY,             -- SHA-256 of the cookie value; the value itself is never stored
+        id           TEXT NOT NULL UNIQUE,         -- public handle, for "sign out this device"
+        user_id      TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        csrf         TEXT NOT NULL,                -- token every form of this session must carry
+        remember     INTEGER NOT NULL,             -- 1: "Keep me signed in"
+        created_at   INTEGER NOT NULL,
+        last_seen_at INTEGER NOT NULL,
+        expires_at   INTEGER NOT NULL,             -- the hard limit, however active
+        sudo_until   INTEGER NOT NULL DEFAULT 0,   -- password re-entered for the admin panel until then
+        user_agent   TEXT NOT NULL DEFAULT '',
+        ip           TEXT NOT NULL DEFAULT ''
+      );
+      CREATE INDEX sessions_user ON sessions (user_id);
+
+      -- Links sent by email. Only a hash of the token is kept.
+      CREATE TABLE email_tokens (
+        token_hash TEXT PRIMARY KEY,
+        user_id    TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        purpose    TEXT NOT NULL CHECK (purpose IN ('confirm', 'reset', 'email')),
+        new_email  TEXT,                           -- for purpose 'email'
+        created_at INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL
+      );
+      CREATE INDEX email_tokens_user ON email_tokens (user_id);
+
+      -- Every deleted account, in order. Modules read it (GET /internal/deleted) and delete
+      -- those users' data. Never emptied: a module that was stopped for a month still catches up.
+      CREATE TABLE deleted_users (
+        seq        INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id    TEXT NOT NULL,
+        deleted_at INTEGER NOT NULL
+      );
+
+      -- How often each user opened each module from the apps page, so their most used come first.
+      CREATE TABLE app_visits (
+        user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        module  TEXT NOT NULL,
+        count   INTEGER NOT NULL,
+        PRIMARY KEY (user_id, module)
+      );
+
+      -- What admins did, in the panel or with the server command.
+      CREATE TABLE audit (
+        id     INTEGER PRIMARY KEY AUTOINCREMENT,
+        at     INTEGER NOT NULL,
+        actor  TEXT NOT NULL,                      -- the admin's username, or 'server' for the command
+        action TEXT NOT NULL,
+        target TEXT NOT NULL DEFAULT '',
+        detail TEXT NOT NULL DEFAULT ''
+      );
+    `);
+  },
+];
+
+/** Opens (and creates or upgrades) the database. ":memory:" gives a throwaway one, for tests. */
+export function openDb(file: string = defaultDbFile()): DatabaseSync {
+  if (file !== ":memory:") mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+  const db = new DatabaseSync(file);
+  db.exec("PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
+  const version = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
+  for (let v = version; v < migrations.length; v++) {
+    db.exec("BEGIN");
+    try {
+      migrations[v]!(db);
+      db.exec(`PRAGMA user_version = ${v + 1}`);
+      db.exec("COMMIT");
+    } catch (err) {
+      db.exec("ROLLBACK");
+      throw err;
+    }
+  }
+  return db;
+}
+
+/** Runs fn in one transaction. */
+export function transaction<T>(db: DatabaseSync, fn: () => T): T {
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const result = fn();
+    db.exec("COMMIT");
+    return result;
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
+}

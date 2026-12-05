@@ -1,0 +1,237 @@
+// Sessions: one row per signed-in browser. The cookie holds a random token; the database holds
+// only its SHA-256, so a copy of the database can't be used to sign in.
+import { createHash, randomBytes } from "node:crypto";
+import type { DatabaseSync } from "node:sqlite";
+import { toUser, type User } from "./users.ts";
+
+const HOUR = 60 * 60_000;
+const DAY = 24 * HOUR;
+
+/** "Keep me signed in" unticked: the session ends after this long unused, and after SHORT_MAX at the latest. */
+export const SHORT_IDLE_MS = 12 * HOUR;
+export const SHORT_MAX_MS = 7 * DAY;
+/** "Keep me signed in" ticked: the session ends after this long unused, and after LONG_MAX at the latest. */
+export const LONG_IDLE_MS = 30 * DAY;
+export const LONG_MAX_MS = 90 * DAY;
+/** How long the password re-entered for the admin panel counts. */
+export const SUDO_MS = 15 * 60_000;
+// Use is written down at most this often, so most requests don't write to the database.
+const TOUCH_INTERVAL_MS = 60_000;
+
+export interface Session {
+  id: string;
+  userId: string;
+  csrf: string;
+  remember: boolean;
+  createdAt: number;
+  lastSeenAt: number;
+  expiresAt: number;
+  sudoUntil: number;
+  userAgent: string;
+  ip: string;
+}
+
+interface Row {
+  token_hash: string;
+  id: string;
+  user_id: string;
+  csrf: string;
+  remember: number;
+  created_at: number;
+  last_seen_at: number;
+  expires_at: number;
+  sudo_until: number;
+  user_agent: string;
+  ip: string;
+}
+
+function toSession(r: Row): Session {
+  return {
+    id: r.id,
+    userId: r.user_id,
+    csrf: r.csrf,
+    remember: r.remember === 1,
+    createdAt: r.created_at,
+    lastSeenAt: r.last_seen_at,
+    expiresAt: r.expires_at,
+    sudoUntil: r.sudo_until,
+    userAgent: r.user_agent,
+    ip: r.ip,
+  };
+}
+
+export function hashToken(token: string): string {
+  return createHash("sha256").update(token).digest("base64url");
+}
+
+const idleMs = (s: Pick<Session, "remember">) => (s.remember ? LONG_IDLE_MS : SHORT_IDLE_MS);
+
+/** When the session ends unless it is used again. */
+export function endsAt(s: Session): number {
+  return Math.min(s.lastSeenAt + idleMs(s), s.expiresAt);
+}
+
+export class Sessions {
+  private readonly db: DatabaseSync;
+  private readonly clock: () => number;
+
+  constructor(db: DatabaseSync, clock: () => number = Date.now) {
+    this.db = db;
+    this.clock = clock;
+  }
+
+  create(userId: string, remember: boolean, userAgent: string, ip: string): { token: string; session: Session } {
+    const token = randomBytes(32).toString("base64url");
+    const now = this.clock();
+    const session: Session = {
+      id: randomBytes(9).toString("base64url"),
+      userId,
+      csrf: randomBytes(24).toString("base64url"),
+      remember,
+      createdAt: now,
+      lastSeenAt: now,
+      expiresAt: now + (remember ? LONG_MAX_MS : SHORT_MAX_MS),
+      sudoUntil: 0,
+      userAgent: userAgent.slice(0, 300),
+      ip,
+    };
+    this.db
+      .prepare(
+        `INSERT INTO sessions (token_hash, id, user_id, csrf, remember, created_at, last_seen_at, expires_at, user_agent, ip)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        hashToken(token),
+        session.id,
+        userId,
+        session.csrf,
+        remember ? 1 : 0,
+        now,
+        now,
+        session.expiresAt,
+        session.userAgent,
+        ip,
+      );
+    return { token, session };
+  }
+
+  /** The live session for this cookie value and its user, or null. An ended session is deleted. */
+  get(token: string | undefined): { session: Session; user: User } | null {
+    if (!token) return null;
+    const r = this.db
+      .prepare(
+        `SELECT s.*, u.id AS u_id, u.username, u.name, u.email, u.email_confirmed_at, u.password_hash, u.tier,
+                u.created_at AS u_created_at
+         FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`,
+      )
+      .get(hashToken(token)) as
+      | (Row & {
+          u_id: string;
+          username: string;
+          name: string;
+          email: string;
+          email_confirmed_at: number | null;
+          password_hash: string | null;
+          tier: User["tier"];
+          u_created_at: number;
+        })
+      | undefined;
+    if (!r) return null;
+    const session = toSession(r);
+    if (endsAt(session) <= this.clock()) {
+      this.db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(r.token_hash);
+      return null;
+    }
+    const user = toUser({ ...r, id: r.u_id, created_at: r.u_created_at });
+    return { session, user };
+  }
+
+  /** Records that the session was used, which restarts its idle clock. */
+  touch(session: Session): void {
+    const now = this.clock();
+    if (now - session.lastSeenAt < TOUCH_INTERVAL_MS) return;
+    this.db.prepare("UPDATE sessions SET last_seen_at = ? WHERE id = ?").run(now, session.id);
+    session.lastSeenAt = now;
+  }
+
+  /** Opens the admin panel for SUDO_MS, after the password was entered again. */
+  grantSudo(session: Session): void {
+    session.sudoUntil = this.clock() + SUDO_MS;
+    this.db.prepare("UPDATE sessions SET sudo_until = ? WHERE id = ?").run(session.sudoUntil, session.id);
+  }
+
+  inSudo(session: Session): boolean {
+    return session.sudoUntil > this.clock();
+  }
+
+  forUser(userId: string): Session[] {
+    const now = this.clock();
+    return (
+      this.db
+        .prepare("SELECT * FROM sessions WHERE user_id = ? ORDER BY last_seen_at DESC")
+        .all(userId) as unknown as Row[]
+    )
+      .map(toSession)
+      .filter((s) => endsAt(s) > now);
+  }
+
+  /** Ends one session by its cookie value. */
+  end(token: string | undefined): void {
+    if (token) this.db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(hashToken(token));
+  }
+
+  /** Ends one of a user's sessions by its public id. */
+  endById(userId: string, id: string): boolean {
+    return this.db.prepare("DELETE FROM sessions WHERE user_id = ? AND id = ?").run(userId, id).changes > 0;
+  }
+
+  /** Ends every session of a user, except the one with id `keepId`. Returns how many ended. */
+  endAllForUser(userId: string, keepId?: string): number {
+    return Number(
+      this.db.prepare("DELETE FROM sessions WHERE user_id = ? AND id IS NOT ?").run(userId, keepId ?? null).changes,
+    );
+  }
+
+  /** Deletes ended sessions. */
+  sweep(): number {
+    const now = this.clock();
+    return Number(
+      this.db
+        .prepare(
+          `DELETE FROM sessions WHERE expires_at <= ?1
+             OR (remember = 1 AND last_seen_at + ?2 <= ?1)
+             OR (remember = 0 AND last_seen_at + ?3 <= ?1)`,
+        )
+        .run(now, LONG_IDLE_MS, SHORT_IDLE_MS).changes,
+    );
+  }
+}
+
+/** "Firefox on Windows", roughly, for the list of devices. */
+export function describeDevice(userAgent: string): string {
+  const ua = userAgent;
+  const browser = /Edg\//.test(ua)
+    ? "Edge"
+    : /OPR\/|Opera/.test(ua)
+      ? "Opera"
+      : /Firefox\//.test(ua)
+        ? "Firefox"
+        : /Chrome\//.test(ua)
+          ? "Chrome"
+          : /Safari\//.test(ua)
+            ? "Safari"
+            : "";
+  const os = /Android/.test(ua)
+    ? "Android"
+    : /iPhone|iPad|iPod/.test(ua)
+      ? "iOS"
+      : /Windows/.test(ua)
+        ? "Windows"
+        : /Mac OS X|Macintosh/.test(ua)
+          ? "macOS"
+          : /Linux/.test(ua)
+            ? "Linux"
+            : "";
+  if (browser && os) return `${browser} on ${os}`;
+  return browser || os || "Unknown browser";
+}

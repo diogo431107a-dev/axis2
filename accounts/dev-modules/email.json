@@ -1,0 +1,8 @@
+{
+  "key": "email",
+  "name": "Email (example)",
+  "what": "Email",
+  "about": "An example entry for development: no such module yet.",
+  "url": "http://127.0.0.1:5303",
+  "tier": "free"
+}

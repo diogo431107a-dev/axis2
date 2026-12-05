@@ -1,0 +1,136 @@
+# accounts
+
+The login manager of Axis 2. People register and sign in here; every other module asks it who is signed in, and whether their plan lets them in.
+
+- **Stack:** TypeScript on Node's built-in `http` and `node:sqlite`. One runtime dependency, `nodemailer`, for sending email. Pages are built on the server; Caddy sits in front and handles HTTPS.
+- **Security:**
+  - Passwords are scrypt hashes, with the cost written into each hash. A hash made with an older cost is replaced at the next sign-in.
+  - Session cookies are HttpOnly and SameSite=Lax. The database keeps only a SHA-256 of each token, never the cookie value, and the same goes for the links sent by email.
+  - Every form must come from accounts' own pages (Origin header), and every signed-in form carries the session's CSRF token.
+  - A strict nonce-based Content-Security-Policy. Pages are built with an `html` template tag that escapes everything put into it.
+  - An unknown username takes as long to refuse as a wrong password.
+- **Nothing about users is in the repository.** Accounts live in `accounts.db` on the server.
+
+```
+server/
+  index.ts       starts the server with the settings from the environment
+  app.ts         every route
+  db.ts          the database and its migrations
+  users.ts       accounts, and the rules for usernames, names, emails and passwords
+  sessions.ts    sessions and their lifetimes
+  tokens.ts      the links sent by email
+  tiers.ts       the plans and what each opens
+  modules.ts     the installed modules, read from /etc/axis2/modules.d
+  mail.ts        sending email (SMTP, or the log)
+  password.ts    scrypt hashing
+  throttle.ts    attempt limits
+  html.ts        the escaping template tag
+  cli.ts         the server command (axis2-accounts)
+  views/         the pages and the emails
+deploy/
+  axis2-accounts.service   systemd unit
+  axis2-accounts.caddy     Caddy site
+dev.env          settings for local development (no secrets)
+dev-modules/     example module entries for development
+```
+
+## Run locally
+
+```bash
+pnpm --filter accounts dev                   # http://127.0.0.1:4000
+pnpm --filter accounts cli create-admin      # an admin in ./data/accounts.db
+```
+
+Emails are written to the console instead of being sent (`MAIL_MODE=log`), links included. The apps page shows the example modules in `dev-modules/`.
+
+## The first admin, and getting back in
+
+Admins are made only on the server, with a root shell:
+
+```bash
+sudo axis2-accounts create-admin             # asks for username, name, email and password
+sudo axis2-accounts set-tier <user> admin    # make an existing user an admin (or free, 1, 2, 3)
+sudo axis2-accounts reset-password <user>    # new password, and that user is signed out everywhere
+sudo axis2-accounts list-admins
+```
+
+The command works on the database directly, as the service's own user. It is also the way back in if every admin forgets their password. The admin panel can't make admins, change an admin's plan or delete an admin, so a stolen admin session can't make more admins or lock the others out. Every use of the command is recorded with the panel's actions, as done by `server`.
+
+## Plans
+
+| Plan   | Opens                                                                 |
+| ------ | --------------------------------------------------------------------- |
+| Free   | The modules of tier `free`: the text editor, the calendar and email   |
+| Tier 1 | Free's, and the modules of tier `1`                                   |
+| Tier 2 | Tier 1's, and the modules of tier `2`                                 |
+| Tier 3 | Tier 2's, and the modules of tier `3`                                 |
+| Admin  | Every module, including those of tier `admin`, which nobody else sees |
+
+- A module's tier is the `tier` column of its line in `deploy/modules.conf`. Changing it means reinstalling that module; accounts' code never changes for it.
+- Everyone who registers starts on Free. An admin changes a user's plan in the admin panel. It applies on the user's next request, without signing them out. Lowering a plan deletes nothing: the modules keep the data, and it is there again if the plan is raised.
+
+## Sessions
+
+- **Without "Keep me signed in":** the cookie is forgotten when the browser closes. The session ends after 12 hours unused, and 7 days after signing in at the latest.
+- **With it:** the session ends after 30 days unused, and 90 days after signing in at the latest.
+- Using any module counts as use. The Account page lists every device signed in, and can sign out one or all the others.
+- **What signs people out:**
+  - Changing the password signs out every other device.
+  - A password reset by email signs out every device.
+  - An admin can sign a user out everywhere, and deleting a user does the same.
+- **Attempt limits**, kept in memory, so a restart clears them:
+  - Five wrong passwords from one address make it wait 15 minutes.
+  - One address may ask for five emails an hour (registrations, links sent again, forgotten passwords).
+  - Each email address gets at most one every five minutes.
+
+## Registration and email
+
+- A new account can't sign in until its email is confirmed through the link (valid 24 hours). An account never confirmed is deleted after 7 days.
+- **Registering with an email that already has an account** gives the same "check your inbox" answer. The owner of that address is told someone tried, so nobody learns which addresses are registered here.
+- **"Forgot your password?"** answers the same for any address. The link works once, for an hour.
+- **Email changes** go through a link sent to the new address, and the old address is told.
+- **Links open a page with a button**, so a mail scanner that opens links can't use them up.
+- **Sending:** mail goes from `axis@gansoazul.com.br` through the mail server's submission port (127.0.0.1:587, STARTTLS), signed in as that address. The password is in `/etc/axis2/accounts-smtp.password` (root only, 0600), which systemd hands to the service; it is never in the repository.
+- **Without that file, or with `MAIL_MODE=log`** (WSL), mails are written to the journal instead: `journalctl -u axis2-accounts`.
+
+## The contract with other modules
+
+Modules use [`@axis2/accounts-client`](../packages/accounts-client/README.md) rather than calling these themselves.
+
+- **`GET /whoami?module=<module>`**, with the browser's `Cookie` header forwarded:
+  - `200 {"id","username","name","expiresAt"}` when someone is signed in and their plan includes the module. Only this answer counts as use of the session.
+  - `401` when nobody is signed in.
+  - `403 {"error","noAccess":true,"module"}` when their plan doesn't include it, or the module isn't installed.
+  - `400` without `module`.
+- **Modules store `id`.** It never changes. Username, name and email can.
+- **`GET /internal/deleted?after=<seq>`** returns `{"deleted":[{"seq","id","deletedAt"}],"last"}`, the accounts deleted after `seq`, oldest first, at most 1000 at a time.
+  - Only a module's server on the same machine may ask: a request through Caddy, or from another address, gets a 404.
+  - A module remembers `last` and deletes the data of every id listed. Nothing else ever makes a module delete a user's data.
+- **`/?next=<url>`**: after signing in, or at once if already signed in, the browser goes back to that URL, if it belongs to an installed module. When the user's plan doesn't include that module, it goes to the plans page instead. Any other address is ignored, so this can't be used as an open redirect.
+- **The cookie** is `axis2_session`. On a server it is scoped to the whole domain (`COOKIE_DOMAIN`), so every module's subdomain receives it. It stays HttpOnly, Secure and SameSite=Lax.
+
+## Operating it
+
+```bash
+journalctl -u axis2-accounts -f                  # sign-ins, registrations, admin actions, mail on WSL
+sudo systemctl restart axis2-accounts            # keeps sessions; clears attempt limits
+sudo cp /var/lib/axis2-accounts/accounts.db ~/accounts-backup.db   # a backup is this one file
+```
+
+## Configuration
+
+Environment variables. On a server, `deploy/install.sh` writes them to `/etc/axis2/`.
+
+| Variable                              | Meaning                                                                     |
+| ------------------------------------- | --------------------------------------------------------------------------- |
+| `HOST`, `PORT`                        | Where to listen. Default `127.0.0.1:4000`.                                  |
+| `PUBLIC_URL`                          | Where browsers reach accounts. Forms must come from this origin.            |
+| `STATE_DIRECTORY`                     | Where `accounts.db` is. Set by systemd; default `./data`.                   |
+| `MODULES_DIR`                         | The installed modules' entries. Default `/etc/axis2/modules.d`.             |
+| `TRUST_PROXY=1`                       | Take the client's address from Caddy's `X-Forwarded-For`.                   |
+| `COOKIE_SECURE=1`                     | Only send the cookie over HTTPS.                                            |
+| `COOKIE_DOMAIN`                       | Share the cookie with every subdomain of this. Empty: this host only.       |
+| `MAIL_MODE=log`                       | Write mail to the log instead of sending it.                                |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` | The mail server. Default `127.0.0.1`, `587`, `axis@gansoazul.com.br`.       |
+| `SMTP_SERVERNAME`                     | The name on the mail server's certificate. Default `mail.gansoazul.com.br`. |
+| `SUPPORT_EMAIL`                       | Where users write about their plan. Default `axis@gansoazul.com.br`.        |

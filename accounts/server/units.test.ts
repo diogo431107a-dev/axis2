@@ -1,0 +1,87 @@
+// The small parts on their own: escaping, passwords, limits, tiers, module entries.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { html, raw } from "./html.ts";
+import { parseModule } from "./modules.ts";
+import { hashPassword, needsRehash, setPasswordCostForTests, verifyPassword } from "./password.ts";
+import { Limiter } from "./throttle.ts";
+import { canOpen, isVisible, tiersAbove } from "./tiers.ts";
+import { passwordProblem, usernameProblem } from "./users.ts";
+
+test("html escapes everything put into it, unless it is html or raw", () => {
+  const name = `<script>alert("x")</script>`;
+  assert.equal(html`<p>${name}</p>`.value, "<p>&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;</p>");
+  assert.equal(html`<a title="${`" onclick="x`}"></a>`.value, `<a title="&quot; onclick=&quot;x"></a>`);
+  const items = ["a", "<b>"].map((i) => html`<li>${i}</li>`);
+  assert.equal(html`<ul>${items}</ul>`.value, "<ul><li>a</li><li>&lt;b&gt;</li></ul>");
+  assert.equal(html`${raw("<b>ok</b>")}${null}${undefined}${false}${0}`.value, "<b>ok</b>0");
+});
+
+test("passwords: verify, refuse, and upgrade when the cost changes", async () => {
+  setPasswordCostForTests(1024);
+  const hash = await hashPassword("correct horse battery");
+  assert.match(hash, /^scrypt\$N=1024,r=8,p=1\$/);
+  assert.equal(await verifyPassword("correct horse battery", hash), true);
+  assert.equal(await verifyPassword("wrong", hash), false);
+  assert.equal(await verifyPassword("x", "garbage"), false);
+  assert.equal(needsRehash(hash), false);
+  setPasswordCostForTests(2048);
+  assert.equal(needsRehash(hash), true);
+  assert.equal(await verifyPassword("correct horse battery", hash), true, "old hashes still verify");
+  setPasswordCostForTests(1024);
+});
+
+test("a limiter blocks after the limit, for the lock time, then forgets", () => {
+  let now = 0;
+  const limiter = new Limiter(3, 1000, 5000, () => now);
+  assert.deepEqual(limiter.record("ip"), { remaining: 2, blockedMs: 0 });
+  limiter.record("ip");
+  assert.deepEqual(limiter.record("ip"), { remaining: 0, blockedMs: 5000 });
+  assert.equal(limiter.retryAfter("ip"), 5000);
+  assert.equal(limiter.retryAfter("other"), 0);
+  now = 4999;
+  assert.equal(limiter.retryAfter("ip"), 1);
+  now = 5000;
+  assert.equal(limiter.retryAfter("ip"), 0);
+  assert.deepEqual(limiter.record("ip"), { remaining: 2, blockedMs: 0 });
+});
+
+test("tiers are cumulative, and admin modules are hidden from everyone else", () => {
+  assert.equal(canOpen("free", "free"), true);
+  assert.equal(canOpen("free", "1"), false);
+  assert.equal(canOpen("3", "2"), true);
+  assert.equal(canOpen("3", "admin"), false);
+  assert.equal(canOpen("admin", "3"), true);
+  assert.equal(isVisible("3", "admin"), false);
+  assert.equal(isVisible("admin", "admin"), true);
+  assert.deepEqual(tiersAbove("free"), ["1", "2", "3"]);
+  assert.deepEqual(tiersAbove("3"), []);
+  assert.deepEqual(tiersAbove("admin"), []);
+});
+
+test("what a user may type", () => {
+  assert.equal(usernameProblem("ana"), null);
+  assert.equal(usernameProblem("ana.maria_2"), null);
+  assert.match(usernameProblem("an") ?? "", /3 to 32/);
+  assert.match(usernameProblem("Ana") ?? "", /lower-case/);
+  assert.match(usernameProblem(".ana") ?? "", /starts and ends/);
+  assert.match(usernameProblem("admin") ?? "", /reserved/);
+  assert.equal(usernameProblem("admin", { allowReserved: true }), null);
+  assert.equal(passwordProblem("long enough pass", "ana"), null);
+  assert.match(passwordProblem("short", "ana") ?? "", /at least/);
+  assert.match(passwordProblem("my-ana-password", "ana") ?? "", /username/);
+});
+
+test("module entries need a key, an address and a tier", () => {
+  assert.deepEqual(parseModule({ key: "cal", url: "https://cal.example.com/x", tier: "free" }), {
+    key: "cal",
+    name: "Cal",
+    what: "",
+    about: "",
+    url: "https://cal.example.com",
+    tier: "free",
+  });
+  assert.equal(parseModule({ key: "cal", url: "javascript:alert(1)", tier: "free" }), null);
+  assert.equal(parseModule({ key: "cal", url: "https://x.test", tier: "gold" }), null);
+  assert.equal(parseModule({ key: "../x", url: "https://x.test", tier: "1" }), null);
+});

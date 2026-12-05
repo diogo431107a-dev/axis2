@@ -1,0 +1,628 @@
+// accounts end to end, through HTTP, the way a browser and a module's server use it.
+import assert from "node:assert/strict";
+import { after, before, describe, test } from "node:test";
+import { LONG_IDLE_MS, LONG_MAX_MS, SHORT_IDLE_MS, SUDO_MS } from "./sessions.ts";
+import { UNCONFIRMED_KEEP_MS } from "./users.ts";
+import { linkIn, startApp, type TestApp } from "./test-helpers.ts";
+
+const PASSWORD = "a long test password";
+const HOUR = 60 * 60_000;
+
+let t: TestApp;
+before(async () => {
+  t = await startApp();
+});
+after(() => t.close());
+
+describe("signing in and out", () => {
+  test("a right password signs in; a wrong one doesn't, and says how many tries are left", async () => {
+    await t.makeUser("ana", PASSWORD);
+    const b = t.browser();
+    const wrong = await b.signIn("ana", "nope nope nope");
+    assert.equal(wrong.status, 401);
+    assert.match(wrong.text, /Wrong username or password\. 4 attempts left/);
+    const ok = await b.signIn("ANA", PASSWORD);
+    assert.equal(ok.status, 303);
+    assert.equal(ok.location, "/");
+    assert.ok(b.cookies.get("axis2_session"));
+    const home = await b.get("/");
+    assert.match(home.text, /Hello, Ana/);
+    assert.match(home.text, /Free/);
+  });
+
+  test("signing in by email works too", async () => {
+    await t.makeUser("bea", PASSWORD);
+    const b = t.browser();
+    assert.equal((await b.signIn("bea@example.com", PASSWORD)).status, 303);
+  });
+
+  test("the cookie is HttpOnly and SameSite=Lax; only 'keep me signed in' makes it outlive the browser", async () => {
+    await t.makeUser("cid", PASSWORD);
+    const short = await t.browser().signIn("cid", PASSWORD);
+    const cookie = short.headers.get("set-cookie") ?? "";
+    assert.match(cookie, /HttpOnly/);
+    assert.match(cookie, /SameSite=Lax/);
+    assert.doesNotMatch(cookie, /Max-Age/);
+    const long = await t.browser().signIn("cid", PASSWORD, true);
+    assert.match(long.headers.get("set-cookie") ?? "", new RegExp(`Max-Age=${LONG_MAX_MS / 1000}`));
+  });
+
+  test("five failures make this client wait 15 minutes, even with the right password", async () => {
+    const local = await startApp();
+    try {
+      await local.makeUser("dan", PASSWORD);
+      const b = local.browser();
+      for (let i = 0; i < 4; i++) assert.equal((await b.signIn("dan", "wrong password!")).status, 401);
+      const fifth = await b.signIn("dan", "wrong password!");
+      assert.equal(fifth.status, 429);
+      assert.match(fifth.text, /Too many failed attempts/);
+      assert.equal((await b.signIn("dan", PASSWORD)).status, 429);
+      local.advance(15 * 60_000);
+      assert.equal((await b.signIn("dan", PASSWORD)).status, 303);
+    } finally {
+      await local.close();
+    }
+  });
+
+  test("signing out ends the session; a stale tab's form can't sign out the next user", async () => {
+    await t.makeUser("eva", PASSWORD);
+    await t.makeUser("fay", PASSWORD);
+    const b = t.browser();
+    await b.signIn("eva", PASSWORD);
+    const evaCsrf = await b.csrf();
+    await b.post("/logout", { csrf: evaCsrf });
+    assert.equal(b.cookies.get("axis2_session"), undefined);
+    assert.match((await b.get("/")).text, /Sign in/);
+    await b.signIn("fay", PASSWORD);
+    await b.post("/logout", { csrf: evaCsrf }); // the old tab
+    assert.match((await b.get("/")).text, /Hello, Fay/);
+  });
+
+  test("signing in while signed in replaces the session", async () => {
+    await t.makeUser("gil", PASSWORD);
+    await t.makeUser("hal", PASSWORD);
+    const b = t.browser();
+    await b.signIn("gil", PASSWORD);
+    const first = b.cookies.get("axis2_session");
+    assert.match((await b.get("/login")).text, /You're signed in/);
+    await b.signIn("hal", PASSWORD);
+    assert.notEqual(b.cookies.get("axis2_session"), first);
+    assert.match((await b.get("/")).text, /Hello, Hal/);
+    const old = t.browser();
+    old.cookies.set("axis2_session", first!);
+    assert.match((await old.get("/")).text, /Sign in/, "the replaced session is gone");
+  });
+
+  test("a session ends after 12 hours unused, or 30 days with 'keep me signed in'", async () => {
+    const local = await startApp();
+    try {
+      await local.makeUser("ivy", PASSWORD);
+      const short = local.browser();
+      const long = local.browser();
+      await short.signIn("ivy", PASSWORD);
+      await long.signIn("ivy", PASSWORD, true);
+      local.advance(SHORT_IDLE_MS - 60_000);
+      assert.match((await short.get("/")).text, /Hello/, "use restarts the idle clock");
+      local.advance(SHORT_IDLE_MS - 60_000);
+      assert.match((await short.get("/")).text, /Hello/);
+      local.advance(SHORT_IDLE_MS);
+      assert.match((await short.get("/")).text, /Sign in/);
+      assert.match((await long.get("/")).text, /Hello/);
+      local.advance(LONG_IDLE_MS);
+      assert.match((await long.get("/")).text, /Sign in/);
+    } finally {
+      await local.close();
+    }
+  });
+
+  test("a kept session ends 90 days after sign-in, however active", async () => {
+    const local = await startApp();
+    try {
+      await local.makeUser("jon", PASSWORD);
+      const b = local.browser();
+      await b.signIn("jon", PASSWORD, true);
+      for (let day = 0; day < 89; day++) {
+        local.advance(24 * HOUR);
+        await b.get("/");
+      }
+      assert.match((await b.get("/")).text, /Hello/);
+      local.advance(24 * HOUR);
+      assert.match((await b.get("/")).text, /Sign in/);
+    } finally {
+      await local.close();
+    }
+  });
+
+  test("a hash made with an older cost is replaced at sign-in", async () => {
+    const id = await t.makeUser("kai", PASSWORD);
+    const { setPasswordCostForTests } = await import("./password.ts");
+    setPasswordCostForTests(2048);
+    try {
+      await t.browser().signIn("kai", PASSWORD);
+      assert.match(t.app.users.byId(id)!.passwordHash!, /N=2048/);
+    } finally {
+      setPasswordCostForTests(1024);
+    }
+  });
+});
+
+describe("forms from elsewhere", () => {
+  test("a form posted from another origin is refused, signed in or not", async () => {
+    await t.makeUser("lea", PASSWORD);
+    const b = t.browser();
+    b.origin = "http://evil.test";
+    assert.equal((await b.signIn("lea", PASSWORD)).status, 403);
+    b.origin = t.url;
+    await b.signIn("lea", PASSWORD);
+    const csrf = await b.csrf("/account");
+    b.origin = "http://sibling.test";
+    assert.equal((await b.post("/account/name", { csrf, name: "Hacked" })).status, 403);
+    assert.equal(t.app.users.byUsername("lea")!.name, "Lea");
+  });
+
+  test("an Origin of null is judged by Sec-Fetch-Site", async () => {
+    await t.makeUser("noor", PASSWORD);
+    const b = t.browser();
+    b.origin = "null";
+    const cross = await b.post("/login", { login: "noor", password: PASSWORD }, { "sec-fetch-site": "same-site" });
+    assert.equal(cross.status, 403);
+    const own = await b.post("/login", { login: "noor", password: PASSWORD }, { "sec-fetch-site": "same-origin" });
+    assert.equal(own.status, 303);
+  });
+
+  test("a signed-in form without this session's token is refused", async () => {
+    await t.makeUser("max", PASSWORD);
+    const b = t.browser();
+    await b.signIn("max", PASSWORD);
+    assert.equal((await b.post("/account/name", { csrf: "made-up", name: "X" })).status, 403);
+    assert.equal((await b.post("/account/name", { name: "X" })).status, 403);
+  });
+});
+
+describe("registering", () => {
+  test("register → confirm by email → sign in, on the Free plan", async () => {
+    const b = t.browser();
+    const reg = await b.post("/register", {
+      username: "New.User",
+      name: "New User",
+      email: "new@example.com",
+      password: PASSWORD,
+    });
+    assert.equal(reg.status, 200);
+    assert.match(reg.text, /Check your inbox/);
+    const user = t.app.users.byUsername("new.user")!;
+    assert.equal(user.tier, "free");
+    assert.equal(user.emailConfirmedAt, null);
+
+    const early = await b.signIn("new.user", PASSWORD);
+    assert.equal(early.status, 403);
+    assert.match(early.text, /Confirm your email first/);
+
+    const link = linkIn(t.mailer, "new@example.com");
+    assert.equal(link.pathname, "/confirm");
+    const confirmPage = await b.get(link.pathname + link.search);
+    assert.match(confirmPage.text, /Confirm my email/);
+    assert.equal(t.app.users.byId(user.id)!.emailConfirmedAt, null, "opening the link alone confirms nothing");
+    const done = await b.post("/confirm", { token: link.searchParams.get("token")! });
+    assert.equal(done.location, "/?done=confirmed");
+    assert.equal((await b.post("/confirm", { token: link.searchParams.get("token")! })).status, 410, "works once");
+    assert.equal((await b.signIn("new.user", PASSWORD)).status, 303);
+  });
+
+  test("a taken username is said; a taken email gets the same answer as a new one", async () => {
+    await t.makeUser("olga", PASSWORD, "free", "olga@example.com");
+    const b = t.browser();
+    const taken = await b.post("/register", {
+      username: "olga",
+      name: "O",
+      email: "o2@example.com",
+      password: PASSWORD,
+    });
+    assert.equal(taken.status, 409);
+    const sent = t.mailer.sent.length;
+    const same = await b.post("/register", {
+      username: "olga2",
+      name: "O",
+      email: "OLGA@example.com",
+      password: PASSWORD,
+    });
+    assert.equal(same.status, 200);
+    assert.match(same.text, /Check your inbox/);
+    assert.equal(t.app.users.byUsername("olga2"), null);
+    assert.equal(t.mailer.sent.length, sent + 1);
+    assert.match(t.mailer.last("olga@example.com")!.subject, /Someone tried to register/);
+  });
+
+  test("bad input is explained; reserved names and the hidden field are refused", async () => {
+    const b = t.browser();
+    const short = await b.post("/register", {
+      username: "pat",
+      name: "P",
+      email: "pat@example.com",
+      password: "short",
+    });
+    assert.equal(short.status, 400);
+    assert.match(short.text, /at least 10/);
+    assert.match(short.text, /value="pat@example.com"/, "what was typed is kept");
+    const reserved = await b.post("/register", {
+      username: "admin",
+      name: "A",
+      email: "a@example.com",
+      password: PASSWORD,
+    });
+    assert.match(reserved.text, /reserved/);
+    const bot = await b.post("/register", {
+      username: "botty",
+      name: "B",
+      email: "bot@example.com",
+      password: PASSWORD,
+      website: "http://spam.test",
+    });
+    assert.equal(bot.status, 200);
+    assert.equal(t.app.users.byUsername("botty"), null);
+  });
+
+  test("a display name with markup is shown as text", async () => {
+    const local = await startApp();
+    try {
+      const b = local.browser();
+      await b.post("/register", {
+        username: "mallory",
+        name: `<script>alert(1)</script>`,
+        email: "m@example.com",
+        password: PASSWORD,
+      });
+      const link = linkIn(local.mailer, "m@example.com");
+      await b.post("/confirm", { token: link.searchParams.get("token")! });
+      await b.signIn("mallory", PASSWORD);
+      const home = await b.get("/");
+      assert.doesNotMatch(home.text, /<script>alert/);
+      assert.match(home.text, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+    } finally {
+      await local.close();
+    }
+  });
+
+  test("accounts never confirmed are deleted after 7 days", async () => {
+    const local = await startApp();
+    try {
+      await local
+        .browser()
+        .post("/register", { username: "late", name: "L", email: "late@example.com", password: PASSWORD });
+      local.advance(UNCONFIRMED_KEEP_MS + 1);
+      local.app.sweep();
+      assert.equal(local.app.users.byUsername("late"), null);
+      assert.deepEqual(local.app.users.deletedSince(0), [], "nothing for the modules: it never signed in");
+    } finally {
+      await local.close();
+    }
+  });
+
+  test("too many registrations from one client are slowed down", async () => {
+    const local = await startApp();
+    try {
+      const b = local.browser();
+      for (let i = 0; i < 5; i++) {
+        const r = await b.post("/register", {
+          username: `u${i}x`,
+          name: "U",
+          email: `u${i}@example.com`,
+          password: PASSWORD,
+        });
+        assert.equal(r.status, 200);
+      }
+      const sixth = await b.post("/register", {
+        username: "u9x",
+        name: "U",
+        email: "u9@example.com",
+        password: PASSWORD,
+      });
+      assert.equal(sixth.status, 429);
+    } finally {
+      await local.close();
+    }
+  });
+});
+
+describe("forgotten password and email change", () => {
+  test("a reset link sets a new password once, and signs out every device", async () => {
+    await t.makeUser("quinn", PASSWORD);
+    const device = t.browser();
+    await device.signIn("quinn", PASSWORD);
+    const b = t.browser();
+    const asked = await b.post("/forgot", { email: "quinn@example.com" });
+    assert.match(asked.text, /If an account uses/);
+    const unknown = await b.post("/forgot", { email: "nobody@example.com" });
+    assert.equal(unknown.status, 200, "same answer for an unknown address");
+    assert.equal(t.mailer.last("nobody@example.com"), undefined);
+
+    const link = linkIn(t.mailer, "quinn@example.com");
+    const token = link.searchParams.get("token")!;
+    assert.match((await b.get(link.pathname + link.search)).text, /Choose a new password/);
+    const mismatch = await b.post("/reset", { token, password: "another long one", confirm: "different" });
+    assert.equal(mismatch.status, 400);
+    const done = await b.post("/reset", { token, password: "another long one", confirm: "another long one" });
+    assert.equal(done.location, "/?done=reset");
+    assert.equal(
+      (await b.post("/reset", { token, password: "third long one!", confirm: "third long one!" })).status,
+      410,
+    );
+    assert.match((await device.get("/")).text, /Sign in/, "the other device is signed out");
+    assert.equal((await b.signIn("quinn", "another long one")).status, 303);
+  });
+
+  test("a reset link expires after an hour", async () => {
+    const local = await startApp();
+    try {
+      await local.makeUser("rex", PASSWORD);
+      const b = local.browser();
+      await b.post("/forgot", { email: "rex@example.com" });
+      const link = linkIn(local.mailer, "rex@example.com");
+      local.advance(HOUR + 1);
+      assert.equal((await b.get(link.pathname + link.search)).status, 410);
+    } finally {
+      await local.close();
+    }
+  });
+
+  test("changing the email needs the password and a link sent to the new address", async () => {
+    await t.makeUser("sam", PASSWORD);
+    const b = t.browser();
+    await b.signIn("sam", PASSWORD);
+    const csrf = await b.csrf("/account");
+    const wrong = await b.post("/account/email", { csrf, email: "sam2@example.com", password: "not my password" });
+    assert.equal(wrong.status, 401);
+    await b.post("/account/email", { csrf, email: "sam2@example.com", password: PASSWORD });
+    assert.match(t.mailer.last("sam@example.com")!.subject, /being changed/);
+    const link = linkIn(t.mailer, "sam2@example.com");
+    assert.equal(t.app.users.byUsername("sam")!.email, "sam@example.com");
+    await b.post("/email-change", { token: link.searchParams.get("token")! });
+    assert.equal(t.app.users.byUsername("sam")!.email, "sam2@example.com");
+  });
+
+  test("changing the password signs out the other devices but not this one", async () => {
+    await t.makeUser("tia", PASSWORD);
+    const here = t.browser();
+    const there = t.browser();
+    await here.signIn("tia", PASSWORD);
+    await there.signIn("tia", PASSWORD);
+    const csrf = await here.csrf("/account");
+    const r = await here.post("/account/password", {
+      csrf,
+      current: PASSWORD,
+      password: "a brand new password",
+      confirm: "a brand new password",
+    });
+    assert.equal(r.status, 303);
+    assert.match((await here.get("/account")).text, /1 other device was signed out/);
+    assert.match((await there.get("/")).text, /Sign in/);
+  });
+
+  test("the devices list signs out one device", async () => {
+    await t.makeUser("uma", PASSWORD);
+    const here = t.browser();
+    const there = t.browser();
+    await here.signIn("uma", PASSWORD);
+    await there.signIn("uma", PASSWORD);
+    const page = await here.get("/account");
+    const ids = [...page.text.matchAll(/name="session" value="([^"]+)"/g)].map((m) => m[1]!);
+    assert.equal(ids.length, 1, "only the other device has a sign-out button");
+    const csrf = /name="csrf" value="([^"]+)"/.exec(page.text)![1]!;
+    await here.post("/account/sessions/end", { csrf, session: ids[0]! });
+    assert.match((await there.get("/")).text, /Sign in/);
+    assert.match((await here.get("/")).text, /Hello/);
+  });
+});
+
+describe("apps and plans", () => {
+  test("the apps page shows what the plan opens, grays out the rest, and hides admin modules", async () => {
+    await t.makeUser("vic", PASSWORD, "free");
+    const b = t.browser();
+    await b.signIn("vic", PASSWORD);
+    const apps = await b.get("/apps");
+    assert.match(apps.text, /href="\/apps\/go\/editor"/);
+    assert.doesNotMatch(apps.text, /href="\/apps\/go\/studio"/);
+    assert.match(apps.text, /Not in your plan[\s\S]*Studio/);
+    assert.doesNotMatch(apps.text, /Secret/);
+    assert.equal((await b.get("/apps/go/editor")).location, "http://editor.test");
+    assert.equal((await b.get("/apps/go/studio")).location, "/upgrade?module=studio");
+    assert.equal((await b.get("/apps/go/secret")).status, 404);
+  });
+
+  test("next= sends a signed-in user to a module, or to the plans if their tier doesn't open it", async () => {
+    await t.makeUser("wes", PASSWORD, "free");
+    const b = t.browser();
+    const r = await b.post("/login", { login: "wes", password: PASSWORD, next: "http://studio.test/x" });
+    assert.equal(r.location, "/upgrade?module=studio");
+    assert.equal((await b.get("/?next=http://editor.test/page")).location, "http://editor.test/page");
+    assert.equal((await b.get("/?next=http://evil.test/")).status, 200, "an unknown address is ignored");
+  });
+});
+
+describe("the admin panel", () => {
+  test("is a 404 for everyone but admins", async () => {
+    await t.makeUser("xen", PASSWORD, "3");
+    const b = t.browser();
+    await b.signIn("xen", PASSWORD);
+    assert.equal((await b.get("/admin")).status, 404);
+    const csrf = await b.csrf();
+    assert.equal((await b.post("/admin/sudo", { csrf, password: PASSWORD })).status, 404);
+    assert.doesNotMatch((await b.get("/")).text, /Admin panel/);
+  });
+
+  async function adminBrowser(local: TestApp, username = "root1") {
+    await local.makeUser(username, PASSWORD, "admin");
+    const b = local.browser();
+    await b.signIn(username, PASSWORD);
+    return b;
+  }
+
+  test("asks for the password again, which counts for 15 minutes", async () => {
+    const local = await startApp();
+    try {
+      const b = await adminBrowser(local);
+      assert.match((await b.get("/admin")).text, /Enter your password again/);
+      const csrf = await b.csrf("/admin");
+      assert.equal((await b.post("/admin/sudo", { csrf, password: "not it at all" })).status, 401);
+      assert.equal((await b.post("/admin/sudo", { csrf, password: PASSWORD })).location, "/admin");
+      assert.match((await b.get("/admin")).text, /Create a user/);
+      local.advance(SUDO_MS);
+      assert.match((await b.get("/admin")).text, /Enter your password again/);
+      const target = await local.makeUser("yan", PASSWORD);
+      const r = await b.post("/admin/users/tier", { csrf, user: target, tier: "2" });
+      assert.equal(r.location, "/admin", "a change without the password goes back to the prompt");
+      assert.equal(local.app.users.byId(target)!.tier, "free");
+    } finally {
+      await local.close();
+    }
+  });
+
+  async function openPanel(local: TestApp) {
+    const b = await adminBrowser(local);
+    const csrf = await b.csrf("/admin");
+    await b.post("/admin/sudo", { csrf, password: PASSWORD });
+    return { b, csrf };
+  }
+
+  test("creates a user, who sets their own password from the email", async () => {
+    const local = await startApp();
+    try {
+      const { b, csrf } = await openPanel(local);
+      const r = await b.post("/admin/users", {
+        csrf,
+        username: "zoe",
+        name: "Zoe",
+        email: "zoe@example.com",
+        tier: "1",
+      });
+      assert.equal(r.location, "/admin");
+      assert.match((await b.get("/admin")).text, /zoe is created/);
+      const zoe = local.app.users.byUsername("zoe")!;
+      assert.equal(zoe.tier, "1");
+      assert.equal(zoe.passwordHash, null);
+      const link = linkIn(local.mailer, "zoe@example.com");
+      const token = link.searchParams.get("token")!;
+      const z = local.browser();
+      await z.post("/reset", { token, password: "a fresh long secret", confirm: "a fresh long secret" });
+      assert.equal((await z.signIn("zoe", "a fresh long secret")).status, 303);
+      assert.match((await b.get("/admin")).text, /created user[\s\S]*zoe/, "the action is recorded");
+    } finally {
+      await local.close();
+    }
+  });
+
+  test("changes plans between Free and Tier 3, but never grants Admin", async () => {
+    const local = await startApp();
+    try {
+      const { b, csrf } = await openPanel(local);
+      const id = await local.makeUser("amy", PASSWORD);
+      await b.post("/admin/users/tier", { csrf, user: id, tier: "3" });
+      assert.equal(local.app.users.byId(id)!.tier, "3");
+      await b.post("/admin/users/tier", { csrf, user: id, tier: "admin" });
+      assert.equal(local.app.users.byId(id)!.tier, "3");
+      await b.post("/admin/users", { csrf, username: "boss", name: "B", email: "boss@example.com", tier: "admin" });
+      assert.equal(local.app.users.byUsername("boss"), null);
+      const other = await local.makeUser("root2", PASSWORD, "admin");
+      await b.post("/admin/users/tier", { csrf, user: other, tier: "free" });
+      assert.equal(local.app.users.byId(other)!.tier, "admin", "an admin's tier isn't changed in the panel");
+    } finally {
+      await local.close();
+    }
+  });
+
+  test("deletes a user after the username is typed; never itself or another admin", async () => {
+    const local = await startApp();
+    try {
+      const { b, csrf } = await openPanel(local);
+      const id = await local.makeUser("ben", PASSWORD);
+      const benBrowser = local.browser();
+      await benBrowser.signIn("ben", PASSWORD);
+      await b.post("/admin/users/delete", { csrf, user: id, confirm: "wrong" });
+      assert.ok(local.app.users.byId(id));
+      await b.post("/admin/users/delete", { csrf, user: id, confirm: "ben" });
+      assert.equal(local.app.users.byId(id), null);
+      assert.match((await benBrowser.get("/")).text, /Sign in/, "their sessions end");
+      assert.deepEqual(
+        local.app.users.deletedSince(0).map((d) => d.id),
+        [id],
+      );
+      const me = local.app.users.byUsername("root1")!.id;
+      await b.post("/admin/users/delete", { csrf, user: me, confirm: "root1" });
+      assert.ok(local.app.users.byId(me));
+      const other = await local.makeUser("root3", PASSWORD, "admin");
+      await b.post("/admin/users/delete", { csrf, user: other, confirm: "root3" });
+      assert.ok(local.app.users.byId(other));
+    } finally {
+      await local.close();
+    }
+  });
+
+  test("signs a user out everywhere", async () => {
+    const local = await startApp();
+    try {
+      const { b, csrf } = await openPanel(local);
+      const id = await local.makeUser("cal", PASSWORD);
+      const c = local.browser();
+      await c.signIn("cal", PASSWORD);
+      await b.post("/admin/users/sign-out", { csrf, user: id });
+      assert.match((await c.get("/")).text, /Sign in/);
+    } finally {
+      await local.close();
+    }
+  });
+});
+
+describe("for the modules", () => {
+  test("/whoami answers 200 with the id, 401 signed out, 403 outside the tier", async () => {
+    const id = await t.makeUser("deb", PASSWORD, "free");
+    const b = t.browser();
+    assert.equal((await b.get("/whoami?module=editor")).status, 401);
+    await b.signIn("deb", PASSWORD);
+    const ok = await b.get("/whoami?module=editor");
+    assert.equal(ok.status, 200);
+    const body = JSON.parse(ok.text) as { id: string; username: string; name: string; expiresAt: number };
+    assert.equal(body.id, id);
+    assert.equal(body.username, "deb");
+    assert.equal(typeof body.expiresAt, "number");
+    const no = await b.get("/whoami?module=studio");
+    assert.equal(no.status, 403);
+    assert.deepEqual(JSON.parse(no.text), { error: "No access", noAccess: true, module: "studio" });
+    assert.equal((await b.get("/whoami?module=unknown")).status, 403);
+    assert.equal((await b.get("/whoami")).status, 400);
+  });
+
+  test("/internal/deleted lists deleted ids in order, and refuses requests that came through the proxy", async () => {
+    const local = await startApp();
+    try {
+      const a = await local.makeUser("ed", PASSWORD);
+      const c = await local.makeUser("flo", PASSWORD);
+      local.app.users.delete(a);
+      local.app.users.delete(c);
+      const b = local.browser();
+      const all = JSON.parse((await b.get("/internal/deleted?after=0")).text) as {
+        deleted: { seq: number; id: string }[];
+        last: number;
+      };
+      assert.deepEqual(
+        all.deleted.map((d) => d.id),
+        [a, c],
+      );
+      const rest = JSON.parse((await b.get(`/internal/deleted?after=${all.deleted[0]!.seq}`)).text) as {
+        deleted: { id: string }[];
+        last: number;
+      };
+      assert.deepEqual(
+        rest.deleted.map((d) => d.id),
+        [c],
+      );
+      assert.equal(rest.last, all.last);
+      assert.equal((await b.get("/internal/deleted?after=0", { "x-forwarded-for": "203.0.113.9" })).status, 404);
+    } finally {
+      await local.close();
+    }
+  });
+
+  test("/healthz answers ok", async () => {
+    assert.equal((await t.browser().get("/healthz")).text, "ok");
+  });
+});

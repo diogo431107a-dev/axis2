@@ -1,0 +1,8 @@
+{
+  "key": "editor",
+  "name": "Editor (example)",
+  "what": "Text editor",
+  "about": "An example entry for development: no such module yet.",
+  "url": "http://127.0.0.1:5301",
+  "tier": "free"
+}

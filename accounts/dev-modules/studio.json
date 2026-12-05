@@ -1,0 +1,8 @@
+{
+  "key": "studio",
+  "name": "Studio (example)",
+  "what": "A Tier 2 module",
+  "about": "An example entry for development, to see a module outside the Free plan.",
+  "url": "http://127.0.0.1:5304",
+  "tier": "2"
+}
