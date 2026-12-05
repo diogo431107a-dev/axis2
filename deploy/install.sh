@@ -1,0 +1,268 @@
+#!/usr/bin/env bash
+# Installs or updates one module of Axis 2 on Debian 13 (trixie). Safe to re-run.
+#
+#   sudo bash deploy/install.sh <module> [domain]
+#
+# The first run on a server needs the domain; later runs reuse it from /etc/axis2/suite.env.
+# The domain decides where every module is served:
+#   example.com     https://<host>.example.com (host from deploy/modules.conf), Let's Encrypt (needs DNS)
+#   localhost       https://localhost:<local_port>, signed by Caddy's local CA (WSL)
+#   203.0.113.10    https://203.0.113.10:<local_port>, self-signed
+#
+# A module is built from this checkout into /opt/axis2/<module>, runs as the systemd service
+# axis2-<module> under its own system user, keeps its data in /var/lib/axis2-<module>, and is
+# served by Caddy through /etc/caddy/sites.d/axis2-<module>.caddy.
+#
+# Everything is named axis2-… or lives under /etc/axis2, /opt/axis2 and /var/cache/axis2, so
+# Axis 1 (axis-suite) on the same machine is never touched. Caddy's main Caddyfile is not ours:
+# it only has to import /etc/caddy/sites.d/*.caddy, as Axis 1's does.
+set -euo pipefail
+
+die() {
+  echo "$*" >&2
+  exit 1
+}
+
+SUITE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+CONF_DIR=/etc/axis2
+CACHE_DIR=/var/cache/axis2
+MODULE="${1:-}"
+DOMAIN="${2:-}"
+
+[[ $EUID -eq 0 ]] || die "Please run as root (sudo)."
+[[ -n $MODULE ]] || die "Usage: sudo bash $0 <module> [domain]"
+# On WSL, Windows' own node and pnpm are on the PATH; always use the Linux ones.
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+MODULE_DIR="$SUITE_DIR/$MODULE"
+SERVICE="axis2-$MODULE"
+APP_DIR="/opt/axis2/$MODULE"
+
+# ---- The module and its ports ----------------------------------------------------------------
+
+# deploy/modules.conf without comments and blank lines: module port local_port host tier
+registry() { sed -e 's/\r$//' -e 's/#.*//' "$SUITE_DIR/deploy/modules.conf" | awk 'NF'; }
+
+dupes=$(registry | awk '{ print $2; print $3 }' | sort | uniq -d | xargs)
+[[ -z $dupes ]] || die "deploy/modules.conf uses these ports twice: $dupes"
+read -r PORT LOCAL_PORT HOST_NAME TIER < <(registry | awk -v m="$MODULE" '$1 == m { print $2, $3, $4, $5 }') || true
+[[ -n ${PORT:-} && -n ${TIER:-} ]] || die "Unknown module '$MODULE'. The modules are listed in deploy/modules.conf."
+[[ $TIER =~ ^(-|free|1|2|3|admin)$ ]] || die "deploy/modules.conf: '$TIER' isn't a tier (free, 1, 2, 3, admin, or - for accounts)."
+read -r ACCOUNTS_PORT ACCOUNTS_LOCAL_PORT ACCOUNTS_HOST < <(registry | awk '$1 == "accounts" { print $2, $3, $4 }') || true
+for f in "$SERVICE.service" "$SERVICE.caddy"; do
+  [[ -f $MODULE_DIR/deploy/$f ]] || die "Missing $MODULE/deploy/$f."
+done
+# The module's version, from its package.json (what CHANGELOG.md and the git tag call it).
+VERSION=$(sed -n 's/^  "version": "\([^"]*\)".*/\1/p' "$MODULE_DIR/package.json")
+
+# ---- The domain ------------------------------------------------------------------------------
+
+if [[ -z $DOMAIN && -f $CONF_DIR/suite.env ]]; then
+  DOMAIN=$(sed -n 's/^AXIS_DOMAIN=//p' "$CONF_DIR/suite.env")
+fi
+[[ -n $DOMAIN ]] || die "First install on this server: also give the domain, e.g. sudo bash $0 $MODULE example.com"
+[[ $DOMAIN =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]] || die "Not a domain, 'localhost' or an IPv4 address: $DOMAIN"
+if [[ -f $CONF_DIR/suite.env ]] && ! grep -qx "AXIS_DOMAIN=$DOMAIN" "$CONF_DIR/suite.env"; then
+  echo "Note: the domain changes to $DOMAIN. Re-run this installer for every other module too."
+fi
+
+# On localhost or a bare IP, every module shares one host and has its own port.
+LOCAL_MODE=""
+IS_IP=""
+[[ $DOMAIN =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] && IS_IP=1
+[[ $DOMAIN == localhost || -n $IS_IP ]] && LOCAL_MODE=1
+
+# public_url <host> <local_port>
+public_url() {
+  if [[ -z $LOCAL_MODE ]]; then
+    echo "https://$1.$DOMAIN"
+  elif [[ $2 == 443 ]]; then
+    echo "https://$DOMAIN"
+  else
+    echo "https://$DOMAIN:$2"
+  fi
+}
+
+URL=$(public_url "$HOST_NAME" "$LOCAL_PORT")
+if [[ -n $LOCAL_MODE ]]; then
+  SITE=$URL
+  PUBLIC_PORT=$LOCAL_PORT
+else
+  SITE="$HOST_NAME.$DOMAIN" # a bare host name also gets Caddy's HTTP-to-HTTPS redirect
+  PUBLIC_PORT=443
+fi
+
+# ---- Packages and toolchain ------------------------------------------------------------------
+
+echo "==> Packages (caddy, rsync, curl)"
+apt-get update -q
+apt-get install -y -q caddy rsync curl ca-certificates
+
+CADDYFILE=/etc/caddy/Caddyfile
+grep -qE '^\s*import\s+/etc/caddy/sites\.d/\*\.caddy' "$CADDYFILE" 2>/dev/null ||
+  die "$CADDYFILE must contain the line: import /etc/caddy/sites.d/*.caddy
+Axis 1's installer writes it. On a server without Axis 1, add that line to $CADDYFILE (sudo vim $CADDYFILE) and run this again."
+
+# shellcheck source=node.sh
+source "$SUITE_DIR/deploy/node.sh"
+echo "==> Node.js $AXIS_NODE_MAJOR+ and pnpm"
+ensure_node
+ensure_pnpm "$SUITE_DIR/package.json"
+
+# ---- Build -----------------------------------------------------------------------------------
+
+echo "==> Building $MODULE"
+# A clean copy every time, so nothing stale from an earlier build gets deployed.
+# Files on /mnt/c look world-writable to Linux; --chmod gives the copy normal permissions.
+BUILD_DIR="$CACHE_DIR/build"
+rm -rf "$BUILD_DIR"
+mkdir -p "$BUILD_DIR"
+rsync -a --chmod=Du=rwx,Dgo=rx,Fu=rw,Fgo=r \
+  --exclude node_modules/ --exclude dist/ --exclude '/*/data/' --exclude .git/ --exclude '*.db*' \
+  --exclude '*.tsbuildinfo' --exclude dev.secrets \
+  "$SUITE_DIR/" "$BUILD_DIR/"
+cd "$BUILD_DIR"
+# Keep pnpm's package store next to the build, where every pnpm command below finds it.
+printf '\nstoreDir: %s\n' "$CACHE_DIR/pnpm-store" >>pnpm-workspace.yaml
+pnpm() { CI=true /usr/bin/pnpm "$@"; }
+pnpm install --frozen-lockfile --filter "$MODULE..."
+pnpm --filter "$MODULE..." run build
+# Only the module's built files and its runtime dependencies (including workspace packages).
+rm -rf "$APP_DIR.new"
+mkdir -p "$(dirname "$APP_DIR")"
+pnpm --filter "$MODULE" deploy --prod "$APP_DIR.new" >/dev/null
+chmod -R u=rwX,go=rX "$APP_DIR.new"
+cd /
+rm -rf "$BUILD_DIR"
+
+# ---- Its system user -------------------------------------------------------------------------
+
+if ! id -u "$SERVICE" >/dev/null 2>&1; then
+  echo "==> Making the system user $SERVICE"
+  useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin "$SERVICE"
+fi
+
+# ---- Configuration ---------------------------------------------------------------------------
+
+echo "==> Configuration in $CONF_DIR"
+mkdir -p "$CONF_DIR" "$CONF_DIR/modules.d"
+cookie_domain=""
+[[ -z $LOCAL_MODE ]] && cookie_domain=$DOMAIN
+suite_env="# Written by axis2 deploy/install.sh from the domain it was given. Read by every module.
+AXIS_DOMAIN=$DOMAIN
+ACCOUNTS_INTERNAL_URL=http://127.0.0.1:$ACCOUNTS_PORT
+ACCOUNTS_PUBLIC_URL=$(public_url "$ACCOUNTS_HOST" "$ACCOUNTS_LOCAL_PORT")
+# accounts shares its cookie with every subdomain of this. Empty on localhost or an IP address,
+# where all modules share one host and the cookie needs no domain.
+COOKIE_DOMAIN=$cookie_domain"
+suite_changed=""
+if [[ ! -f $CONF_DIR/suite.env || $(<"$CONF_DIR/suite.env") != "$suite_env" ]]; then
+  printf '%s\n' "$suite_env" >"$CONF_DIR/suite.env"
+  suite_changed=1
+fi
+module_env=("# Written by axis2 deploy/install.sh from deploy/modules.conf."
+  "AXIS_MODULE=$MODULE" "HOST=127.0.0.1" "PORT=$PORT" "PUBLIC_URL=$URL")
+# accounts on localhost or an IP address (WSL) writes its mail to the journal: there is no mail server.
+[[ $MODULE == accounts && -n $LOCAL_MODE ]] && module_env+=("MAIL_MODE=log")
+printf '%s\n' "${module_env[@]}" >"$CONF_DIR/$MODULE.env"
+chmod 644 "$CONF_DIR/suite.env" "$CONF_DIR/$MODULE.env"
+
+# accounts' mailbox password: put there by hand, never replaced. systemd needs the file, so an
+# empty one stands in until then, and accounts writes its mail to the journal meanwhile.
+SMTP_FILE=$CONF_DIR/accounts-smtp.password
+if [[ $MODULE == accounts ]]; then
+  [[ -e $SMTP_FILE ]] || (umask 077 && : >"$SMTP_FILE")
+  if [[ -z $LOCAL_MODE && ! -s $SMTP_FILE ]]; then
+    echo "    Note: $SMTP_FILE is empty, so accounts writes its mail to the journal instead of"
+    echo "    sending it. See \"Registration and email\" in accounts' README."
+  fi
+fi
+
+# A module of the apps page: its entry for accounts, from modules.conf and its package.json's
+# "axis2" field ({ "name", "what", "about" }). accounts reads them when it starts.
+modules_changed=""
+if [[ $TIER != "-" ]]; then
+  entry=$(/usr/bin/node -e '
+    const [pkgFile, key, url, tier] = process.argv.slice(1);
+    const info = require(pkgFile).axis2 ?? {};
+    console.log(JSON.stringify({ key, name: info.name ?? key, what: info.what ?? "", about: info.about ?? "", url, tier }, null, 2));
+  ' "$MODULE_DIR/package.json" "$MODULE" "$URL" "$TIER")
+  if [[ ! -f $CONF_DIR/modules.d/$MODULE.json || $(<"$CONF_DIR/modules.d/$MODULE.json") != "$entry" ]]; then
+    printf '%s\n' "$entry" >"$CONF_DIR/modules.d/$MODULE.json"
+    chmod 644 "$CONF_DIR/modules.d/$MODULE.json"
+    modules_changed=1
+  fi
+fi
+
+# ---- Service ---------------------------------------------------------------------------------
+
+echo "==> Installing $MODULE ${VERSION:-(no version)} to $APP_DIR and (re)starting $SERVICE"
+install -m 644 "$MODULE_DIR/deploy/$SERVICE.service" "/etc/systemd/system/$SERVICE.service"
+rm -rf "$APP_DIR.old"
+if [[ -d $APP_DIR ]]; then mv "$APP_DIR" "$APP_DIR.old"; fi
+mv "$APP_DIR.new" "$APP_DIR"
+systemctl daemon-reload
+systemctl enable "$SERVICE" >/dev/null
+systemctl restart "$SERVICE"
+rm -rf "$APP_DIR.old"
+
+# accounts' server command, run as the service's own user against the same database.
+if [[ $MODULE == accounts ]]; then
+  cat >/usr/local/sbin/axis2-accounts <<'EOF'
+#!/bin/sh
+# Written by axis2 deploy/install.sh: accounts' server command. Makes admins, and is the way back
+# in when every admin is locked out. Usage: sudo axis2-accounts help
+[ "$(id -u)" -eq 0 ] || { echo "Please run it with sudo." >&2; exit 1; }
+cd /opt/axis2/accounts || exit 1
+exec runuser -u axis2-accounts -- env STATE_DIRECTORY=/var/lib/axis2-accounts \
+  /usr/bin/node /opt/axis2/accounts/dist/server/cli.js "$@"
+EOF
+  chmod 755 /usr/local/sbin/axis2-accounts
+fi
+
+# A change in suite.env or in the apps list reaches the running modules by a restart.
+others=$(registry | awk -v m="$MODULE" '$1 != m { print "axis2-" $1 }' | xargs)
+if [[ -n $suite_changed && -n $others ]]; then
+  # shellcheck disable=SC2086
+  systemctl try-restart $others
+elif [[ -n $modules_changed && $MODULE != accounts ]]; then
+  echo "==> Telling accounts about $MODULE"
+  systemctl try-restart axis2-accounts
+fi
+
+# ---- Caddy -----------------------------------------------------------------------------------
+
+echo "==> Caddy site $URL"
+tls="# automatic HTTPS"
+[[ -n $IS_IP ]] && tls="tls internal"
+mkdir -p /etc/caddy/sites.d
+sed -e "s|@SITE@|$SITE|" -e "s|@PORT@|$PORT|" -e "s|@APP_DIR@|$APP_DIR|" -e "s|@TLS@|$tls|" \
+  "$MODULE_DIR/deploy/$SERVICE.caddy" >"/etc/caddy/sites.d/$SERVICE.caddy"
+caddy_out=$(caddy validate --config "$CADDYFILE" --adapter caddyfile 2>&1) || die "Caddy refused the configuration:
+$caddy_out"
+systemctl enable caddy >/dev/null
+systemctl reload caddy 2>/dev/null || systemctl restart caddy
+
+# ---- Health check ----------------------------------------------------------------------------
+
+echo "==> Health check"
+for _ in $(seq 10); do
+  if curl -fsS -o /dev/null "http://127.0.0.1:$PORT/healthz" 2>/dev/null; then
+    host=${URL#https://}
+    host=${host%%:*}
+    code=$(curl -sk -o /dev/null -w '%{http_code}' --resolve "$host:$PUBLIC_PORT:127.0.0.1" "$URL/" || true)
+    if [[ $code =~ ^[23] ]]; then
+      echo "$MODULE ${VERSION:-} is running. Open: $URL"
+    else
+      # With a real domain, the certificate may still be on its way (or DNS not set up yet).
+      echo "$MODULE is running on port $PORT, but $URL answered '$code' through Caddy. Check: journalctl -u caddy -n 50" >&2
+    fi
+    if [[ $MODULE == accounts ]] && ! runuser -u axis2-accounts -- env STATE_DIRECTORY=/var/lib/axis2-accounts \
+      /usr/bin/node "$APP_DIR/dist/server/cli.js" list-admins | grep -q $'\t'; then
+      echo "There is no admin yet. Make the first one: sudo axis2-accounts create-admin"
+    fi
+    exit 0
+  fi
+  sleep 1
+done
+die "$MODULE did not answer on port $PORT. Check: journalctl -u $SERVICE -n 50"

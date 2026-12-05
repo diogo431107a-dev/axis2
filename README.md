@@ -8,3 +8,25 @@ A suite of web modules behind one sign-in. It starts with **accounts**, the logi
 | [accounts-client](packages/accounts-client/README.md) | How a module learns who is signed in (a package, not a service) |
 
 Axis 2 is separate from Axis 1 (`../axis-suite`, Heimdall and its modules). Both can run on the same machine: Axis 2 uses its own ports, cookie, folders and service names, all prefixed `axis2-`.
+
+## Installing
+
+On Debian 13, from a clone of this repository, as root:
+
+```bash
+sudo bash deploy/install.sh accounts localhost            # WSL: https://localhost:9443
+sudo bash deploy/install.sh accounts gansoazul.com.br     # a server: https://heimdall2.gansoazul.com.br
+sudo axis2-accounts create-admin                          # once, for the first admin
+```
+
+The installer builds the module into `/opt/axis2/<module>`, runs it as the service `axis2-<module>` under its own system user, keeps its data in `/var/lib/axis2-<module>`, writes its settings to `/etc/axis2/`, and adds a Caddy site in `/etc/caddy/sites.d/axis2-<module>.caddy`. It is safe to re-run. It never writes Caddy's main `Caddyfile`, which must import `/etc/caddy/sites.d/*.caddy` (Axis 1's does).
+
+With a real domain, each module is at `https://<host>.<domain>`, `host` being its column in [deploy/modules.conf](deploy/modules.conf), which needs a DNS record. On `localhost` or an IP address, each module has its own port instead.
+
+## Adding a module
+
+1. Give it a line in `deploy/modules.conf` (the next free `port` and `local_port`, its `host` and its `tier`) and in `pnpm-workspace.yaml`.
+2. Its `package.json` has an `"axis2": { "name", "what", "about" }` block: what the apps page says about it.
+3. It has `deploy/axis2-<module>.service` and `deploy/axis2-<module>.caddy`, like accounts', and uses [`@axis2/accounts-client`](packages/accounts-client/README.md) for sign-in and for deleting the data of deleted users.
+
+Installing it tells accounts about it, so it appears on the apps page of everyone whose plan includes it.

@@ -1,0 +1,13 @@
+# accounts' Caddy site. deploy/install.sh fills in the @PLACEHOLDERS@ and writes it to
+# /etc/caddy/sites.d/axis2-accounts.caddy. Self-contained: it doesn't rely on Axis 1's snippets.
+@SITE@ {
+	@TLS@
+	encode zstd gzip
+	header ?X-Content-Type-Options nosniff
+
+	# Only for modules on this machine, which call 127.0.0.1:@PORT@ directly.
+	@internal path /internal/*
+	respond @internal 404
+
+	reverse_proxy 127.0.0.1:@PORT@
+}

@@ -1,0 +1,49 @@
+[Unit]
+Description=Axis 2 accounts: sign-in, registration and plans
+After=network.target
+
+[Service]
+Type=simple
+# A fixed system user (made by deploy/install.sh), not DynamicUser: the server command
+# (/usr/local/sbin/axis2-accounts) runs as this same user, so both own the database the same way.
+User=axis2-accounts
+Group=axis2-accounts
+WorkingDirectory=/opt/axis2/accounts
+# accounts.db lives in /var/lib/axis2-accounts (passed to the app as STATE_DIRECTORY).
+StateDirectory=axis2-accounts
+StateDirectoryMode=0700
+UMask=0077
+# Written by deploy/install.sh: Axis 2's domain and addresses (incl. COOKIE_DOMAIN), then this
+# module's HOST, PORT, PUBLIC_URL and mail settings.
+EnvironmentFile=/etc/axis2/suite.env
+EnvironmentFile=/etc/axis2/accounts.env
+Environment=NODE_ENV=production
+Environment=MODULES_DIR=/etc/axis2/modules.d
+# Trust Caddy's X-Forwarded-For, and only send the cookie over HTTPS.
+Environment=TRUST_PROXY=1
+Environment=COOKIE_SECURE=1
+# The password of the mailbox axis@gansoazul.com.br, put there by hand (see accounts' README):
+# one line, root-only. systemd hands a copy to the service as $CREDENTIALS_DIRECTORY/smtp-password.
+# The installer makes it empty if it is missing; while it is empty, mail goes to the journal.
+LoadCredential=smtp-password:/etc/axis2/accounts-smtp.password
+ExecStart=/usr/bin/node /opt/axis2/accounts/dist/server/index.js
+Restart=on-failure
+RestartSec=2
+
+# Hardening. Keep this block the same in every module's unit.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

@@ -93,6 +93,16 @@ The command works on the database directly, as the service's own user. It is als
 - **Sending:** mail goes from `axis@gansoazul.com.br` through the mail server's submission port (127.0.0.1:587, STARTTLS), signed in as that address. The password is in `/etc/axis2/accounts-smtp.password` (root only, 0600), which systemd hands to the service; it is never in the repository.
 - **Without that file, or with `MAIL_MODE=log`** (WSL), mails are written to the journal instead: `journalctl -u axis2-accounts`.
 
+### Turning on real email (server)
+
+The mailbox password goes in a root-only file, never in the repository:
+
+```bash
+sudo vim /etc/axis2/accounts-smtp.password     # one line: the password of axis@gansoazul.com.br
+sudo chmod 600 /etc/axis2/accounts-smtp.password
+sudo systemctl restart axis2-accounts
+```
+
 ## The contract with other modules
 
 Modules use [`@axis2/accounts-client`](../packages/accounts-client/README.md) rather than calling these themselves.
