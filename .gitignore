@@ -1,0 +1,27 @@
+# Dependencies and build output
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Runtime data (accounts, sessions, databases)
+data/
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+
+# Secrets and local overrides. dev.env holds no secrets and is committed; anything secret for
+# development goes in dev.secrets.
+dev.secrets
+*.local
+.env*
+
+# Logs and archives
+*.log
+*.tgz
+
+# Editors and OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store

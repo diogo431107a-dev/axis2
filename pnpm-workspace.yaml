@@ -1,0 +1,15 @@
+# Every module of Axis 2, plus the packages they share. A new module is added here and in
+# deploy/modules.conf.
+packages:
+  - accounts
+  - packages/*
+
+# One version of each shared tool for all of Axis 2. Packages ask for these with "catalog:".
+catalog:
+  "@types/node": ^24.19.4
+  oxlint: ^1.71.0
+  prettier: ^3.9.10
+  typescript: ~6.0.3
+
+# Packages whose install scripts may run. None so far.
+onlyBuiltDependencies: []
