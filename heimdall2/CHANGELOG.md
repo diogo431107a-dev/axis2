@@ -1,5 +1,10 @@
 # Heimdall 2 changelog
 
+## Unreleased
+
+- **Registration can be opened and closed** with a switch at the top of the admin panel. While it is closed, visitors see "currently not accepting new users" and the sign-in page has no "Create an account" link. Admins can still create users.
+- Registration is **closed** after this update. Open it in the admin panel if you want visitors to create their own accounts.
+
 ## 0.0.7 — 2026-12-06
 
 - Emails are sent again: Heimdall 2 now signs in to the mail server as `axis`, the way Roundcube does, instead of the full address, which the mail server refused.

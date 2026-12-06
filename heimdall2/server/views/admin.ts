@@ -46,6 +46,7 @@ export function adminPage(
     users: readonly UserListEntry[];
     search: string;
     audit: readonly AuditEntry[];
+    registrationOpen: boolean;
     notice?: string | undefined;
     error?: string | undefined;
     values?: NewUserValues | undefined;
@@ -123,6 +124,22 @@ export function adminPage(
         ${o.users.length} user${o.users.length === 1 ? "" : "s"}${o.search ? html` matching “${o.search}”` : ""}.
       </p>
       ${alert(o.notice, "ok")} ${alert(o.error)}
+
+      <section class="card">
+        <form method="post" action="/admin/registration" class="inline">
+          ${csrfField}<input type="hidden" name="open" value="${o.registrationOpen ? "0" : "1"}" />
+          <p>
+            ${
+              o.registrationOpen
+                ? html`Registration is <strong>open</strong>: anyone can create a Free account.`
+                : html`Registration is <strong>closed</strong>: only admins can create accounts.`
+            }
+          </p>
+          <button type="submit" class="secondary">
+            ${o.registrationOpen ? "Close registration" : "Open registration"}
+          </button>
+        </form>
+      </section>
 
       <section class="card">
         <form method="get" action="/admin" class="inline">

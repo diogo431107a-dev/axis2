@@ -334,6 +334,123 @@ describe("registering", () => {
   });
 });
 
+describe("closing registration", () => {
+  const newcomer = { username: "newcomer", name: "New Comer", email: "newcomer@example.com", password: PASSWORD };
+
+  test("a fresh install starts closed: no link, no form, no account, no mail", async () => {
+    const local = await startApp(undefined, { registration: "closed" });
+    try {
+      const b = local.browser();
+      assert.doesNotMatch((await b.get("/")).text, /Create an account/);
+      const form = await b.get("/register");
+      assert.equal(form.status, 200);
+      assert.match(form.text, /currently not accepting new users/);
+      assert.doesNotMatch(form.text, /name="password"/);
+      const r = await b.post("/register", newcomer);
+      assert.equal(r.status, 403);
+      assert.match(r.text, /currently not accepting new users/);
+      assert.equal(local.app.users.byUsername("newcomer"), null);
+      assert.equal(local.mailer.sent.length, 0);
+    } finally {
+      await local.close();
+    }
+  });
+
+  async function adminInPanel(local: TestApp) {
+    await local.makeUser("boss", PASSWORD, "admin");
+    const b = local.browser();
+    await b.signIn("boss", PASSWORD);
+    const csrf = await b.csrf("/admin");
+    await b.post("/admin/sudo", { csrf, password: PASSWORD });
+    return { b, csrf };
+  }
+
+  test("an admin opens it and closes it again, and both are recorded", async () => {
+    const local = await startApp(undefined, { registration: "closed" });
+    try {
+      const { b, csrf } = await adminInPanel(local);
+      assert.match((await b.get("/admin")).text, /Registration is <strong>closed<\/strong>/);
+      assert.equal((await b.post("/admin/registration", { csrf, open: "1" })).location, "/admin");
+      assert.match((await b.get("/admin")).text, /Registration is <strong>open<\/strong>/);
+
+      const visitor = local.browser();
+      assert.match((await visitor.get("/")).text, /Create an account/);
+      assert.match((await visitor.post("/register", newcomer)).text, /Check your inbox/);
+      assert.ok(local.app.users.byUsername("newcomer"));
+
+      await b.post("/admin/registration", { csrf, open: "0" });
+      const late = local.browser();
+      assert.doesNotMatch((await late.get("/")).text, /Create an account/);
+      assert.equal(
+        (await late.post("/register", { ...newcomer, username: "late", email: "late@example.com" })).status,
+        403,
+      );
+      const panel = (await b.get("/admin")).text;
+      assert.match(panel, /closed registration/);
+      assert.match(panel, /opened registration/);
+    } finally {
+      await local.close();
+    }
+  });
+
+  test("only an admin, with the password entered lately and this session's token, can switch it", async () => {
+    const local = await startApp(undefined, { registration: "closed" });
+    try {
+      await local.makeUser("plain", PASSWORD, "3");
+      const user = local.browser();
+      await user.signIn("plain", PASSWORD);
+      const userCsrf = await user.csrf();
+      assert.equal((await user.post("/admin/registration", { csrf: userCsrf, open: "1" })).status, 404);
+
+      await local.makeUser("boss", PASSWORD, "admin");
+      const admin = local.browser();
+      await admin.signIn("boss", PASSWORD);
+      const csrf = await admin.csrf();
+      const noSudo = await admin.post("/admin/registration", { csrf, open: "1" });
+      assert.equal(noSudo.location, "/admin", "back to the password prompt");
+      await admin.post("/admin/sudo", { csrf, password: PASSWORD });
+      assert.equal((await admin.post("/admin/registration", { csrf: "wrong", open: "1" })).status, 403);
+      const elsewhere = await admin.post(
+        "/admin/registration",
+        { csrf, open: "1" },
+        { origin: "https://evil.example" },
+      );
+      assert.equal(elsewhere.status, 403);
+      assert.equal(local.app.settings.registrationOpen(), false);
+    } finally {
+      await local.close();
+    }
+  });
+
+  test("while closed, admins still create users and existing accounts still get their links", async () => {
+    const local = await startApp();
+    try {
+      const b = local.browser();
+      await b.post("/register", newcomer);
+      const { b: admin, csrf } = await adminInPanel(local);
+      await admin.post("/admin/registration", { csrf, open: "0" });
+      local.mailer.sent.length = 0;
+
+      local.advance(10 * 60_000);
+      const resent = await local.browser().post("/confirm/resend", { login: "newcomer" });
+      assert.equal(resent.status, 200);
+      assert.equal(linkIn(local.mailer, "newcomer@example.com").pathname, "/confirm");
+
+      await admin.post("/admin/users", {
+        csrf,
+        username: "invited",
+        name: "Invited",
+        email: "invited@example.com",
+        tier: "free",
+      });
+      assert.ok(local.app.users.byUsername("invited"));
+      assert.equal(linkIn(local.mailer, "invited@example.com").pathname, "/reset");
+    } finally {
+      await local.close();
+    }
+  });
+});
+
 describe("forgotten password and email change", () => {
   test("a reset link sets a new password once, and signs out every device", async () => {
     await t.makeUser("quinn", PASSWORD);

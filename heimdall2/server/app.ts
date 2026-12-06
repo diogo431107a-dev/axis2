@@ -9,6 +9,7 @@ import type { Mail, Mailer } from "./mail.ts";
 import type { ModuleEntry } from "./modules.ts";
 import { burnTime, hashPassword, needsRehash, verifyPassword } from "./password.ts";
 import { LONG_MAX_MS, Sessions, endsAt, type Session } from "./sessions.ts";
+import { Settings } from "./settings.ts";
 import { Limiter } from "./throttle.ts";
 import { TIER_LABELS, canOpen, isPublicTier, isVisible } from "./tiers.ts";
 import { CONFIRM_TTL_MS, EMAIL_CHANGE_TTL_MS, RESET_TTL_MS, Tokens, WELCOME_TTL_MS } from "./tokens.ts";
@@ -84,6 +85,7 @@ export function createApp(cfg: AppConfig) {
   const users = new Users(cfg.db, clock);
   const sessions = new Sessions(cfg.db, clock);
   const tokens = new Tokens(cfg.db, clock);
+  const settings = new Settings(cfg.db);
   const publicOrigin = new URL(cfg.publicUrl).origin;
   const moduleOrigins = [...new Set([...cfg.modules.values()].map((m) => m.url))];
 
@@ -294,7 +296,11 @@ export function createApp(cfg: AppConfig) {
     const password = form.get("password") ?? "";
     const remember = form.get("remember") === "1";
     const show = (status: number, o: Parameters<typeof loginPage>[1]) =>
-      page(ctx, status, loginPage({ nonce: ctx.nonce }, { login, next, ...o }));
+      page(
+        ctx,
+        status,
+        loginPage({ nonce: ctx.nonce }, { login, next, registerOpen: settings.registrationOpen(), ...o }),
+      );
 
     const locked = loginFailures.retryAfter(ctx.ip);
     if (locked > 0) return show(429, { lockedMs: locked });
@@ -344,9 +350,30 @@ export function createApp(cfg: AppConfig) {
     return true;
   }
 
+  /** What /register shows while an admin has registration closed. */
+  function registrationClosed(ctx: Ctx, status: number): void {
+    page(
+      ctx,
+      status,
+      messagePage(
+        { nonce: ctx.nonce },
+        "Not accepting new users",
+        "Heimdall 2 is currently not accepting new users. If an admin invited you, they will create your account.",
+        { link: { href: "/", label: "Go to sign in" } },
+      ),
+    );
+  }
+
+  function getRegister(ctx: Ctx): void {
+    if (ctx.current) return redirect(ctx.res, "/");
+    if (!settings.registrationOpen()) return registrationClosed(ctx, 200);
+    page(ctx, 200, registerPage({ nonce: ctx.nonce }, { next: safeNext(ctx.url.searchParams.get("next")) }));
+  }
+
   async function postRegister(ctx: Ctx): Promise<void> {
     const form = await readForm(ctx.req);
     if (!sameOrigin(ctx.req)) return refuseForm(ctx);
+    if (!settings.registrationOpen()) return registrationClosed(ctx, 403);
     const next = safeNext(form.get("next"));
     const values: RegisterValues = {
       username: (form.get("username") ?? "").trim().toLowerCase(),
@@ -574,7 +601,12 @@ export function createApp(cfg: AppConfig) {
       200,
       loginPage(
         { nonce: ctx.nonce },
-        { next, notice: done ? DONE_NOTICES[done] : undefined, lockedMs: loginFailures.retryAfter(ctx.ip) },
+        {
+          next,
+          notice: done ? DONE_NOTICES[done] : undefined,
+          lockedMs: loginFailures.retryAfter(ctx.ip),
+          registerOpen: settings.registrationOpen(),
+        },
       ),
     );
   }
@@ -784,7 +816,13 @@ export function createApp(cfg: AppConfig) {
     page(
       ctx,
       status,
-      adminPage(signedInCtx(ctx, cur), { users: users.list(search), search, audit: recentAudit(), ...o }),
+      adminPage(signedInCtx(ctx, cur), {
+        users: users.list(search),
+        search,
+        audit: recentAudit(),
+        registrationOpen: settings.registrationOpen(),
+        ...o,
+      }),
     );
   }
 
@@ -879,6 +917,18 @@ export function createApp(cfg: AppConfig) {
         ? `${user.username} is created. They got an email to choose their password.`
         : `!${user.username} is created, but the email didn't go out. Use “Send password link” on their row later.`,
     );
+  }
+
+  async function postAdminRegistration(ctx: Ctx): Promise<void> {
+    const got = await adminForm(ctx);
+    if (!got) return;
+    const { cur, form } = got;
+    const open = form.get("open") === "1";
+    if (open !== settings.registrationOpen()) {
+      settings.setRegistrationOpen(open);
+      audit(cur.user.username, open ? "opened registration" : "closed registration");
+    }
+    backToAdmin(ctx, cur, open ? "Registration is open: anyone can create a Free account." : "Registration is closed.");
   }
 
   async function postAdminTier(ctx: Ctx): Promise<void> {
@@ -991,10 +1041,7 @@ export function createApp(cfg: AppConfig) {
   const GET: Record<string, Route> = {
     "/": getHome,
     "/login": getLogin,
-    "/register": (ctx) =>
-      ctx.current
-        ? redirect(ctx.res, "/")
-        : page(ctx, 200, registerPage({ nonce: ctx.nonce }, { next: safeNext(ctx.url.searchParams.get("next")) })),
+    "/register": getRegister,
     "/forgot": (ctx) => page(ctx, 200, forgotPage(pageCtx(ctx), {})),
     "/confirm": getConfirm,
     "/reset": getReset,
@@ -1022,6 +1069,7 @@ export function createApp(cfg: AppConfig) {
     "/account/sessions/end": postEndSession,
     "/account/sessions/end-others": postEndOtherSessions,
     "/admin/sudo": postSudo,
+    "/admin/registration": postAdminRegistration,
     "/admin/users": postAdminCreate,
     "/admin/users/tier": postAdminTier,
     "/admin/users/delete": postAdminDelete,
@@ -1069,5 +1117,5 @@ export function createApp(cfg: AppConfig) {
     for (const [id, f] of flashes) if (f.at < old) flashes.delete(id);
   }
 
-  return { handle, sweep, users, sessions, tokens };
+  return { handle, sweep, users, sessions, tokens, settings };
 }

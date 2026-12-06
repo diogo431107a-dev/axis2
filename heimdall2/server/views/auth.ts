@@ -58,7 +58,11 @@ export function loginPage(
         </fieldset>
         <div class="links">
           <a href="/forgot">Forgot your password?</a>
-          <a href="/register${o.next ? `?next=${encodeURIComponent(o.next)}` : ""}">Create an account</a>
+          ${
+            o.registerOpen
+              ? html`<a href="/register${o.next ? `?next=${encodeURIComponent(o.next)}` : ""}">Create an account</a>`
+              : ""
+          }
         </div>
       </form>
       <p class="small muted">

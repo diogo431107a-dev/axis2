@@ -85,6 +85,7 @@ The command works on the database directly, as the service's own user. It is als
 
 ## Registration and email
 
+- **Registration is closed** until an admin opens it with the switch at the top of the admin panel. While closed, the sign-in page has no "Create an account" link and `/register` says Heimdall 2 is "currently not accepting new users". Admins can still create users, and accounts that already exist still get their confirmation and password links. Opening and closing are recorded with the panel's other actions.
 - A new account can't sign in until its email is confirmed through the link (valid 24 hours). An account never confirmed is deleted after 7 days.
 - **Registering with an email that already has an account** gives the same "check your inbox" answer. The owner of that address is told someone tried, so nobody learns which addresses are registered here.
 - **"Forgot your password?"** answers the same for any address. The link works once, for an hour.

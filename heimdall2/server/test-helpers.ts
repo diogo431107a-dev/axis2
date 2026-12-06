@@ -4,6 +4,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { createApp } from "./app.ts";
 import { openDb } from "./db.ts";
+import { Settings } from "./settings.ts";
 import { MemoryMailer } from "./mail.ts";
 import type { ModuleEntry } from "./modules.ts";
 import { hashPassword, setPasswordCostForTests } from "./password.ts";
@@ -90,10 +91,18 @@ export interface TestApp {
   close(): Promise<void>;
 }
 
-export async function startApp(modules: ModuleEntry[] = MODULES): Promise<TestApp> {
+/**
+ * A Heimdall 2 on a throwaway database. Registration is open, as most tests need it; pass
+ * { registration: "closed" } for the state a fresh install starts in.
+ */
+export async function startApp(
+  modules: ModuleEntry[] = MODULES,
+  o: { registration?: "open" | "closed" } = {},
+): Promise<TestApp> {
   let now = Date.UTC(2026, 11, 5, 12);
   const clock = () => now;
   const db = openDb(":memory:");
+  if ((o.registration ?? "open") === "open") new Settings(db).setRegistrationOpen(true);
   const mailer = new MemoryMailer();
   let app!: ReturnType<typeof createApp>;
   const server: Server = createServer((req, res) => {

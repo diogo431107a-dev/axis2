@@ -82,6 +82,16 @@ const migrations: ((db: DatabaseSync) => void)[] = [
       );
     `);
   },
+  // v2: switches set in the admin panel. Registration starts closed; an admin opens it.
+  (db) => {
+    db.exec(`
+      CREATE TABLE settings (
+        key   TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      );
+      INSERT INTO settings (key, value) VALUES ('registration', 'closed');
+    `);
+  },
 ];
 
 /** Opens (and creates or upgrades) the database. ":memory:" gives a throwaway one, for tests. */
