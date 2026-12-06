@@ -90,7 +90,7 @@ The command works on the database directly, as the service's own user. It is als
 - **"Forgot your password?"** answers the same for any address. The link works once, for an hour.
 - **Email changes** go through a link sent to the new address, and the old address is told.
 - **Links open a page with a button**, so a mail scanner that opens links can't use them up.
-- **Sending:** mail goes from `axis@gansoazul.com.br` through the mail server's submission port (127.0.0.1:587, STARTTLS), signed in as that address. The password is in `/etc/axis2/heimdall2-smtp.password` (root only, 0600), which systemd hands to the service; it is never in the repository.
+- **Sending:** mail goes from `axis@gansoazul.com.br` through the mail server's submission port (127.0.0.1:587, STARTTLS), signed in as the mailbox's user name, `axis` (the mail server knows its mailboxes by their Linux user names, not by address). The password is in `/etc/axis2/heimdall2-smtp.password` (root only, 0600), which systemd hands to the service; it is never in the repository.
 - **Without that file, or with `MAIL_MODE=log`** (WSL), mails are written to the journal instead: `journalctl -u axis2-heimdall2`.
 
 ### Turning on real email (server)
@@ -141,6 +141,7 @@ Environment variables. On a server, `deploy/install.sh` writes them to `/etc/axi
 | `COOKIE_SECURE=1`                     | Only send the cookie over HTTPS.                                            |
 | `COOKIE_DOMAIN`                       | Share the cookie with every subdomain of this. Empty: this host only.       |
 | `MAIL_MODE=log`                       | Write mail to the log instead of sending it.                                |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` | The mail server. Default `127.0.0.1`, `587`, `axis@gansoazul.com.br`.       |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` | The mail server. Default `127.0.0.1`, `587`, `axis`.                        |
+| `MAIL_FROM`                           | The sender. Default `Axis <axis@gansoazul.com.br>`.                         |
 | `SMTP_SERVERNAME`                     | The name on the mail server's certificate. Default `mail.gansoazul.com.br`. |
 | `SUPPORT_EMAIL`                       | Where users write about their plan. Default `axis@gansoazul.com.br`.        |

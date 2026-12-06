@@ -60,13 +60,27 @@ export function smtpMailer(s: SmtpSettings): Mailer {
 }
 
 /**
- * The mailer the environment asks for. MAIL_MODE=log logs; otherwise SMTP_HOST, SMTP_PORT,
- * SMTP_SERVERNAME and SMTP_USER, with the password in the systemd credential "smtp-password"
+ * The SMTP settings in the environment, without the password: SMTP_HOST, SMTP_PORT,
+ * SMTP_SERVERNAME, SMTP_USER and MAIL_FROM. The mail server signs mailboxes in by their Linux
+ * user name, so the user is "axis", while the mail says it is from axis@gansoazul.com.br.
+ */
+export function smtpSettingsFromEnv(env: NodeJS.ProcessEnv): Omit<SmtpSettings, "password"> {
+  return {
+    host: env.SMTP_HOST ?? "127.0.0.1",
+    port: Number(env.SMTP_PORT ?? 587),
+    servername: env.SMTP_SERVERNAME ?? "mail.gansoazul.com.br",
+    user: env.SMTP_USER ?? "axis",
+    from: env.MAIL_FROM ?? "Axis <axis@gansoazul.com.br>",
+  };
+}
+
+/**
+ * The mailer the environment asks for. MAIL_MODE=log logs; otherwise SMTP with
+ * smtpSettingsFromEnv and the password in the systemd credential "smtp-password"
  * (from /etc/axis2/heimdall2-smtp.password), or SMTP_PASSWORD in development.
  */
 export function mailerFromEnv(env: NodeJS.ProcessEnv = process.env): Mailer {
   if (env.MAIL_MODE === "log") return logMailer;
-  const user = env.SMTP_USER ?? "axis@gansoazul.com.br";
   let password = env.SMTP_PASSWORD ?? "";
   if (!password && env.CREDENTIALS_DIRECTORY) {
     try {
@@ -79,12 +93,5 @@ export function mailerFromEnv(env: NodeJS.ProcessEnv = process.env): Mailer {
     console.error("No SMTP password (/etc/axis2/heimdall2-smtp.password). Mail is written to the log instead.");
     return logMailer;
   }
-  return smtpMailer({
-    host: env.SMTP_HOST ?? "127.0.0.1",
-    port: Number(env.SMTP_PORT ?? 587),
-    servername: env.SMTP_SERVERNAME ?? "mail.gansoazul.com.br",
-    user,
-    password,
-    from: env.MAIL_FROM ?? `Axis <${user}>`,
-  });
+  return smtpMailer({ ...smtpSettingsFromEnv(env), password });
 }

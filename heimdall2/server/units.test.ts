@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { html, raw } from "./html.ts";
+import { smtpSettingsFromEnv } from "./mail.ts";
 import { parseModule } from "./modules.ts";
 import { hashPassword, needsRehash, setPasswordCostForTests, verifyPassword } from "./password.ts";
 import { Limiter } from "./throttle.ts";
@@ -84,4 +85,14 @@ test("module entries need a key, an address and a tier", () => {
   assert.equal(parseModule({ key: "cal", url: "javascript:alert(1)", tier: "free" }), null);
   assert.equal(parseModule({ key: "cal", url: "https://x.test", tier: "gold" }), null);
   assert.equal(parseModule({ key: "../x", url: "https://x.test", tier: "1" }), null);
+});
+
+test("mail signs in to the mail server as axis and is sent from axis@gansoazul.com.br", () => {
+  // The VPS's mail server knows mailboxes by their Linux user name: "axis@…" is refused (535).
+  const s = smtpSettingsFromEnv({});
+  assert.equal(s.user, "axis");
+  assert.equal(s.from, "Axis <axis@gansoazul.com.br>");
+  assert.equal(s.host, "127.0.0.1");
+  assert.equal(s.port, 587);
+  assert.equal(smtpSettingsFromEnv({ SMTP_USER: "other" }).user, "other");
 });
