@@ -1,7 +1,7 @@
 # Every module of Axis 2, plus the packages they share. A new module is added here and in
 # deploy/modules.conf.
 packages:
-  - accounts
+  - heimdall2
   - packages/*
 
 # One version of each shared tool for all of Axis 2. Packages ask for these with "catalog:".

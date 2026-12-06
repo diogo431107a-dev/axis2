@@ -1,4 +1,4 @@
-// Runs accounts on a random port with a throwaway database, a fake clock and a mailbox in memory,
+// Runs Heimdall 2 on a random port with a throwaway database, a fake clock and a mailbox in memory,
 // and a small browser that keeps cookies, for the tests.
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";

@@ -1,11 +1,11 @@
 # Axis 2
 
-A suite of web modules behind one sign-in. It starts with **accounts**, the login manager: everyone registers and signs in there, and every other module asks it who is signed in and whether their tier lets them in.
+A suite of web modules behind one sign-in. It starts with **Heimdall 2**, the login manager: everyone registers and signs in there, and every other module asks it who is signed in and whether their tier lets them in.
 
-| Module                                                | What it is                                                      |
-| ----------------------------------------------------- | --------------------------------------------------------------- |
-| [accounts](accounts/README.md)                        | Sign-in, registration, tiers, the apps list and the admin panel |
-| [accounts-client](packages/accounts-client/README.md) | How a module learns who is signed in (a package, not a service) |
+| Module                                                  | What it is                                                                      |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| [Heimdall 2](heimdall2/README.md)                       | Sign-in, registration, tiers, Bifrost (the list of modules) and the admin panel |
+| [heimdall2-client](packages/heimdall2-client/README.md) | How a module learns who is signed in (a package, not a service)                 |
 
 Axis 2 is separate from Axis 1 (`../axis-suite`, Heimdall and its modules). Both can run on the same machine: Axis 2 uses its own ports, cookie, folders and service names, all prefixed `axis2-`.
 
@@ -14,9 +14,9 @@ Axis 2 is separate from Axis 1 (`../axis-suite`, Heimdall and its modules). Both
 On Debian 13, from a clone of this repository, as root:
 
 ```bash
-sudo bash deploy/install.sh accounts localhost            # WSL: https://localhost:9443
-sudo bash deploy/install.sh accounts gansoazul.com.br     # a server: https://heimdall2.gansoazul.com.br
-sudo axis2-accounts create-admin                          # once, for the first admin
+sudo bash deploy/install.sh heimdall2 localhost           # WSL: https://localhost:9443
+sudo bash deploy/install.sh heimdall2 gansoazul.com.br    # a server: https://heimdall2.gansoazul.com.br
+sudo heimdall2 create-admin                          # once, for the first admin
 ```
 
 The installer builds the module into `/opt/axis2/<module>`, runs it as the service `axis2-<module>` under its own system user, keeps its data in `/var/lib/axis2-<module>`, writes its settings to `/etc/axis2/`, and adds a Caddy site in `/etc/caddy/sites.d/axis2-<module>.caddy`. It is safe to re-run. It never writes Caddy's main `Caddyfile`, which must import `/etc/caddy/sites.d/*.caddy` (Axis 1's does).
@@ -26,7 +26,7 @@ With a real domain, each module is at `https://<host>.<domain>`, `host` being it
 ## Adding a module
 
 1. Give it a line in `deploy/modules.conf` (the next free `port` and `local_port`, its `host` and its `tier`) and in `pnpm-workspace.yaml`.
-2. Its `package.json` has an `"axis2": { "name", "what", "about" }` block: what the apps page says about it.
-3. It has `deploy/axis2-<module>.service` and `deploy/axis2-<module>.caddy`, like accounts', and uses [`@axis2/accounts-client`](packages/accounts-client/README.md) for sign-in and for deleting the data of deleted users.
+2. Its `package.json` has an `"axis2": { "name", "what", "about" }` block: what Bifrost says about it.
+3. It has `deploy/axis2-<module>.service` and `deploy/axis2-<module>.caddy`, like Heimdall 2's, and uses [`@axis2/heimdall2-client`](packages/heimdall2-client/README.md) for sign-in and for deleting the data of deleted users.
 
-Installing it tells accounts about it, so it appears on the apps page of everyone whose plan includes it.
+Installing it tells Heimdall 2 about it, so it appears on Bifrost for everyone whose plan includes it.

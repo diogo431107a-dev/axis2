@@ -1,9 +1,9 @@
-// The middleware against a stand-in for accounts that answers what the real one does.
+// The middleware against a stand-in for Heimdall 2 that answers what the real one does.
 import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
-import { accountsAuth, watchDeletedUsers } from "./server.ts";
+import { heimdall2Auth, watchDeletedUsers } from "./server.ts";
 
 let fake: Server;
 let fakeUrl: string;
@@ -24,9 +24,9 @@ before(async () => {
     if (url.pathname === "/whoami") {
       whoamiModule = url.searchParams.get("module");
       const cookie = req.headers.cookie ?? "";
-      if (cookie.includes("axis2_session=ok"))
+      if (cookie.includes("heimdall2_sid=ok"))
         return json(200, { id: "u-9", username: "ana", name: "Ana", expiresAt: 1 });
-      if (cookie.includes("axis2_session=free")) return json(403, { error: "No access", noAccess: true });
+      if (cookie.includes("heimdall2_sid=free")) return json(403, { error: "No access", noAccess: true });
       return json(401, { error: "Not signed in" });
     }
     if (url.pathname === "/internal/deleted") {
@@ -61,8 +61,8 @@ async function run(
 }
 
 test("requireUser lets a signed-in user through and names the module", async () => {
-  const auth = accountsAuth({ internalUrl: fakeUrl, publicUrl: "https://acc.test", module: "calendar" });
-  const req = { headers: { cookie: "axis2_session=ok" }, method: "GET" } as unknown as IncomingMessage;
+  const auth = heimdall2Auth({ internalUrl: fakeUrl, publicUrl: "https://acc.test", module: "calendar" });
+  const req = { headers: { cookie: "heimdall2_sid=ok" }, method: "GET" } as unknown as IncomingMessage;
   let passed = false;
   await auth.requireUser(req, {} as ServerResponse, () => {
     passed = true;
@@ -73,25 +73,25 @@ test("requireUser lets a signed-in user through and names the module", async () 
 });
 
 test("requireUser answers 401 with where to sign in, and marks a plan without the module", async () => {
-  const auth = accountsAuth({ internalUrl: fakeUrl, publicUrl: "https://acc.test", module: "calendar" });
+  const auth = heimdall2Auth({ internalUrl: fakeUrl, publicUrl: "https://acc.test", module: "calendar" });
   assert.deepEqual(await run(auth.requireUser, {}), {
     status: 401,
     body: { error: "Not signed in", loginUrl: "https://acc.test" },
   });
-  assert.deepEqual(await run(auth.requireUser, { cookie: "axis2_session=free" }), {
+  assert.deepEqual(await run(auth.requireUser, { cookie: "heimdall2_sid=free" }), {
     status: 401,
     body: { error: "No access to this module", loginUrl: "https://acc.test", noAccess: true },
   });
 });
 
-test("requireUser answers 503 when accounts can't be reached", async () => {
-  const auth = accountsAuth({ internalUrl: "http://127.0.0.1:1", module: "calendar", timeoutMs: 500 });
-  const out = await run(auth.requireUser, { cookie: "axis2_session=ok" });
+test("requireUser answers 503 when Heimdall 2 can't be reached", async () => {
+  const auth = heimdall2Auth({ internalUrl: "http://127.0.0.1:1", module: "calendar", timeoutMs: 500 });
+  const out = await run(auth.requireUser, { cookie: "heimdall2_sid=ok" });
   assert.equal(out === "next" ? 0 : out.status, 503);
 });
 
 test("sameOriginWrites refuses foreign origins and non-JSON bodies", async () => {
-  const auth = accountsAuth({ internalUrl: fakeUrl, module: "calendar" });
+  const auth = heimdall2Auth({ internalUrl: fakeUrl, module: "calendar" });
   const own = { host: "cal.test", origin: "https://cal.test", "content-type": "application/json" };
   assert.equal(await run(auth.sameOriginWrites, own, "POST"), "next");
   assert.equal(await run(auth.sameOriginWrites, { host: "cal.test" }, "GET"), "next");

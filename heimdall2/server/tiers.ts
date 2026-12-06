@@ -1,4 +1,4 @@
-// Tiers decide which modules a user may open. Accounts alone decides it: a module never learns a
+// Tiers decide which modules a user may open. Heimdall 2 alone decides it: a module never learns a
 // user's tier, only whether that user may use it (GET /whoami).
 //
 // Tiers are cumulative: a higher tier opens everything a lower one does. Admin opens every module

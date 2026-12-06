@@ -10,7 +10,7 @@ export interface PageContext {
   /** The session's CSRF token, for the sign-out button. */
   csrf?: string | undefined;
   /** Which menu entry is current. */
-  current?: "home" | "apps" | "account" | "admin" | undefined;
+  current?: "home" | "bifrost" | "account" | "admin" | undefined;
 }
 
 const LOGO = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" aria-hidden="true" class="logo"><rect width="32" height="32" rx="8" fill="#0f766e"/><path d="M9 23 16 8l7 15M11.8 17.5h8.4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -127,7 +127,7 @@ export function layout(
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>${title} · Axis</title>
+        <title>${title} · Heimdall 2</title>
         <link rel="icon" href="${FAVICON}" />
         <style nonce="${nonce}">
           ${raw(CSS)}
@@ -135,11 +135,11 @@ export function layout(
       </head>
       <body>
         <header>
-          <a class="brand" href="/">${raw(LOGO)}<span>Axis</span></a>
+          <a class="brand" href="/">${raw(LOGO)}<span>Heimdall 2</span></a>
           ${
             user && csrf
               ? html`<nav aria-label="Main">
-                  ${item("home", "/", "Home")} ${item("apps", "/apps", "Apps")}
+                  ${item("home", "/", "Home")} ${item("bifrost", "/bifrost", "Bifrost")}
                   ${item("account", "/account", "Account")}
                   ${user.tier === "admin" ? item("admin", "/admin", "Admin panel") : ""} ${signOutButton(csrf)}
                 </nav>`
@@ -147,7 +147,7 @@ export function layout(
           }
         </header>
         <main class="${narrow ? "narrow" : ""}">${body}</main>
-        <footer>Axis 2 ${VERSIONS.suite} · accounts ${VERSIONS.module}${VERSIONS.dev ? " (development)" : ""}</footer>
+        <footer>Axis 2 ${VERSIONS.suite} · Heimdall 2 ${VERSIONS.module}${VERSIONS.dev ? " (development)" : ""}</footer>
         <script nonce="${nonce}">
           ${raw(LOCAL_TIMES + script)};
         </script>

@@ -1,7 +1,7 @@
-// The installed modules: what the apps page lists, where each one is, and its tier. Accounts has
+// The installed modules: what Bifrost lists, where each one is, and its tier. Heimdall 2 has
 // none of this in its code. deploy/install.sh writes one file per module into
 // /etc/axis2/modules.d/<module>.json (from deploy/modules.conf and the module's package.json), and
-// restarts accounts when one changes. MODULES_DIR points elsewhere in development.
+// restarts Heimdall 2 when one changes. MODULES_DIR points elsewhere in development.
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { isTier, type Tier } from "./tiers.ts";

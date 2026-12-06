@@ -1,9 +1,9 @@
-// Server side: Node.js middleware (Express- and Connect-compatible) that asks accounts who is
-// signed in. It forwards the browser's cookie to accounts' GET /whoami on every request, so
-// signing out in accounts signs the user out of every module at once.
+// Server side: Node.js middleware (Express- and Connect-compatible) that asks Heimdall 2 who is
+// signed in. It forwards the browser's cookie to Heimdall 2's GET /whoami on every request, so
+// signing out in Heimdall 2 signs the user out of every module at once.
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-export interface AccountsUser {
+export interface Heimdall2User {
   /** Never changes. Store this as the owner of a module's data, never the username or name. */
   id: string;
   /** Unique, but may change. For showing, not for storing. */
@@ -12,15 +12,15 @@ export interface AccountsUser {
   name: string;
 }
 
-export interface AccountsOptions {
-  /** Where this server reaches accounts. Default: $ACCOUNTS_INTERNAL_URL, else http://127.0.0.1:4000. */
+export interface Heimdall2Options {
+  /** Where this server reaches Heimdall 2. Default: $HEIMDALL2_INTERNAL_URL, else http://127.0.0.1:4000. */
   internalUrl?: string;
-  /** Where browsers reach accounts to sign in. Default: $ACCOUNTS_PUBLIC_URL, else http://127.0.0.1:4000. */
+  /** Where browsers reach Heimdall 2 to sign in. Default: $HEIMDALL2_PUBLIC_URL, else http://127.0.0.1:4000. */
   publicUrl?: string;
-  /** How long to wait for accounts before answering 503. Default: 5000. */
+  /** How long to wait for Heimdall 2 before answering 503. Default: 5000. */
   timeoutMs?: number;
   /**
-   * This module's name in deploy/modules.conf, which accounts checks against the user's plan.
+   * This module's name in deploy/modules.conf, which Heimdall 2 checks against the user's plan.
    * Default: $AXIS_MODULE (written by deploy/install.sh), else the package name pnpm sets when
    * running a script.
    */
@@ -43,20 +43,20 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
 
 const defaultUrl = (value: string | undefined) => value ?? "http://127.0.0.1:4000";
 
-export function accountsAuth(options: AccountsOptions = {}) {
-  const internalUrl = options.internalUrl ?? defaultUrl(process.env.ACCOUNTS_INTERNAL_URL);
-  const publicUrl = options.publicUrl ?? defaultUrl(process.env.ACCOUNTS_PUBLIC_URL);
+export function heimdall2Auth(options: Heimdall2Options = {}) {
+  const internalUrl = options.internalUrl ?? defaultUrl(process.env.HEIMDALL2_INTERNAL_URL);
+  const publicUrl = options.publicUrl ?? defaultUrl(process.env.HEIMDALL2_PUBLIC_URL);
   const timeoutMs = options.timeoutMs ?? 5000;
   const moduleName = (options.module ?? process.env.AXIS_MODULE ?? process.env.npm_package_name ?? "").trim();
-  if (!moduleName) throw new Error("accountsAuth() needs the module's name: options.module or $AXIS_MODULE.");
+  if (!moduleName) throw new Error("heimdall2Auth() needs the module's name: options.module or $AXIS_MODULE.");
   const whoami = new URL("/whoami", internalUrl);
   whoami.searchParams.set("module", moduleName);
-  const users = new WeakMap<IncomingMessage, AccountsUser>();
+  const users = new WeakMap<IncomingMessage, Heimdall2User>();
 
   /**
    * Answers 401 { error, loginUrl } unless someone is signed in whose plan includes this module.
    * Then user(req) returns them. The browser helper (./browser) turns that 401 into a trip to
-   * accounts, which signs them in, or shows a signed-in user without access how to get it.
+   * Heimdall 2, which signs them in, or shows a signed-in user without access how to get it.
    */
   const requireUser: Middleware = async (req, res, next) => {
     let r: Response;
@@ -66,18 +66,18 @@ export function accountsAuth(options: AccountsOptions = {}) {
         signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (err) {
-      console.error("accounts unreachable:", err instanceof Error ? err.message : err);
+      console.error("Heimdall 2 unreachable:", err instanceof Error ? err.message : err);
       return sendJson(res, 503, { error: "Sign-in service unavailable" });
     }
     if (r.status === 401) return sendJson(res, 401, { error: "Not signed in", loginUrl: publicUrl });
     if (r.status === 403) {
-      // Signed in, but not on a plan that includes this module. Sending the page to accounts
+      // Signed in, but not on a plan that includes this module. Sending the page to Heimdall 2
       // shows them the plans page instead of signing them in again.
       return sendJson(res, 401, { error: "No access to this module", loginUrl: publicUrl, noAccess: true });
     }
-    const body = r.ok ? ((await r.json().catch(() => null)) as Partial<AccountsUser> | null) : null;
+    const body = r.ok ? ((await r.json().catch(() => null)) as Partial<Heimdall2User> | null) : null;
     if (typeof body?.id !== "string" || typeof body.username !== "string" || typeof body.name !== "string") {
-      console.error(`accounts /whoami answered ${r.status} without a user`);
+      console.error(`Heimdall 2 /whoami answered ${r.status} without a user`);
       return sendJson(res, 503, { error: "Sign-in service unavailable" });
     }
     users.set(req, { id: body.id, username: body.username, name: body.name });
@@ -85,7 +85,7 @@ export function accountsAuth(options: AccountsOptions = {}) {
   };
 
   /**
-   * The accounts cookie is sent by every sibling subdomain, so writes must come from this
+   * The Heimdall 2 cookie is sent by every sibling subdomain, so writes must come from this
    * module's own pages: a foreign Origin is refused, and bodies must be JSON, which needs a
    * CORS preflight that is never granted.
    */
@@ -110,7 +110,7 @@ export function accountsAuth(options: AccountsOptions = {}) {
   };
 
   /** The signed-in user. Only valid in handlers that run after requireUser. */
-  function user(req: IncomingMessage): AccountsUser {
+  function user(req: IncomingMessage): Heimdall2User {
     const found = users.get(req);
     if (!found) throw new Error("user(req) called on a route that requireUser doesn't cover");
     return found;
@@ -123,7 +123,7 @@ export function accountsAuth(options: AccountsOptions = {}) {
 }
 
 export interface DeletedUsersOptions {
-  /** Where this server reaches accounts. Default: $ACCOUNTS_INTERNAL_URL, else http://127.0.0.1:4000. */
+  /** Where this server reaches Heimdall 2. Default: $HEIMDALL2_INTERNAL_URL, else http://127.0.0.1:4000. */
   internalUrl?: string;
   /** The last `seq` handled, as saved by the module (0 the first time). */
   lastSeq: () => number | Promise<number>;
@@ -137,14 +137,14 @@ export interface DeletedUsersOptions {
 }
 
 /**
- * Asks accounts for the users deleted since the module last asked, now and then every hour, and
+ * Asks Heimdall 2 for the users deleted since the module last asked, now and then every hour, and
  * hands their ids to onDeleted. This is the only way a module learns to delete a user's data.
  * Returns a function that stops it, and `check`, which asks once (also for tests).
  */
 export function watchDeletedUsers(options: DeletedUsersOptions): { stop: () => void; check: () => Promise<number> } {
-  const internalUrl = options.internalUrl ?? defaultUrl(process.env.ACCOUNTS_INTERNAL_URL);
+  const internalUrl = options.internalUrl ?? defaultUrl(process.env.HEIMDALL2_INTERNAL_URL);
 
-  /** Asks until accounts has nothing more. Returns how many users were handed over. */
+  /** Asks until Heimdall 2 has nothing more. Returns how many users were handed over. */
   async function check(): Promise<number> {
     let handled = 0;
     for (;;) {
@@ -152,7 +152,7 @@ export function watchDeletedUsers(options: DeletedUsersOptions): { stop: () => v
       const url = new URL("/internal/deleted", internalUrl);
       url.searchParams.set("after", String(after));
       const r = await fetch(url, { signal: AbortSignal.timeout(10_000) });
-      if (!r.ok) throw new Error(`accounts /internal/deleted answered ${r.status}`);
+      if (!r.ok) throw new Error(`Heimdall 2 /internal/deleted answered ${r.status}`);
       const body = (await r.json()) as { deleted: { seq: number; id: string }[]; last: number };
       if (body.deleted.length === 0) return handled;
       await options.onDeleted(
@@ -165,7 +165,7 @@ export function watchDeletedUsers(options: DeletedUsersOptions): { stop: () => v
 
   const run = () =>
     check().catch((err: unknown) =>
-      console.error("Could not ask accounts for deleted users:", err instanceof Error ? err.message : err),
+      console.error("Could not ask Heimdall 2 for deleted users:", err instanceof Error ? err.message : err),
     );
   void run();
   const timer = setInterval(run, options.intervalMs ?? 60 * 60_000);

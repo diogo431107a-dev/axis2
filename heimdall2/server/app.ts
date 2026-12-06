@@ -1,4 +1,4 @@
-// Every route of accounts. createApp() takes its settings and database as arguments, so the tests
+// Every route of Heimdall 2. createApp() takes its settings and database as arguments, so the tests
 // can run it against a throwaway database and a fake clock; index.ts gives it the real ones.
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -30,11 +30,11 @@ import * as mails from "./views/emails.ts";
 import { appsPage, homePage, upgradePage } from "./views/home.ts";
 import type { PageContext } from "./views/layout.ts";
 
-export const COOKIE_NAME = "axis2_session";
+export const COOKIE_NAME = "heimdall2_sid";
 
 export interface AppConfig {
   db: DatabaseSync;
-  /** Where browsers reach accounts, e.g. https://heimdall2.example.com. Forms must come from here. */
+  /** Where browsers reach Heimdall 2, e.g. https://heimdall2.example.com. Forms must come from here. */
   publicUrl: string;
   /** Share the cookie with every subdomain of this (production). Empty: this host only. */
   cookieDomain?: string | undefined;
@@ -60,8 +60,8 @@ const DONE_NOTICES: Readonly<Record<string, string>> = {
   "email-changed": "Your email is changed.",
 };
 
-/** Pages inside accounts that ?next= may name. */
-const LOCAL_NEXT = new Set(["/", "/apps", "/upgrade", "/account", "/admin"]);
+/** Pages inside Heimdall 2 that ?next= may name. */
+const LOCAL_NEXT = new Set(["/", "/bifrost", "/upgrade", "/account", "/admin"]);
 
 interface Current {
   session: Session;
@@ -148,7 +148,7 @@ export function createApp(cfg: AppConfig) {
   }
 
   /**
-   * A form may only come from accounts' own pages. The cookie reaches every sibling subdomain, so
+   * A form may only come from Heimdall 2's own pages. The cookie reaches every sibling subdomain, so
    * SameSite alone doesn't stop a page there from posting here; the Origin header does.
    */
   function sameOrigin(req: IncomingMessage): boolean {
@@ -175,7 +175,7 @@ export function createApp(cfg: AppConfig) {
     );
   }
 
-  /** A ?next= that may be followed: a page of accounts, or an address of an installed module. */
+  /** A ?next= that may be followed: a page of Heimdall 2, or an address of an installed module. */
   function safeNext(next: string | null | undefined): string | undefined {
     if (!next) return undefined;
     if (LOCAL_NEXT.has(next)) return next;
@@ -547,7 +547,7 @@ export function createApp(cfg: AppConfig) {
     redirect(ctx.res, "/?done=reset", ctx.current?.user.id === user.id ? { "Set-Cookie": clearCookie() } : {});
   }
 
-  // ---- Signed in: home, apps, plans ---------------------------------------------------------
+  // ---- Signed in: home, Bifrost, plans ---------------------------------------------------------
 
   /** The signed-in user, or a trip to the sign-in page that comes back here. */
   function requireUser(ctx: Ctx): Current | null {
@@ -999,7 +999,7 @@ export function createApp(cfg: AppConfig) {
     "/confirm": getConfirm,
     "/reset": getReset,
     "/email-change": getEmailChange,
-    "/apps": getApps,
+    "/bifrost": getApps,
     "/upgrade": getUpgrade,
     "/account": getAccount,
     "/admin": getAdmin,
@@ -1047,7 +1047,7 @@ export function createApp(cfg: AppConfig) {
       if (method === "GET") {
         const route = GET[url.pathname];
         if (route) return await route(ctx);
-        if (url.pathname.startsWith("/apps/go/")) return getAppGo(ctx, url.pathname.slice("/apps/go/".length));
+        if (url.pathname.startsWith("/bifrost/go/")) return getAppGo(ctx, url.pathname.slice("/bifrost/go/".length));
       } else if (method === "POST") {
         const route = POST[url.pathname];
         if (route) return await route(ctx);

@@ -1,5 +1,5 @@
-// Browser side: calls a module's own /api and sends the user to accounts when they aren't
-// signed in. Pairs with accountsAuth() from ./server, which answers 401 { loginUrl }.
+// Browser side: calls a module's own /api and sends the user to Heimdall 2 when they aren't
+// signed in. Pairs with heimdall2Auth() from ./server, which answers 401 { loginUrl }.
 
 /** What GET /api/me returns. */
 export interface Me {
@@ -7,11 +7,11 @@ export interface Me {
   id: string;
   username: string;
   name: string;
-  /** accounts, where the user manages their account and sessions. */
+  /** Heimdall 2, where the user manages their account and sessions. */
   accountUrl: string;
 }
 
-/** The accounts session is missing, expired or closed. */
+/** The Heimdall 2 session is missing, expired or closed. */
 export class SignedOutError extends Error {
   readonly loginUrl: string;
   constructor(loginUrl: string) {
@@ -46,14 +46,14 @@ export async function fetchMe(): Promise<Me> {
   return me;
 }
 
-/** the sign-in page of accounts, set to bring the user back to `next` afterwards. */
+/** the sign-in page of Heimdall 2, set to bring the user back to `next` afterwards. */
 export function signInUrl(loginUrl: string, next: string = location.href): string {
   const url = new URL("/", loginUrl);
   url.searchParams.set("next", next);
   return url.href;
 }
 
-/** Leaves the page for the sign-in page of accounts. Use it when nothing on the page is worth keeping. */
+/** Leaves the page for the sign-in page of Heimdall 2. Use it when nothing on the page is worth keeping. */
 export function goToSignIn(error: SignedOutError): void {
   location.replace(signInUrl(error.loginUrl));
 }

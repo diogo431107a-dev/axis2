@@ -47,8 +47,8 @@ dupes=$(registry | awk '{ print $2; print $3 }' | sort | uniq -d | xargs)
 [[ -z $dupes ]] || die "deploy/modules.conf uses these ports twice: $dupes"
 read -r PORT LOCAL_PORT HOST_NAME TIER < <(registry | awk -v m="$MODULE" '$1 == m { print $2, $3, $4, $5 }') || true
 [[ -n ${PORT:-} && -n ${TIER:-} ]] || die "Unknown module '$MODULE'. The modules are listed in deploy/modules.conf."
-[[ $TIER =~ ^(-|free|1|2|3|admin)$ ]] || die "deploy/modules.conf: '$TIER' isn't a tier (free, 1, 2, 3, admin, or - for accounts)."
-read -r ACCOUNTS_PORT ACCOUNTS_LOCAL_PORT ACCOUNTS_HOST < <(registry | awk '$1 == "accounts" { print $2, $3, $4 }') || true
+[[ $TIER =~ ^(-|free|1|2|3|admin)$ ]] || die "deploy/modules.conf: '$TIER' isn't a tier (free, 1, 2, 3, admin, or - for heimdall2)."
+read -r HEIMDALL2_PORT HEIMDALL2_LOCAL_PORT HEIMDALL2_HOST < <(registry | awk '$1 == "heimdall2" { print $2, $3, $4 }') || true
 for f in "$SERVICE.service" "$SERVICE.caddy"; do
   [[ -f $MODULE_DIR/deploy/$f ]] || die "Missing $MODULE/deploy/$f."
 done
@@ -150,9 +150,9 @@ cookie_domain=""
 [[ -z $LOCAL_MODE ]] && cookie_domain=$DOMAIN
 suite_env="# Written by axis2 deploy/install.sh from the domain it was given. Read by every module.
 AXIS_DOMAIN=$DOMAIN
-ACCOUNTS_INTERNAL_URL=http://127.0.0.1:$ACCOUNTS_PORT
-ACCOUNTS_PUBLIC_URL=$(public_url "$ACCOUNTS_HOST" "$ACCOUNTS_LOCAL_PORT")
-# accounts shares its cookie with every subdomain of this. Empty on localhost or an IP address,
+HEIMDALL2_INTERNAL_URL=http://127.0.0.1:$HEIMDALL2_PORT
+HEIMDALL2_PUBLIC_URL=$(public_url "$HEIMDALL2_HOST" "$HEIMDALL2_LOCAL_PORT")
+# Heimdall 2 shares its cookie with every subdomain of this. Empty on localhost or an IP address,
 # where all modules share one host and the cookie needs no domain.
 COOKIE_DOMAIN=$cookie_domain"
 suite_changed=""
@@ -162,24 +162,27 @@ if [[ ! -f $CONF_DIR/suite.env || $(<"$CONF_DIR/suite.env") != "$suite_env" ]]; 
 fi
 module_env=("# Written by axis2 deploy/install.sh from deploy/modules.conf."
   "AXIS_MODULE=$MODULE" "HOST=127.0.0.1" "PORT=$PORT" "PUBLIC_URL=$URL")
-# accounts on localhost or an IP address (WSL) writes its mail to the journal: there is no mail server.
-[[ $MODULE == accounts && -n $LOCAL_MODE ]] && module_env+=("MAIL_MODE=log")
+# Heimdall 2 on localhost or an IP address (WSL) writes its mail to the journal: there is no mail server.
+[[ $MODULE == heimdall2 && -n $LOCAL_MODE ]] && module_env+=("MAIL_MODE=log")
 printf '%s\n' "${module_env[@]}" >"$CONF_DIR/$MODULE.env"
 chmod 644 "$CONF_DIR/suite.env" "$CONF_DIR/$MODULE.env"
 
-# accounts' mailbox password: put there by hand, never replaced. systemd needs the file, so an
-# empty one stands in until then, and accounts writes its mail to the journal meanwhile.
-SMTP_FILE=$CONF_DIR/accounts-smtp.password
-if [[ $MODULE == accounts ]]; then
+# Heimdall 2's mailbox password: put there by hand, never replaced. systemd needs the file, so an
+# empty one stands in until then, and Heimdall 2 writes its mail to the journal meanwhile.
+SMTP_FILE=$CONF_DIR/heimdall2-smtp.password
+if [[ $MODULE == heimdall2 ]]; then
   [[ -e $SMTP_FILE ]] || (umask 077 && : >"$SMTP_FILE")
+  # It holds a password: root only, whoever made it.
+  chown root:root "$SMTP_FILE"
+  chmod 600 "$SMTP_FILE"
   if [[ -z $LOCAL_MODE && ! -s $SMTP_FILE ]]; then
-    echo "    Note: $SMTP_FILE is empty, so accounts writes its mail to the journal instead of"
-    echo "    sending it. See \"Registration and email\" in accounts' README."
+    echo "    Note: $SMTP_FILE is empty, so Heimdall 2 writes its mail to the journal instead of"
+    echo "    sending it. See \"Registration and email\" in Heimdall 2's README."
   fi
 fi
 
-# A module of the apps page: its entry for accounts, from modules.conf and its package.json's
-# "axis2" field ({ "name", "what", "about" }). accounts reads them when it starts.
+# A module of Bifrost: its entry for Heimdall 2, from modules.conf and its package.json's
+# "axis2" field ({ "name", "what", "about" }). Heimdall 2 reads them when it starts.
 modules_changed=""
 if [[ $TIER != "-" ]]; then
   entry=$(/usr/bin/node -e '
@@ -206,28 +209,28 @@ systemctl enable "$SERVICE" >/dev/null
 systemctl restart "$SERVICE"
 rm -rf "$APP_DIR.old"
 
-# accounts' server command, run as the service's own user against the same database.
-if [[ $MODULE == accounts ]]; then
-  cat >/usr/local/sbin/axis2-accounts <<'EOF'
+# Heimdall 2's server command, run as the service's own user against the same database.
+if [[ $MODULE == heimdall2 ]]; then
+  cat >/usr/local/sbin/heimdall2 <<'EOF'
 #!/bin/sh
-# Written by axis2 deploy/install.sh: accounts' server command. Makes admins, and is the way back
-# in when every admin is locked out. Usage: sudo axis2-accounts help
+# Written by axis2 deploy/install.sh: Heimdall 2's server command. Makes admins, and is the way back
+# in when every admin is locked out. Usage: sudo heimdall2 help
 [ "$(id -u)" -eq 0 ] || { echo "Please run it with sudo." >&2; exit 1; }
-cd /opt/axis2/accounts || exit 1
-exec runuser -u axis2-accounts -- env STATE_DIRECTORY=/var/lib/axis2-accounts \
-  /usr/bin/node /opt/axis2/accounts/dist/server/cli.js "$@"
+cd /opt/axis2/heimdall2 || exit 1
+exec runuser -u axis2-heimdall2 -- env STATE_DIRECTORY=/var/lib/axis2-heimdall2 \
+  /usr/bin/node /opt/axis2/heimdall2/dist/server/cli.js "$@"
 EOF
-  chmod 755 /usr/local/sbin/axis2-accounts
+  chmod 755 /usr/local/sbin/heimdall2
 fi
 
-# A change in suite.env or in the apps list reaches the running modules by a restart.
+# A change in suite.env or in the list of modules reaches the running modules by a restart.
 others=$(registry | awk -v m="$MODULE" '$1 != m { print "axis2-" $1 }' | xargs)
 if [[ -n $suite_changed && -n $others ]]; then
   # shellcheck disable=SC2086
   systemctl try-restart $others
-elif [[ -n $modules_changed && $MODULE != accounts ]]; then
-  echo "==> Telling accounts about $MODULE"
-  systemctl try-restart axis2-accounts
+elif [[ -n $modules_changed && $MODULE != heimdall2 ]]; then
+  echo "==> Telling Heimdall 2 about $MODULE"
+  systemctl try-restart axis2-heimdall2
 fi
 
 # ---- Caddy -----------------------------------------------------------------------------------
@@ -257,9 +260,9 @@ for _ in $(seq 10); do
       # With a real domain, the certificate may still be on its way (or DNS not set up yet).
       echo "$MODULE is running on port $PORT, but $URL answered '$code' through Caddy. Check: journalctl -u caddy -n 50" >&2
     fi
-    if [[ $MODULE == accounts ]] && ! runuser -u axis2-accounts -- env STATE_DIRECTORY=/var/lib/axis2-accounts \
+    if [[ $MODULE == heimdall2 ]] && ! runuser -u axis2-heimdall2 -- env STATE_DIRECTORY=/var/lib/axis2-heimdall2 \
       /usr/bin/node "$APP_DIR/dist/server/cli.js" list-admins | grep -q $'\t'; then
-      echo "There is no admin yet. Make the first one: sudo axis2-accounts create-admin"
+      echo "There is no admin yet. Make the first one: sudo heimdall2 create-admin"
     fi
     exit 0
   fi

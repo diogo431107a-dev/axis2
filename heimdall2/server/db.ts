@@ -1,5 +1,5 @@
-// The accounts database: users, their sessions, the links sent by email, the feed of deleted
-// users for the modules, the apps list's counts and the record of admin actions.
+// Heimdall 2's database: users, their sessions, the links sent by email, the feed of deleted
+// users for the modules, Bifrost's counts and the record of admin actions.
 //
 // One SQLite file in the default rollback-journal mode (no WAL), so a backup is that one file.
 // Every time is a Unix time in milliseconds (INTEGER), compared as numbers.
@@ -7,9 +7,9 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-/** systemd sets STATE_DIRECTORY (/var/lib/axis2-accounts); locally it falls back to ./data. */
+/** systemd sets STATE_DIRECTORY (/var/lib/axis2-heimdall2); locally it falls back to ./data. */
 export function defaultDbFile(): string {
-  return join(process.env.STATE_DIRECTORY ?? "data", "accounts.db");
+  return join(process.env.STATE_DIRECTORY ?? "data", "heimdall2.db");
 }
 
 // Each entry upgrades the schema by one version; PRAGMA user_version records how far we got.
@@ -63,7 +63,7 @@ const migrations: ((db: DatabaseSync) => void)[] = [
         deleted_at INTEGER NOT NULL
       );
 
-      -- How often each user opened each module from the apps page, so their most used come first.
+      -- How often each user opened each module from Bifrost, so their most used come first.
       CREATE TABLE app_visits (
         user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
         module  TEXT NOT NULL,

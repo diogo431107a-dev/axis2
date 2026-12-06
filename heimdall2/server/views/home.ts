@@ -1,4 +1,4 @@
-// The main screen, the apps page and the upgrade page.
+// The main screen, Bifrost and the upgrade page.
 import { html, type Html } from "../html.ts";
 import type { ModuleEntry } from "../modules.ts";
 import { endsAt, type Session } from "../sessions.ts";
@@ -30,7 +30,7 @@ export function homePage(ctx: SignedIn, session: Session, notice?: string): Html
           </dd>
         </dl>
         <div class="actions">
-          <a class="button" href="/apps">Open apps</a>
+          <a class="button" href="/bifrost">Open Bifrost</a>
           <a class="button secondary" href="/account">Account</a>
           ${user.tier === "admin" ? html`<a class="button secondary" href="/admin">Admin panel</a>` : ""}
         </div>
@@ -50,17 +50,17 @@ export function appsPage(
     .sort((a, b) => (visits[b.key] ?? 0) - (visits[a.key] ?? 0) || a.name.localeCompare(b.name));
   const locked = visible.filter((m) => !canOpen(tier, m.tier)).sort((a, b) => a.name.localeCompare(b.name));
   return layout(
-    { ...ctx, current: "apps" },
-    "Apps",
-    html`<h1>Apps</h1>
+    { ...ctx, current: "bifrost" },
+    "Bifrost",
+    html`<h1>Bifrost</h1>
       <p class="sub">Your plan: <span class="badge">${TIER_LABELS[tier]}</span>. The ones you open most come first.</p>
       ${
         open.length === 0
-          ? html`<div class="card muted">No apps are installed for your plan yet.</div>`
+          ? html`<div class="card muted">No modules are installed for your plan yet.</div>`
           : html`<div class="grid">
               ${open.map(
                 (m) =>
-                  html`<a class="app" href="/apps/go/${m.key}" target="_blank" rel="noopener">
+                  html`<a class="app" href="/bifrost/go/${m.key}" target="_blank" rel="noopener">
                     <strong>${m.name}</strong><span class="what">${m.what}</span>
                     ${m.about ? html`<p class="about">${m.about}</p>` : ""}
                   </a>`,
@@ -106,7 +106,7 @@ export function upgradePage(
       ${wanted ? alert(`${wanted.name} needs ${TIER_LABELS[wanted.tier]} or higher.`, "info") : ""}
       ${
         above.length === 0
-          ? html`<div class="card">Your plan already opens every app.</div>`
+          ? html`<div class="card">Your plan already opens every module.</div>`
           : html`${above.map((t) => {
               const list = opens(t);
               return html`<div class="card">
@@ -127,6 +127,6 @@ export function upgradePage(
                 plan you'd like.
               </p>`
       }
-      <p><a href="/apps">Back to apps</a></p>`,
+      <p><a href="/bifrost">Back to Bifrost</a></p>`,
   );
 }

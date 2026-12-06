@@ -1,10 +1,10 @@
 // The server command: makes the first admin, and is the way back in if every admin is locked out.
 // It works on the database directly, so it needs a shell on the server, never the web.
 //
-//   sudo axis2-accounts create-admin                       (on a server; the installer adds it)
-//   pnpm --filter accounts cli create-admin                (in development)
+//   sudo heimdall2 create-admin                       (on a server; the installer adds it)
+//   pnpm --filter heimdall2 cli create-admin                (in development)
 //
-// Answers can be piped in, one per line, for scripts: printf '%s\n' name … | axis2-accounts create-admin
+// Answers can be piped in, one per line, for scripts: printf '%s\n' name … | heimdall2 create-admin
 import { createInterface } from "node:readline";
 import { openDb } from "./db.ts";
 import { hashPassword } from "./password.ts";
@@ -12,7 +12,7 @@ import { Sessions } from "./sessions.ts";
 import { TIER_LABELS, isTier } from "./tiers.ts";
 import { Users, emailProblem, nameProblem, passwordProblem, usernameProblem } from "./users.ts";
 
-const USAGE = `Usage: axis2-accounts <command>
+const USAGE = `Usage: heimdall2 <command>
 
   create-admin               make a new admin account (asks for username, name, email, password)
   set-tier <user> <tier>     move a user to free, 1, 2, 3 or admin (the only way to make an admin)
@@ -156,7 +156,7 @@ switch (command) {
   }
   case "list-admins": {
     const admins = users.admins();
-    if (admins.length === 0) console.log("No admins yet. Make one with: axis2-accounts create-admin");
+    if (admins.length === 0) console.log("No admins yet. Make one with: heimdall2 create-admin");
     for (const a of admins) console.log(`${a.username}\t${a.name}\t${a.email}`);
     break;
   }

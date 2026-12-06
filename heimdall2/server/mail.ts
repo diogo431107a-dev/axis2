@@ -62,7 +62,7 @@ export function smtpMailer(s: SmtpSettings): Mailer {
 /**
  * The mailer the environment asks for. MAIL_MODE=log logs; otherwise SMTP_HOST, SMTP_PORT,
  * SMTP_SERVERNAME and SMTP_USER, with the password in the systemd credential "smtp-password"
- * (from /etc/axis2/accounts-smtp.password), or SMTP_PASSWORD in development.
+ * (from /etc/axis2/heimdall2-smtp.password), or SMTP_PASSWORD in development.
  */
 export function mailerFromEnv(env: NodeJS.ProcessEnv = process.env): Mailer {
   if (env.MAIL_MODE === "log") return logMailer;
@@ -76,7 +76,7 @@ export function mailerFromEnv(env: NodeJS.ProcessEnv = process.env): Mailer {
     }
   }
   if (!password) {
-    console.error("No SMTP password (/etc/axis2/accounts-smtp.password). Mail is written to the log instead.");
+    console.error("No SMTP password (/etc/axis2/heimdall2-smtp.password). Mail is written to the log instead.");
     return logMailer;
   }
   return smtpMailer({

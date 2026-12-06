@@ -1,4 +1,4 @@
-// accounts end to end, through HTTP, the way a browser and a module's server use it.
+// Heimdall 2 end to end, through HTTP, the way a browser and a module's server use it.
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { LONG_IDLE_MS, LONG_MAX_MS, SHORT_IDLE_MS, SUDO_MS } from "./sessions.ts";
@@ -24,7 +24,7 @@ describe("signing in and out", () => {
     const ok = await b.signIn("ANA", PASSWORD);
     assert.equal(ok.status, 303);
     assert.equal(ok.location, "/");
-    assert.ok(b.cookies.get("axis2_session"));
+    assert.ok(b.cookies.get("heimdall2_sid"));
     const home = await b.get("/");
     assert.match(home.text, /Hello, Ana/);
     assert.match(home.text, /Free/);
@@ -71,7 +71,7 @@ describe("signing in and out", () => {
     await b.signIn("eva", PASSWORD);
     const evaCsrf = await b.csrf();
     await b.post("/logout", { csrf: evaCsrf });
-    assert.equal(b.cookies.get("axis2_session"), undefined);
+    assert.equal(b.cookies.get("heimdall2_sid"), undefined);
     assert.match((await b.get("/")).text, /Sign in/);
     await b.signIn("fay", PASSWORD);
     await b.post("/logout", { csrf: evaCsrf }); // the old tab
@@ -83,13 +83,13 @@ describe("signing in and out", () => {
     await t.makeUser("hal", PASSWORD);
     const b = t.browser();
     await b.signIn("gil", PASSWORD);
-    const first = b.cookies.get("axis2_session");
+    const first = b.cookies.get("heimdall2_sid");
     assert.match((await b.get("/login")).text, /You're signed in/);
     await b.signIn("hal", PASSWORD);
-    assert.notEqual(b.cookies.get("axis2_session"), first);
+    assert.notEqual(b.cookies.get("heimdall2_sid"), first);
     assert.match((await b.get("/")).text, /Hello, Hal/);
     const old = t.browser();
-    old.cookies.set("axis2_session", first!);
+    old.cookies.set("heimdall2_sid", first!);
     assert.match((await old.get("/")).text, /Sign in/, "the replaced session is gone");
   });
 
@@ -414,19 +414,19 @@ describe("forgotten password and email change", () => {
   });
 });
 
-describe("apps and plans", () => {
-  test("the apps page shows what the plan opens, grays out the rest, and hides admin modules", async () => {
+describe("Bifrost and plans", () => {
+  test("Bifrost shows what the plan opens, grays out the rest, and hides admin modules", async () => {
     await t.makeUser("vic", PASSWORD, "free");
     const b = t.browser();
     await b.signIn("vic", PASSWORD);
-    const apps = await b.get("/apps");
-    assert.match(apps.text, /href="\/apps\/go\/editor"/);
-    assert.doesNotMatch(apps.text, /href="\/apps\/go\/studio"/);
-    assert.match(apps.text, /Not in your plan[\s\S]*Studio/);
-    assert.doesNotMatch(apps.text, /Secret/);
-    assert.equal((await b.get("/apps/go/editor")).location, "http://editor.test");
-    assert.equal((await b.get("/apps/go/studio")).location, "/upgrade?module=studio");
-    assert.equal((await b.get("/apps/go/secret")).status, 404);
+    const page = await b.get("/bifrost");
+    assert.match(page.text, /href="\/bifrost\/go\/editor"/);
+    assert.doesNotMatch(page.text, /href="\/bifrost\/go\/studio"/);
+    assert.match(page.text, /Not in your plan[\s\S]*Studio/);
+    assert.doesNotMatch(page.text, /Secret/);
+    assert.equal((await b.get("/bifrost/go/editor")).location, "http://editor.test");
+    assert.equal((await b.get("/bifrost/go/studio")).location, "/upgrade?module=studio");
+    assert.equal((await b.get("/bifrost/go/secret")).status, 404);
   });
 
   test("next= sends a signed-in user to a module, or to the plans if their tier doesn't open it", async () => {

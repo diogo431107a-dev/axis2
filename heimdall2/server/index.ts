@@ -1,4 +1,4 @@
-// Starts accounts with the settings from the environment (see the README's Configuration).
+// Starts Heimdall 2 with the settings from the environment (see the README's Configuration).
 import { createServer } from "node:http";
 import { createApp } from "./app.ts";
 import { openDb } from "./db.ts";
@@ -33,7 +33,7 @@ app.sweep();
 setInterval(() => app.sweep(), 10 * 60_000).unref();
 
 server.listen(PORT, HOST, () => {
-  console.log(`accounts listening on http://${HOST}:${PORT}, public address ${PUBLIC_URL}`);
+  console.log(`Heimdall 2 listening on http://${HOST}:${PORT}, public address ${PUBLIC_URL}`);
   console.log(modules.size > 0 ? `Modules: ${[...modules.keys()].join(", ")}` : "No modules installed yet.");
 });
 

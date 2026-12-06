@@ -1,4 +1,4 @@
-# accounts
+# Heimdall 2
 
 The login manager of Axis 2. People register and sign in here; every other module asks it who is signed in, and whether their plan lets them in.
 
@@ -6,10 +6,10 @@ The login manager of Axis 2. People register and sign in here; every other modul
 - **Security:**
   - Passwords are scrypt hashes, with the cost written into each hash. A hash made with an older cost is replaced at the next sign-in.
   - Session cookies are HttpOnly and SameSite=Lax. The database keeps only a SHA-256 of each token, never the cookie value, and the same goes for the links sent by email.
-  - Every form must come from accounts' own pages (Origin header), and every signed-in form carries the session's CSRF token.
+  - Every form must come from Heimdall 2's own pages (Origin header), and every signed-in form carries the session's CSRF token.
   - A strict nonce-based Content-Security-Policy. Pages are built with an `html` template tag that escapes everything put into it.
   - An unknown username takes as long to refuse as a wrong password.
-- **Nothing about users is in the repository.** Accounts live in `accounts.db` on the server.
+- **Nothing about users is in the repository.** Accounts live in `heimdall2.db` on the server.
 
 ```
 server/
@@ -25,11 +25,11 @@ server/
   password.ts    scrypt hashing
   throttle.ts    attempt limits
   html.ts        the escaping template tag
-  cli.ts         the server command (axis2-accounts)
+  cli.ts         the server command (axis2-heimdall2)
   views/         the pages and the emails
 deploy/
-  axis2-accounts.service   systemd unit
-  axis2-accounts.caddy     Caddy site
+  axis2-heimdall2.service   systemd unit
+  axis2-heimdall2.caddy     Caddy site
 dev.env          settings for local development (no secrets)
 dev-modules/     example module entries for development
 ```
@@ -37,21 +37,21 @@ dev-modules/     example module entries for development
 ## Run locally
 
 ```bash
-pnpm --filter accounts dev                   # http://127.0.0.1:4000
-pnpm --filter accounts cli create-admin      # an admin in ./data/accounts.db
+pnpm --filter heimdall2 dev                   # http://127.0.0.1:4000
+pnpm --filter heimdall2 cli create-admin      # an admin in ./data/heimdall2.db
 ```
 
-Emails are written to the console instead of being sent (`MAIL_MODE=log`), links included. The apps page shows the example modules in `dev-modules/`.
+Emails are written to the console instead of being sent (`MAIL_MODE=log`), links included. Bifrost shows the example modules in `dev-modules/`.
 
 ## The first admin, and getting back in
 
 Admins are made only on the server, with a root shell:
 
 ```bash
-sudo axis2-accounts create-admin             # asks for username, name, email and password
-sudo axis2-accounts set-tier <user> admin    # make an existing user an admin (or free, 1, 2, 3)
-sudo axis2-accounts reset-password <user>    # new password, and that user is signed out everywhere
-sudo axis2-accounts list-admins
+sudo heimdall2 create-admin             # asks for username, name, email and password
+sudo heimdall2 set-tier <user> admin    # make an existing user an admin (or free, 1, 2, 3)
+sudo heimdall2 reset-password <user>    # new password, and that user is signed out everywhere
+sudo heimdall2 list-admins
 ```
 
 The command works on the database directly, as the service's own user. It is also the way back in if every admin forgets their password. The admin panel can't make admins, change an admin's plan or delete an admin, so a stolen admin session can't make more admins or lock the others out. Every use of the command is recorded with the panel's actions, as done by `server`.
@@ -66,7 +66,7 @@ The command works on the database directly, as the service's own user. It is als
 | Tier 3 | Tier 2's, and the modules of tier `3`                                 |
 | Admin  | Every module, including those of tier `admin`, which nobody else sees |
 
-- A module's tier is the `tier` column of its line in `deploy/modules.conf`. Changing it means reinstalling that module; accounts' code never changes for it.
+- A module's tier is the `tier` column of its line in `deploy/modules.conf`. Changing it means reinstalling that module; Heimdall 2's code never changes for it.
 - Everyone who registers starts on Free. An admin changes a user's plan in the admin panel. It applies on the user's next request, without signing them out. Lowering a plan deletes nothing: the modules keep the data, and it is there again if the plan is raised.
 
 ## Sessions
@@ -90,22 +90,22 @@ The command works on the database directly, as the service's own user. It is als
 - **"Forgot your password?"** answers the same for any address. The link works once, for an hour.
 - **Email changes** go through a link sent to the new address, and the old address is told.
 - **Links open a page with a button**, so a mail scanner that opens links can't use them up.
-- **Sending:** mail goes from `axis@gansoazul.com.br` through the mail server's submission port (127.0.0.1:587, STARTTLS), signed in as that address. The password is in `/etc/axis2/accounts-smtp.password` (root only, 0600), which systemd hands to the service; it is never in the repository.
-- **Without that file, or with `MAIL_MODE=log`** (WSL), mails are written to the journal instead: `journalctl -u axis2-accounts`.
+- **Sending:** mail goes from `axis@gansoazul.com.br` through the mail server's submission port (127.0.0.1:587, STARTTLS), signed in as that address. The password is in `/etc/axis2/heimdall2-smtp.password` (root only, 0600), which systemd hands to the service; it is never in the repository.
+- **Without that file, or with `MAIL_MODE=log`** (WSL), mails are written to the journal instead: `journalctl -u axis2-heimdall2`.
 
 ### Turning on real email (server)
 
 The mailbox password goes in a root-only file, never in the repository:
 
 ```bash
-sudo vim /etc/axis2/accounts-smtp.password     # one line: the password of axis@gansoazul.com.br
-sudo chmod 600 /etc/axis2/accounts-smtp.password
-sudo systemctl restart axis2-accounts
+sudo vim /etc/axis2/heimdall2-smtp.password     # one line: the password of axis@gansoazul.com.br
+sudo chmod 600 /etc/axis2/heimdall2-smtp.password
+sudo systemctl restart axis2-heimdall2
 ```
 
 ## The contract with other modules
 
-Modules use [`@axis2/accounts-client`](../packages/accounts-client/README.md) rather than calling these themselves.
+Modules use [`@axis2/heimdall2-client`](../packages/heimdall2-client/README.md) rather than calling these themselves.
 
 - **`GET /whoami?module=<module>`**, with the browser's `Cookie` header forwarded:
   - `200 {"id","username","name","expiresAt"}` when someone is signed in and their plan includes the module. Only this answer counts as use of the session.
@@ -117,14 +117,14 @@ Modules use [`@axis2/accounts-client`](../packages/accounts-client/README.md) ra
   - Only a module's server on the same machine may ask: a request through Caddy, or from another address, gets a 404.
   - A module remembers `last` and deletes the data of every id listed. Nothing else ever makes a module delete a user's data.
 - **`/?next=<url>`**: after signing in, or at once if already signed in, the browser goes back to that URL, if it belongs to an installed module. When the user's plan doesn't include that module, it goes to the plans page instead. Any other address is ignored, so this can't be used as an open redirect.
-- **The cookie** is `axis2_session`. On a server it is scoped to the whole domain (`COOKIE_DOMAIN`), so every module's subdomain receives it. It stays HttpOnly, Secure and SameSite=Lax.
+- **The cookie** is `heimdall2_sid`. On a server it is scoped to the whole domain (`COOKIE_DOMAIN`), so every module's subdomain receives it. It stays HttpOnly, Secure and SameSite=Lax.
 
 ## Operating it
 
 ```bash
-journalctl -u axis2-accounts -f                  # sign-ins, registrations, admin actions, mail on WSL
-sudo systemctl restart axis2-accounts            # keeps sessions; clears attempt limits
-sudo cp /var/lib/axis2-accounts/accounts.db ~/accounts-backup.db   # a backup is this one file
+journalctl -u axis2-heimdall2 -f                  # sign-ins, registrations, admin actions, mail on WSL
+sudo systemctl restart axis2-heimdall2            # keeps sessions; clears attempt limits
+sudo cp /var/lib/axis2-heimdall2/heimdall2.db ~/heimdall2-backup.db   # a backup is this one file
 ```
 
 ## Configuration
@@ -134,8 +134,8 @@ Environment variables. On a server, `deploy/install.sh` writes them to `/etc/axi
 | Variable                              | Meaning                                                                     |
 | ------------------------------------- | --------------------------------------------------------------------------- |
 | `HOST`, `PORT`                        | Where to listen. Default `127.0.0.1:4000`.                                  |
-| `PUBLIC_URL`                          | Where browsers reach accounts. Forms must come from this origin.            |
-| `STATE_DIRECTORY`                     | Where `accounts.db` is. Set by systemd; default `./data`.                   |
+| `PUBLIC_URL`                          | Where browsers reach Heimdall 2. Forms must come from this origin.          |
+| `STATE_DIRECTORY`                     | Where `heimdall2.db` is. Set by systemd; default `./data`.                  |
 | `MODULES_DIR`                         | The installed modules' entries. Default `/etc/axis2/modules.d`.             |
 | `TRUST_PROXY=1`                       | Take the client's address from Caddy's `X-Forwarded-For`.                   |
 | `COOKIE_SECURE=1`                     | Only send the cookie over HTTPS.                                            |

@@ -1,8 +1,8 @@
 {
-  "name": "accounts",
+  "name": "heimdall2",
   "version": "0.0.0",
   "private": true,
-  "description": "Axis 2 accounts: sign-in, registration, tiers and the admin panel",
+  "description": "Heimdall 2, the Axis 2 sign-in service: registration, tiers and the admin panel",
   "type": "module",
   "engines": {
     "node": ">=24.11"

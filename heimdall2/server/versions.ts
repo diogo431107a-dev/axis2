@@ -1,5 +1,5 @@
 // The module's version and Axis 2's, for the footer. Axis 2's package.json isn't installed with
-// accounts, so `pnpm build` writes both to dist/versions.json (write-versions.ts).
+// Heimdall 2, so `pnpm build` writes both to dist/versions.json (write-versions.ts).
 import { readFileSync } from "node:fs";
 
 export interface Versions {

@@ -1,7 +1,7 @@
-// The emails accounts sends. Plain text only.
+// The emails Heimdall 2 sends. Plain text only.
 import type { Mail } from "../mail.ts";
 
-const SIGNATURE = "\n\n— Axis\nThis email was sent automatically by Axis accounts.";
+const SIGNATURE = "\n\n— Axis\nThis email was sent automatically by Heimdall 2, the Axis sign-in service.";
 
 export function confirmMail(to: string, name: string, link: string): Mail {
   return {

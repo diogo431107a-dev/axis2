@@ -2,19 +2,19 @@
 
 How Axis 2 is built, installed and operated is in [README.md](README.md). This file holds the rules for working on it.
 
-Axis 2 is a new suite, separate from Axis 1 (`../axis-suite`). Never change Axis 1 from here. Both may run on the same machine: Axis 2 prefixes everything it installs with `axis2-` (services, `/opt/axis2`, `/etc/axis2`, `/var/lib/axis2-*`, Caddy sites) and uses its own ports (see `deploy/modules.conf`).
+Axis 2 is a new suite, separate from Axis 1 (`../axis-suite`). Never change Axis 1 from here. Both share the server's one Node.js and pnpm: keep `packageManager` in `package.json` and `AXIS_NODE_MAJOR` in `deploy/node.sh` the same as Axis 1's, or each installer would swap the other's pnpm. Both may run on the same machine: Axis 2 prefixes everything it installs with `axis2-` (services, `/opt/axis2`, `/etc/axis2`, `/var/lib/axis2-*`, Caddy sites) and uses its own ports (see `deploy/modules.conf`).
 
 ## One module at a time
 
 Work happens on one module at a time, on its own branch, merged into `main` when it is ready.
 
 - Edit only that module's folder. Registering a new module in `deploy/modules.conf` and `pnpm-workspace.yaml` is part of adding it.
-- Everything else needs the owner's explicit OK first: other modules (accounts, …), `packages/`, `deploy/`, and the shared root config (`package.json`, `tsconfig*.json`, `.oxlintrc.json`, `.prettierrc.json`, `.github/`).
+- Everything else needs the owner's explicit OK first: other modules (Heimdall 2, …), `packages/`, `deploy/`, and the shared root config (`package.json`, `tsconfig*.json`, `.oxlintrc.json`, `.prettierrc.json`, `.github/`).
 - If a module needs a change to a shared part, stop and propose it. It goes in its own commit and is checked against every module.
 
-## Accounts is the foundation
+## Heimdall 2 is the foundation
 
-Every module depends on `accounts` for sign-in, so its contract with the modules (`/whoami`, `/internal/deleted`, `packages/accounts-client`) changes only in ways that old modules keep working with. Add, never remove or rename, without the owner's OK.
+Every module depends on Heimdall 2 (`heimdall2/`) for sign-in, so its contract with the modules (`/whoami`, `/internal/deleted`, `packages/heimdall2-client`) changes only in ways that old modules keep working with. Add, never remove or rename, without the owner's OK.
 
 - Modules store the user's **id**, never the username or email: those can change.
 - A module never deletes a user's data unless `/internal/deleted` lists that id.
@@ -54,6 +54,6 @@ Each module, and Axis 2 as a whole, has its own version and `CHANGELOG.md`.
 
 - **Always**, from the root: `pnpm exec prettier --check .` and `pnpm exec oxlint`.
 - **A change inside one module:** `pnpm --filter <module> typecheck`, `pnpm --filter <module> test`, `pnpm --filter <module> build`.
-- **A change to accounts, `packages/`, `deploy/`, the root config or `pnpm-lock.yaml`:** everything: `pnpm check` and `pnpm build`, plus `bash -n deploy/install.sh`.
+- **A change to Heimdall 2, `packages/`, `deploy/`, the root config or `pnpm-lock.yaml`:** everything: `pnpm check` and `pnpm build`, plus `bash -n deploy/install.sh`.
 
 Every checkout has LF line endings, Windows included (`.gitattributes`), so write files with LF.
