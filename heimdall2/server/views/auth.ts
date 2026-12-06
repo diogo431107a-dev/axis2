@@ -62,7 +62,8 @@ export function loginPage(
         </div>
       </form>
       <p class="small muted">
-        “Keep me signed in” keeps you in for 30 days after your last visit. Leave it off on a computer others use.
+        Either way, 12 hours without using Axis signs you out. “Keep me signed in” keeps you in when the browser
+        closes, for up to 14 days. Leave it off on a computer others use.
       </p>`,
     { narrow: true, script: countdownScript(o.lockedMs ?? 0) },
   );

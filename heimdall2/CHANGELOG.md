@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- The first version. People create their own account on the **Free** plan and confirm their email; they can reset a forgotten password by email, change their name, email and password, and see and sign out their devices. "Keep me signed in" keeps them in for 30 days after their last visit.
+- The first version. People create their own account on the **Free** plan and confirm their email; they can reset a forgotten password by email, change their name, email and password, and see and sign out their devices. Either way, 12 hours unused signs them out. Without "Keep me signed in", closing the browser signs them out too, and they sign in again after 3 days at most; with it, after 14 days at most.
 - **Bifrost** lists the installed modules their plan opens, most used first, and the others grayed out. The plans page explains how to get more.
 - The **admin panel** (admins only, after entering the password again) lists every user, creates users (they choose their own password from an email), changes plans between Free and Tier 3, signs users out, sends password links and deletes users. Every action is recorded.
 - **By hand:** the first admin is made on the server with `sudo heimdall2 create-admin`. Making someone an admin is only possible that way.

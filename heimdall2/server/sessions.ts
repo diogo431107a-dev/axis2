@@ -7,12 +7,14 @@ import { toUser, type User } from "./users.ts";
 const HOUR = 60 * 60_000;
 const DAY = 24 * HOUR;
 
+// The owner's rules (2026-12-06). Both kinds end after 12 hours unused; they differ in how long they
+// last at most and in whether closing the browser ends them.
 /** "Keep me signed in" unticked: the session ends after this long unused, and after SHORT_MAX at the latest. */
 export const SHORT_IDLE_MS = 12 * HOUR;
-export const SHORT_MAX_MS = 7 * DAY;
+export const SHORT_MAX_MS = 3 * DAY;
 /** "Keep me signed in" ticked: the session ends after this long unused, and after LONG_MAX at the latest. */
-export const LONG_IDLE_MS = 30 * DAY;
-export const LONG_MAX_MS = 90 * DAY;
+export const LONG_IDLE_MS = 12 * HOUR;
+export const LONG_MAX_MS = 14 * DAY;
 /** How long the password re-entered for the admin panel counts. */
 export const SUDO_MS = 15 * 60_000;
 // Use is written down at most this often, so most requests don't write to the database.

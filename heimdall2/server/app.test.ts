@@ -1,7 +1,7 @@
 // Heimdall 2 end to end, through HTTP, the way a browser and a module's server use it.
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import { LONG_IDLE_MS, LONG_MAX_MS, SHORT_IDLE_MS, SUDO_MS } from "./sessions.ts";
+import { LONG_MAX_MS, SHORT_IDLE_MS, SUDO_MS } from "./sessions.ts";
 import { UNCONFIRMED_KEEP_MS } from "./users.ts";
 import { linkIn, startApp, type TestApp } from "./test-helpers.ts";
 
@@ -93,7 +93,7 @@ describe("signing in and out", () => {
     assert.match((await old.get("/")).text, /Sign in/, "the replaced session is gone");
   });
 
-  test("a session ends after 12 hours unused, or 30 days with 'keep me signed in'", async () => {
+  test("a session ends after 12 hours unused, with 'keep me signed in' or without", async () => {
     const local = await startApp();
     try {
       await local.makeUser("ivy", PASSWORD);
@@ -103,31 +103,41 @@ describe("signing in and out", () => {
       await long.signIn("ivy", PASSWORD, true);
       local.advance(SHORT_IDLE_MS - 60_000);
       assert.match((await short.get("/")).text, /Hello/, "use restarts the idle clock");
+      assert.match((await long.get("/")).text, /Hello/, "use restarts the idle clock");
       local.advance(SHORT_IDLE_MS - 60_000);
       assert.match((await short.get("/")).text, /Hello/);
+      assert.match((await long.get("/")).text, /Hello/);
       local.advance(SHORT_IDLE_MS);
       assert.match((await short.get("/")).text, /Sign in/);
-      assert.match((await long.get("/")).text, /Hello/);
-      local.advance(LONG_IDLE_MS);
       assert.match((await long.get("/")).text, /Sign in/);
     } finally {
       await local.close();
     }
   });
 
-  test("a kept session ends 90 days after sign-in, however active", async () => {
+  test("a session ends 3 days after sign-in, or 14 with 'keep me signed in', however active", async () => {
     const local = await startApp();
     try {
       await local.makeUser("jon", PASSWORD);
-      const b = local.browser();
-      await b.signIn("jon", PASSWORD, true);
-      for (let day = 0; day < 89; day++) {
-        local.advance(24 * HOUR);
-        await b.get("/");
+      const short = local.browser();
+      const long = local.browser();
+      await short.signIn("jon", PASSWORD);
+      await long.signIn("jon", PASSWORD, true);
+      // Used every 6 hours: never idle for 12.
+      for (let hours = 6; hours < 3 * 24; hours += 6) {
+        local.advance(6 * HOUR);
+        assert.match((await short.get("/")).text, /Hello/);
+        await long.get("/");
       }
-      assert.match((await b.get("/")).text, /Hello/);
-      local.advance(24 * HOUR);
-      assert.match((await b.get("/")).text, /Sign in/);
+      local.advance(6 * HOUR);
+      assert.match((await short.get("/")).text, /Sign in/, "3 days after sign-in");
+      for (let hours = 3 * 24 + 6; hours < 14 * 24; hours += 6) {
+        assert.match((await long.get("/")).text, /Hello/);
+        local.advance(6 * HOUR);
+      }
+      assert.match((await long.get("/")).text, /Hello/);
+      local.advance(6 * HOUR);
+      assert.match((await long.get("/")).text, /Sign in/, "14 days after sign-in");
     } finally {
       await local.close();
     }

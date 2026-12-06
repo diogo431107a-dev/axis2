@@ -71,8 +71,8 @@ The command works on the database directly, as the service's own user. It is als
 
 ## Sessions
 
-- **Without "Keep me signed in":** the cookie is forgotten when the browser closes. The session ends after 12 hours unused, and 7 days after signing in at the latest.
-- **With it:** the session ends after 30 days unused, and 90 days after signing in at the latest.
+- **Without "Keep me signed in":** the cookie is forgotten when the browser closes. The session ends after 12 hours unused, and 3 days after signing in at the latest.
+- **With it:** closing the browser keeps you signed in. The session still ends after 12 hours unused, and 14 days after signing in at the latest.
 - Using any module counts as use. The Account page lists every device signed in, and can sign out one or all the others.
 - **What signs people out:**
   - Changing the password signs out every other device.
