@@ -1,0 +1,208 @@
+// Atman end to end, through HTTP, against a stand-in for Heimdall 2.
+import assert from "node:assert/strict";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { after, before, describe, test } from "node:test";
+import { watchDeletedUsers } from "@axis2/heimdall2-client/server";
+import { createApp, MAX_STATE_BYTES } from "./app.ts";
+import { openDb, Store } from "./store.ts";
+
+// The stand-in Heimdall 2: the cookie heimdall2_sid=<username> signs that user in. "fay" is on the
+// Free plan, so Atman (Tier 2) is closed to her. Two users have been deleted.
+const USERS: Record<string, { id: string; tier: string }> = {
+  ana: { id: "id-ana", tier: "2" },
+  bob: { id: "id-bob", tier: "3" },
+  fay: { id: "id-fay", tier: "free" },
+};
+const DELETED = [
+  { seq: 1, id: "id-gone" },
+  { seq: 2, id: "id-bob" },
+];
+
+function listen(server: Server): Promise<string> {
+  return new Promise((resolve) =>
+    server.listen(0, "127.0.0.1", () => resolve(`http://127.0.0.1:${(server.address() as AddressInfo).port}`)),
+  );
+}
+
+const heimdall2 = createServer((req, res) => {
+  const url = new URL(req.url ?? "/", "http://x");
+  if (url.pathname === "/whoami") {
+    assert.equal(url.searchParams.get("module"), "atman");
+    const name = /heimdall2_sid=(\w+)/.exec(req.headers.cookie ?? "")?.[1] ?? "";
+    const u = USERS[name];
+    if (!u) return res.writeHead(401).end();
+    if (u.tier === "free") return res.writeHead(403).end();
+    res.writeHead(200, { "Content-Type": "application/json" });
+    return res.end(JSON.stringify({ id: u.id, username: name, name: name.toUpperCase() }));
+  }
+  if (url.pathname === "/internal/deleted") {
+    const after = Number(url.searchParams.get("after"));
+    const deleted = DELETED.filter((d) => d.seq > after);
+    res.writeHead(200, { "Content-Type": "application/json" });
+    return res.end(JSON.stringify({ deleted, last: deleted.at(-1)?.seq ?? after }));
+  }
+  res.writeHead(404).end();
+});
+
+let h2Url: string;
+let base: string;
+let store: Store;
+let atman: Server;
+
+before(async () => {
+  h2Url = await listen(heimdall2);
+  store = new Store(openDb(":memory:"));
+  const app = createApp({ store, heimdall2: { internalUrl: h2Url, publicUrl: "https://heimdall2.test" } });
+  atman = createServer((req, res) => void app.handle(req, res));
+  base = await listen(atman);
+});
+after(() => {
+  atman.close();
+  heimdall2.close();
+});
+
+const as = (user: string | null, init: RequestInit = {}) => ({
+  ...init,
+  headers: { ...(user ? { cookie: `heimdall2_sid=${user}` } : {}), ...init.headers },
+});
+const put = (user: string, body: unknown, headers: Record<string, string> = {}) =>
+  fetch(
+    `${base}/api/state`,
+    as(user, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Origin: base, ...headers },
+      body: typeof body === "string" ? body : JSON.stringify(body),
+    }),
+  );
+const SYSTEM = { ws: [{ id: "w", name: "Work" }], items: [], projects: [], sample: true };
+
+describe("the page", () => {
+  test("/healthz answers ok", async () => {
+    const r = await fetch(`${base}/healthz`);
+    assert.equal(r.status, 200);
+    assert.equal(await r.text(), "ok");
+  });
+
+  test("/ is served to anyone, with a strict Content-Security-Policy", async () => {
+    const r = await fetch(`${base}/`);
+    assert.equal(r.status, 200);
+    assert.match(r.headers.get("content-type") ?? "", /text\/html/);
+    const csp = r.headers.get("content-security-policy") ?? "";
+    assert.match(csp, /default-src 'none'/);
+    assert.match(csp, /script-src 'self'(;|$)/);
+    assert.match(csp, /style-src 'self'(;|$)/);
+    assert.equal(r.headers.get("x-frame-options"), "DENY");
+    assert.match(await r.text(), /<script type="module" src="\/app.js">/);
+  });
+
+  test("the script, the style, Heimdall 2's browser client and the fonts are served", async () => {
+    for (const [path, type] of [
+      ["/app.js", "text/javascript"],
+      ["/app.css", "text/css"],
+      ["/lib/heimdall2-client.js", "text/javascript"],
+      ["/fonts/archivo-latin-800-normal.woff2", "font/woff2"],
+      ["/fonts/archivo-latin-ext-400-normal.woff2", "font/woff2"],
+    ] as const) {
+      const r = await fetch(base + path);
+      assert.equal(r.status, 200, path);
+      assert.match(r.headers.get("content-type") ?? "", new RegExp(type), path);
+    }
+    assert.match(await (await fetch(`${base}/lib/heimdall2-client.js`)).text(), /export async function fetchMe/);
+  });
+
+  test("nothing else is: no other font files, no paths outside public/", async () => {
+    for (const path of ["/fonts/archivo-latin-900-normal.woff2", "/fonts/../package.json", "/../server/app.ts", "/x"]) {
+      assert.equal((await fetch(base + path)).status, 404, path);
+    }
+  });
+});
+
+describe("the API", () => {
+  test("nobody signed in: 401 with Heimdall 2's address", async () => {
+    const r = await fetch(`${base}/api/state`);
+    assert.equal(r.status, 401);
+    assert.deepEqual(await r.json(), { error: "Not signed in", loginUrl: "https://heimdall2.test" });
+  });
+
+  test("signed in on a plan without Atman: 401 with noAccess", async () => {
+    const r = await fetch(`${base}/api/state`, as("fay"));
+    assert.equal(r.status, 401);
+    assert.equal(((await r.json()) as { noAccess?: boolean }).noAccess, true);
+  });
+
+  test("/api/me says who is signed in", async () => {
+    const r = await fetch(`${base}/api/me`, as("ana"));
+    assert.deepEqual(await r.json(), {
+      id: "id-ana",
+      username: "ana",
+      name: "ANA",
+      accountUrl: "https://heimdall2.test",
+    });
+  });
+
+  test("a new user has nothing; a save keeps it; a stale save gets 409 and the current copy", async () => {
+    assert.deepEqual(await (await fetch(`${base}/api/state`, as("ana"))).json(), { rev: 0, data: null });
+    const first = await put("ana", { rev: 0, data: SYSTEM });
+    assert.equal(first.status, 200);
+    assert.deepEqual(await first.json(), { rev: 1 });
+    assert.deepEqual(await (await fetch(`${base}/api/state`, as("ana"))).json(), { rev: 1, data: SYSTEM });
+
+    const stale = await put("ana", { rev: 0, data: { ...SYSTEM, sample: false } });
+    assert.equal(stale.status, 409);
+    assert.deepEqual(await stale.json(), { rev: 1, data: SYSTEM });
+    // Kept by user id, never shared with another user.
+    assert.deepEqual(await (await fetch(`${base}/api/state`, as("bob"))).json(), { rev: 0, data: null });
+  });
+
+  test("only a whole system can be saved", async () => {
+    for (const body of [
+      { rev: 0 },
+      { rev: -1, data: SYSTEM },
+      { rev: "0", data: SYSTEM },
+      { rev: 0, data: { ...SYSTEM, ws: [] } },
+      { rev: 0, data: { ws: [{}], items: [] } },
+      { rev: 0, data: [] },
+    ]) {
+      assert.equal((await put("bob", body)).status, 400, JSON.stringify(body));
+    }
+    assert.equal((await put("bob", "{not json")).status, 400);
+  });
+
+  test("writes must be JSON from Atman's own pages", async () => {
+    assert.equal((await put("ana", { rev: 1, data: SYSTEM }, { Origin: "https://evil.test" })).status, 403);
+    assert.equal((await put("ana", { rev: 1, data: SYSTEM }, { "Content-Type": "text/plain" })).status, 415);
+  });
+
+  test("a system over 5 MB is refused", async () => {
+    const big = { ...SYSTEM, note: "x".repeat(MAX_STATE_BYTES) };
+    assert.equal((await put("bob", { rev: 0, data: big })).status, 413);
+  });
+
+  test("an unknown API path is 404", async () => {
+    assert.equal((await fetch(`${base}/api/nope`, as("ana"))).status, 404);
+  });
+});
+
+describe("deleted users", () => {
+  test("their systems are deleted, and only theirs", async () => {
+    await put("bob", { rev: 0, data: SYSTEM });
+    assert.equal(store.get("id-bob").rev, 1);
+    const watcher = watchDeletedUsers({
+      internalUrl: h2Url,
+      lastSeq: () => store.lastDeletedSeq(),
+      onDeleted: (ids, seq) => store.deleteOwners(ids, seq),
+      intervalMs: 3_600_000,
+    });
+    try {
+      // The watcher's first check runs on its own; another one waits for it to settle.
+      await new Promise((r) => setTimeout(r, 50));
+      assert.equal(await watcher.check(), 0);
+    } finally {
+      watcher.stop();
+    }
+    assert.equal(store.lastDeletedSeq(), 2);
+    assert.deepEqual(store.get("id-bob"), { rev: 0, data: null });
+    assert.equal(store.get("id-ana").rev, 1);
+  });
+});

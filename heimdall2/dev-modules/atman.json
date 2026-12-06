@@ -1,0 +1,8 @@
+{
+  "key": "atman",
+  "name": "Atman",
+  "what": "Getting Things Done",
+  "about": "Atman's dev server (pnpm dev), on port 4001.",
+  "url": "http://127.0.0.1:4001",
+  "tier": "2"
+}
