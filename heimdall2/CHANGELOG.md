@@ -1,6 +1,6 @@
 # Heimdall 2 changelog
 
-## Unreleased
+## 0.0.9 — 2026-12-06
 
 - **Registration can be opened and closed** with a switch at the top of the admin panel. While it is closed, visitors see "currently not accepting new users" and the sign-in page has no "Create an account" link. Admins can still create users.
 - Registration is **closed** after this update. Open it in the admin panel if you want visitors to create their own accounts.
