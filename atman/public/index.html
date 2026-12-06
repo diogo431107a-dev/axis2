@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Atman</title>
+    <link rel="stylesheet" href="/app.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="top">
+        <span class="brand">Atman <span>GTD</span></span>
+        <form class="cap" id="cap">
+          <input
+            id="capIn"
+            name="t"
+            placeholder="Capture anything to the Inbox  (press C)"
+            autocomplete="off"
+            aria-label="Capture to Inbox"
+          /><button>Capture</button>
+        </form>
+        <span class="hint">Switch workspace: Alt + 1, 2, 3</span>
+        <a class="who" id="who" href="#" title="Your account and the other Axis apps" hidden></a>
+      </div>
+      <div class="tabs" id="tabs"></div>
+    </header>
+    <div class="banner" id="banner" role="alert"></div>
+    <div class="app">
+      <nav id="nav" aria-label="Lists"></nav>
+      <main id="main"><p class="loading">Loading your system…</p></main>
+    </div>
+    <div class="toast" id="toast"><span id="toastMsg"></span><button id="undo">Undo</button></div>
+  </body>
+</html>

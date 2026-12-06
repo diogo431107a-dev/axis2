@@ -1,0 +1,1428 @@
+// Atman: the Atman GTD artifact, with its data kept on the server (one document per user, see
+// server/app.ts) instead of in localStorage, and signed in through Heimdall 2.
+import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignIn } from "/lib/heimdall2-client.js";
+{
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) =>
+    String(s ?? "").replace(
+      /[&<>"']/g,
+      (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+    );
+  let seq = Date.now();
+  const nid = () => (seq++).toString(36);
+  const today = () => {
+    const d = new Date();
+    return (
+      d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0")
+    );
+  };
+  const addDays = (n) => {
+    const d = new Date();
+    d.setDate(d.getDate() + n);
+    return (
+      d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0")
+    );
+  };
+  const LISTS = [
+    ["inbox", "Inbox"],
+    ["next", "Next actions"],
+    ["waiting", "Waiting for"],
+    ["scheduled", "Scheduled"],
+    ["someday", "Someday/Maybe"],
+  ];
+  const VIEWS = [
+    ...LISTS,
+    ["projects", "Projects"],
+    ["agendas", "Agendas"],
+    ["reference", "Reference"],
+    ["horizons", "Horizons of focus"],
+    ["review", "Weekly review"],
+    ["done", "Done"],
+  ];
+  const LEAD = {
+    review: "Once a week, get clear, get current and get creative, so you can trust the system again.",
+    inbox: "Everything captured lands here. Process it to empty: decide what each thing is and where it goes.",
+    next: "The very next physical, visible actions, sorted by the context you need to do them.",
+    waiting: "Things you delegated or are expecting from someone else, with who and since when.",
+    scheduled: "Your tickler: actions that cannot or should not happen before a certain date.",
+    someday: "Ideas you are not committed to yet. Review them weekly.",
+    projects: "Any outcome that takes more than one action step. Every active project needs at least one next action.",
+    agendas: "Things to bring up with a specific person or meeting.",
+    reference: "Information with no action attached, filed A to Z so you can find it again.",
+    horizons: "The higher altitudes that your projects and actions serve.",
+    done: "Completed actions and projects.",
+  };
+  const seed = () => {
+    const ws = [
+      {
+        id: "w",
+        name: "Work",
+        color: "#2747d8",
+        view: "next",
+        ctx: ["@computer", "@office", "@calls", "@errands"],
+        scroll: {},
+      },
+      {
+        id: "p",
+        name: "Personal",
+        color: "#d9480f",
+        view: "inbox",
+        ctx: ["@home", "@computer", "@calls", "@errands", "@anywhere"],
+        scroll: {},
+      },
+    ];
+    const P = (w, title, outcome, status = "active") => ({ id: nid(), ws: w, title, outcome, status });
+    const pr = [
+      P("w", "Q1 onboarding revamp", "New hires productive in their first week, with a written checklist"),
+      P("w", "Hire a second designer", "Designer signed and starting by March"),
+      P("w", "Migrate team wiki", "All docs moved and old wiki read-only"),
+      P("p", "Plan Lisbon trip", "Flights, stay and three restaurant bookings sorted"),
+      P("p", "Garage cleared out", "Car fits in the garage again"),
+      P("p", "Learn to play guitar", "Can play five songs start to finish", "someday"),
+    ];
+    Object.assign(pr[0], {
+      purpose: "Cut the time new hires spend lost, and stop onboarding living in one person\u2019s head.",
+      principles: "Short, kind, written down. Every step has an owner. Nothing needs admin rights to read.",
+      area: "Team leadership",
+      groups: ["Research", "Checklist", "Rollout"],
+      bs: [
+        { id: nid(), t: "Interview the last three hires", g: "Research" },
+        { id: nid(), t: "What did people Google in week one?", g: "Research" },
+        { id: nid(), t: "Day 1 / week 1 / month 1 structure", g: "Checklist" },
+        { id: nid(), t: "Buddy system?", g: "Checklist" },
+        { id: nid(), t: "Pilot with the February starter", g: "Rollout" },
+        { id: nid(), t: "Welcome video from the CEO", g: "" },
+        { id: nid(), t: "Laptop arrives before day one", g: "" },
+      ],
+      support: [
+        {
+          id: nid(),
+          title: "Notes from Marta\u2019s onboarding (2025)",
+          body: "Took 4 days to get repo access. Didn\u2019t know who to ask about expenses.",
+        },
+        { id: nid(), title: "Checklist links", body: "HR portal, IT ticket form, design system docs." },
+      ],
+    });
+    Object.assign(pr[1], { area: "Hiring" });
+    Object.assign(pr[2], { area: "Product quality" });
+    Object.assign(pr[3], { area: "Fun and learning", purpose: "Ana\u2019s birthday, and a real break." });
+    Object.assign(pr[4], { area: "Home" });
+    const I = (w, list, title, x = {}) => ({
+      id: nid(),
+      ws: w,
+      list,
+      title,
+      ctx: x.ctx || "",
+      proj: x.proj || "",
+      who: x.who || "",
+      date: x.date || "",
+      done: "",
+    });
+    const it = [
+      I("w", "inbox", "Plan what to say in the next meeting"),
+      I("w", "inbox", "Idea: shared calendar for on-call swaps"),
+      I("w", "inbox", "Receipt from client lunch"),
+      I("w", "next", "Draft onboarding checklist outline", { ctx: "@computer", proj: pr[0].id }),
+      I("w", "next", "Call Marta about portfolio shortlist", { ctx: "@calls", proj: pr[1].id }),
+      I("w", "next", "Export wiki page list to a spreadsheet", { ctx: "@computer", proj: pr[2].id }),
+      I("w", "next", "Book meeting room for retro", { ctx: "@office" }),
+      I("w", "waiting", "Budget approval for design hire", { who: "Paulo", date: addDays(-4), proj: pr[1].id }),
+      I("w", "waiting", "Legal review of contractor terms", { who: "Legal", date: addDays(-9) }),
+      I("w", "scheduled", "Renew software licences", { date: addDays(12), ctx: "@computer" }),
+      I("w", "someday", "Start a team book club"),
+      I("p", "inbox", "Practise the balloon trick for date night"),
+      I("p", "inbox", "Dentist called back?"),
+      I("p", "next", "Compare flight prices to Lisbon", { ctx: "@computer", proj: pr[3].id }),
+      I("p", "next", "Buy heavy-duty bin bags", { ctx: "@errands", proj: pr[4].id }),
+      I("p", "next", "Call mum about Sunday lunch", { ctx: "@calls" }),
+      I("p", "waiting", "Refund for returned headphones", { who: "Store", date: addDays(-6) }),
+      I("p", "scheduled", "Renew passport", { date: addDays(30), ctx: "@errands" }),
+      I("p", "someday", "Learn to make fresh pasta"),
+      I("p", "someday", "Visit Patagonia"),
+    ];
+    const ag = [
+      { id: nid(), ws: "w", name: "Paulo (manager)", items: ["Design hire budget", "Promotion timeline"] },
+      { id: nid(), ws: "w", name: "Weekly team meeting", items: ["Retro format change"] },
+      { id: nid(), ws: "p", name: "Ana", items: ["Lisbon dates", "Who hosts New Year"] },
+    ];
+    const rf = [
+      {
+        id: nid(),
+        ws: "w",
+        folder: "Benefits",
+        title: "Health plan summary",
+        body: "Plan number and claims portal steps.",
+      },
+      {
+        id: nid(),
+        ws: "w",
+        folder: "Onboarding",
+        title: "Old checklist from 2025",
+        body: "Starting point for the revamp.",
+      },
+      { id: nid(), ws: "p", folder: "Car", title: "Insurance policy", body: "Renews every August." },
+      {
+        id: nid(),
+        ws: "p",
+        folder: "Recipes",
+        title: "Grandma’s lasagne",
+        body: "Layers: ragu, bechamel, pasta, repeat four times.",
+      },
+    ];
+    const hz = {
+      w: {
+        areas: ["Team leadership", "Product quality", "Hiring", "Professional growth"],
+        goals: ["Ship onboarding revamp by Q1", "Grow the team to six"],
+        vision: ["Lead a design org known for clear, calm products"],
+        purpose: "Help people do their best work with less friction.",
+      },
+      p: {
+        areas: ["Health", "Family", "Home", "Finances", "Fun and learning"],
+        goals: ["Run a 10k by June", "Travel somewhere new each year"],
+        vision: ["A home that is easy to live in, with time for the people I love"],
+        purpose: "Live with curiosity and be present for family.",
+      },
+    };
+    return {
+      active: "w",
+      ws,
+      items: it,
+      projects: pr,
+      agendas: ag,
+      refs: rf,
+      hz,
+      filter: {},
+      review: { w: { done: {}, last: addDays(-8) }, p: { done: {}, last: "" } },
+      sample: true,
+    };
+  };
+  // A clean start: the two workspaces of the sample, empty.
+  const blank = () => ({
+    active: "w",
+    ws: [
+      {
+        id: "w",
+        name: "Work",
+        color: "#2747d8",
+        view: "inbox",
+        ctx: ["@computer", "@office", "@calls", "@errands"],
+        scroll: {},
+      },
+      {
+        id: "p",
+        name: "Personal",
+        color: "#d9480f",
+        view: "inbox",
+        ctx: ["@home", "@computer", "@calls", "@errands", "@anywhere"],
+        scroll: {},
+      },
+    ],
+    items: [],
+    projects: [],
+    agendas: [],
+    refs: [],
+    hz: { w: { areas: [], goals: [], vision: [], purpose: "" }, p: { areas: [], goals: [], vision: [], purpose: "" } },
+    filter: {},
+    review: {},
+  });
+  let S;
+  const fixP = (p) => {
+    for (const [k, v] of [
+      ["purpose", ""],
+      ["principles", ""],
+      ["outcome", ""],
+      ["area", ""],
+    ])
+      if (p[k] == null) p[k] = v;
+    for (const k of ["bs", "groups", "support"]) if (!Array.isArray(p[k])) p[k] = [];
+    return p;
+  };
+  // Fills in anything an older or imported system lacks.
+  const load = (r) => {
+    for (const k of ["items", "projects", "agendas", "refs"]) if (!Array.isArray(r[k])) r[k] = [];
+    for (const k of ["hz", "filter", "review"]) if (!r[k] || typeof r[k] !== "object") r[k] = {};
+    r.ws.forEach((w) => {
+      w.ctx = Array.isArray(w.ctx) ? w.ctx : [];
+      w.view = w.view || "inbox";
+      w.scroll = w.scroll || {};
+      r.hz[w.id] = r.hz[w.id] || { areas: [], goals: [], vision: [], purpose: "" };
+    });
+    if (!r.ws.some((w) => w.id === r.active)) r.active = r.ws[0].id;
+    r.projects.forEach(fixP);
+    return r;
+  };
+  const isState = (d) =>
+    !!d &&
+    typeof d === "object" &&
+    Array.isArray(d.ws) &&
+    d.ws.length > 0 &&
+    Array.isArray(d.items) &&
+    Array.isArray(d.projects);
+
+  // ---- Saving to the server ----------------------------------------------------------------
+  // Every change saves the whole system, 400 ms after the last one, with the revision this tab last
+  // saw. If another tab or device saved in between, the server refuses (409) and sends its copy,
+  // which this tab then shows. Coming back to the tab fetches the latest copy too.
+  let rev = 0,
+    dirty = false,
+    inflight = false,
+    timer = null,
+    retry = 0,
+    me = null,
+    signedOut = false;
+  const banner = (html) => {
+    const b = $("#banner");
+    b.innerHTML = html || "";
+    b.classList.toggle("on", !!html);
+  };
+  const save = () => {
+    dirty = true;
+    clearTimeout(timer);
+    timer = setTimeout(flush, 400);
+  };
+  // What belongs to this tab rather than to the system: where each workspace is looking.
+  const keepView = (from, to) => {
+    if (!from) return to;
+    if (to.ws.some((w) => w.id === from.active)) to.active = from.active;
+    for (const w of to.ws) {
+      const o = from.ws.find((x) => x.id === w.id);
+      if (o) {
+        w.view = o.view;
+        w.proj = o.proj;
+        w.scroll = o.scroll;
+      }
+    }
+    to.filter = from.filter;
+    return to;
+  };
+  const adopt = (cur, msg) => {
+    rev = cur.rev;
+    if (!isState(cur.data)) return;
+    S = keepView(S, load(cur.data));
+    hist = [];
+    C = null;
+    editingTab = null;
+    render();
+    if (msg) toast(msg, false);
+  };
+  const flush = async () => {
+    clearTimeout(timer);
+    if (inflight || !dirty || signedOut) return;
+    inflight = true;
+    dirty = false;
+    let again = false;
+    try {
+      const r = await fetch("/api/state", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rev, data: S }),
+      });
+      if (r.status === 401) {
+        const j = await r.json().catch(() => ({}));
+        dirty = true;
+        signOut(new SignedOutError(j.loginUrl || ""));
+        return;
+      }
+      if (r.status === 409) {
+        const cur = await r.json();
+        dirty = false;
+        adopt(
+          cur,
+          "Atman was changed in another tab or device, so this tab now shows that. Your last change here wasn’t saved.",
+        );
+        return;
+      }
+      if (!r.ok) {
+        const j = await r.json().catch(() => ({}));
+        dirty = true;
+        banner(
+          `Couldn’t save: ${esc(j.error || r.statusText)}. Your changes are kept in this tab. <a href="" data-act="retry">Try again</a>`,
+        );
+        return;
+      }
+      rev = (await r.json()).rev;
+      retry = 0;
+      banner("");
+      again = dirty;
+    } catch {
+      dirty = true;
+      retry++;
+      banner("Not saved yet: Atman can’t reach the server. Retrying…");
+      timer = setTimeout(flush, Math.min(30000, 1000 * 2 ** retry));
+    } finally {
+      inflight = false;
+      if (again) save();
+    }
+  };
+  const refresh = async () => {
+    if (!S || dirty || inflight || signedOut) return;
+    try {
+      const cur = await apiFetch("/api/state");
+      if (cur && cur.rev !== rev && !dirty && !inflight) adopt(cur, "Updated with changes from another tab or device.");
+    } catch (e) {
+      if (e instanceof SignedOutError) signOut(e);
+    }
+  };
+  const signOut = (e) => {
+    signedOut = true;
+    if (!dirty || !me) return goToSignIn(e);
+    banner(
+      `You were signed out, so your latest changes aren’t saved yet. They are kept in this tab. <a href="${esc(signInUrl(e.loginUrl))}" target="_blank" rel="opener">Sign in again</a> (it opens a new tab), then come back here.`,
+    );
+    watchForSignIn(me.id, () => {
+      signedOut = false;
+      banner("");
+      flush();
+    });
+  };
+  window.addEventListener("focus", refresh);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") refresh();
+  });
+  window.addEventListener("beforeunload", (e) => {
+    if (dirty || inflight) {
+      flush();
+      e.preventDefault();
+    }
+  });
+
+  let hist = [];
+  let tt;
+  const toast = (msg, undo = true) => {
+    $("#toastMsg").textContent = msg;
+    $("#undo").hidden = !undo;
+    $("#toast").classList.add("on");
+    clearTimeout(tt);
+    tt = setTimeout(() => $("#toast").classList.remove("on"), undo ? 5000 : 8000);
+  };
+  const change = (msg, fn) => {
+    hist.push(JSON.stringify(S));
+    if (hist.length > 30) hist.shift();
+    fn();
+    save();
+    render();
+    if (msg) toast(msg);
+  };
+
+  // ---- Export and import ---------------------------------------------------------------------
+  const exportFile = () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(
+      new Blob([JSON.stringify({ app: "atman", format: 1, exported: new Date().toISOString(), data: S }, null, 2)], {
+        type: "application/json",
+      }),
+    );
+    a.download = "atman-" + today() + ".json";
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  };
+  const importFile = async (f) => {
+    if (!f) return;
+    let d;
+    try {
+      const j = JSON.parse(await f.text());
+      d = j && j.app === "atman" ? j.data : j;
+    } catch {
+      d = null;
+    }
+    if (!isState(d)) return toast("That file isn’t an Atman export.", false);
+    if (
+      !confirm(
+        "Replace everything in Atman with this file?\n\nAll workspaces, lists and projects are replaced by the ones in " +
+          f.name +
+          ". Undo can take it back right after.",
+      )
+    )
+      return;
+    change("Imported " + f.name, () => {
+      S = load(d);
+      C = null;
+    });
+  };
+  const W = () => S.ws.find((w) => w.id === S.active);
+  const mine = (a) => a.filter((x) => x.ws === S.active);
+  const proj = (id) => S.projects.find((p) => p.id === id);
+  const opts = (arr, sel, blank) =>
+    (blank != null ? `<option value="">${esc(blank)}</option>` : "") +
+    arr.map(([v, l]) => `<option value="${esc(v)}"${v === sel ? " selected" : ""}>${esc(l)}</option>`).join("");
+  const projOpts = (sel) =>
+    opts(
+      mine(S.projects)
+        .filter((p) => p.status !== "done")
+        .map((p) => [p.id, p.title]),
+      sel,
+      "No project",
+    );
+  const ctxOpts = (sel) =>
+    opts(
+      W().ctx.map((c) => [c, c]),
+      sel,
+      "No context",
+    );
+  const moveOpts = (cur) =>
+    `<option value="">Move to…</option>` +
+    LISTS.filter((l) => l[0] !== cur)
+      .map(([v, l]) => `<option value="${v}">${l}</option>`)
+      .join("");
+  const row = (i, extra = "") => {
+    const p = proj(i.proj);
+    const today_ = today();
+    const meta = [
+      W().view === "project" && i.list !== "next"
+        ? `<span class="chip">${esc((LISTS.find((l) => l[0] === i.list) || [undefined, i.list])[1])}</span>`
+        : "",
+      i.ctx && W().view !== "next" ? `<span class="chip">${esc(i.ctx)}</span>` : "",
+      p ? `<span class="chip ws">${esc(p.title)}</span>` : "",
+      i.who ? `<span class="chip">${esc(i.who)} · since ${esc(i.date)}</span>` : "",
+      i.list === "scheduled" && i.date
+        ? `<span class="chip${i.date <= today_ ? " warn" : ""}">${i.date <= today_ ? "Due: " : ""}${esc(i.date)}</span>`
+        : "",
+    ].join("");
+    return `<div class="row" data-id="${i.id}"><input type="checkbox" data-act="done" aria-label="Complete"><input class="t" data-act="title" value="${esc(i.title)}" aria-label="Title"><div class="meta">${meta}</div>${extra}<select data-act="move" aria-label="Move">${moveOpts(i.list)}</select><button class="x" data-act="del" aria-label="Delete">×</button></div>`;
+  };
+  const list = (arr, extra) =>
+    arr.length ? arr.map((i) => row(i, extra ? extra(i) : "")).join("") : '<div class="empty">Nothing here.</div>';
+  const addForm = (list, fields = "") =>
+    `<form class="add" data-add="${list}"><input name="t" placeholder="Add to ${esc(VIEWS.find((v) => v[0] === list)[1])}" autocomplete="off" aria-label="New item">${fields}<button class="btn">Add</button></form>`;
+  const projAct = (a, b) => {
+    const p = fixP(proj(W().proj));
+    if (!p) return;
+    if (a === "grpdel")
+      return change("Component removed", () => {
+        p.groups = p.groups.filter((g) => g !== b.dataset.v);
+        p.bs.forEach((x) => {
+          if (x.g === b.dataset.v) x.g = "";
+        });
+      });
+    if (a === "supref" || a === "supdel") {
+      const sp = p.support.find((x) => x.id === b.closest("[data-s]").dataset.s);
+      return change(a === "supref" ? "Filed in Reference under " + p.title : "Deleted", () => {
+        if (a === "supref") S.refs.push({ id: nid(), ws: p.ws, folder: p.title, title: sp.title, body: sp.body });
+        p.support = p.support.filter((x) => x !== sp);
+      });
+    }
+    const k = p.bs.findIndex((x) => x.id === b.closest("[data-b]").dataset.b);
+    if (k < 0) return;
+    const bb = p.bs[k];
+    if (a === "bsdel") return change("Idea deleted", () => p.bs.splice(k, 1));
+    if (a === "bsact")
+      return change("Added to Next actions", () => {
+        p.bs.splice(k, 1);
+        S.items.push({
+          id: nid(),
+          ws: p.ws,
+          list: "next",
+          title: bb.t,
+          ctx: "",
+          proj: p.id,
+          who: "",
+          date: "",
+          done: "",
+        });
+      });
+    if (a === "bsmv") {
+      const d = +b.dataset.v;
+      let j = k + d;
+      while (j >= 0 && j < p.bs.length && (p.bs[j].g || "") !== (bb.g || "")) j += d;
+      if (j < 0 || j >= p.bs.length) return;
+      change("", () => {
+        [p.bs[k], p.bs[j]] = [p.bs[j], p.bs[k]];
+      });
+    }
+  };
+  let C = null;
+  const inboxItems = () => mine(S.items).filter((i) => i.list === "inbox");
+  const startClar = (id) => {
+    const i = id ? S.items.find((x) => x.id === id) : inboxItems()[0];
+    C = i ? { id: i.id, step: "act", title: i.title, proj: "" } : null;
+    render();
+    focusClar();
+  };
+  const focusClar = () => {
+    const f = document.querySelector("#clNa,#clProjName");
+    if (f) {
+      f.focus();
+      f.select?.();
+    } else document.querySelector(".clar .btn")?.focus();
+  };
+  const finish = (msg, fn) => {
+    const cur = C.id;
+    C = null;
+    change(msg, () => {
+      fn();
+      const nx = inboxItems().find((x) => x.id !== cur);
+      C = nx ? { id: nx.id, step: "act", title: nx.title, proj: "" } : { step: "zero" };
+    });
+    focusClar();
+  };
+  const KB = (v, l, k, cls = "") =>
+    `<button class="btn ${cls}" data-act="cl" data-v="${v}">${l}${k ? `<kbd>${k}</kbd>` : ""}</button>`;
+  const clarPanel = () => {
+    if (!C) return "";
+    if (C.step === "zero")
+      return `<div class="clar"><h2>Inbox zero</h2><p>Everything here has been clarified and organized.</p>${KB("close", "Close", "Esc", "ghost")}</div>`;
+    const i = S.items.find((x) => x.id === C.id);
+    if (!i || i.ws !== S.active || i.list !== "inbox") return "";
+    const n = inboxItems().length;
+    const head = `<div class="clhead"><span>Clarifying · ${n} left in Inbox</span><button class="x" data-act="cl" data-v="close" aria-label="Stop clarifying">×</button></div><div class="clitem">${esc(i.title)}</div>`;
+    const back = C.step !== "act" ? `<button class="link" data-act="cl" data-v="back">← Back</button>` : "";
+    const Q = (q, btns, more = "") =>
+      `<div class="clar">${head}<h2>${q}</h2>${btns ? `<div class="clbtns">${btns}</div>` : ""}${more}${back}</div>`;
+    if (C.step === "act") return Q("Is it actionable?", KB("yes", "Yes", "Y") + KB("no", "No", "N", "ghost"));
+    if (C.step === "no") {
+      const fs = [...new Set(mine(S.refs).map((r) => r.folder))].sort();
+      return Q(
+        "Not actionable: trash it, incubate it, or file it.",
+        KB("trash", "Trash", "T", "ghost") + KB("someday", "Someday/Maybe", "S", "ghost"),
+        `<form class="add" data-add="cl-ref"><input name="folder" list="clFolders" placeholder="Reference folder" aria-label="Reference folder" class="f0-12"><input name="body" placeholder="Note (optional)" aria-label="Note" class="f1-12"><button class="btn ghost">File as reference</button></form><datalist id="clFolders">${fs.map((f) => `<option value="${esc(f)}">`).join("")}</datalist>`,
+      );
+    }
+    if (C.step === "multi")
+      return Q(
+        "Does it take more than one action to complete?",
+        KB("proj", "Yes, it’s a project", "Y") + KB("single", "No, a single action", "N", "ghost"),
+      );
+    if (C.step === "proj") {
+      const ps = mine(S.projects).filter((p) => p.status === "active");
+      return Q(
+        "Name the outcome, or add it to an existing project.",
+        "",
+        `<form class="add" data-add="cl-proj"><input id="clProjName" name="t" value="${esc(i.title)}" placeholder="Outcome, e.g. New website launched" aria-label="Project outcome" class="f1-18"><button class="btn">Create project</button></form>${ps.length ? `<form class="add" data-add="cl-exist"><select name="p" aria-label="Existing project" class="f1-14">${ps.map((p) => `<option value="${p.id}">${esc(p.title)}</option>`).join("")}</select><button class="btn ghost">Use existing project</button></form>` : ""}`,
+      );
+    }
+    const pj = proj(C.proj);
+    return Q(
+      "What’s the very next physical action?",
+      "",
+      `<div class="clfield"><input id="clNa" value="${esc(C.proj ? "" : i.title)}" placeholder="Verb first, e.g. Call Ana about dates" aria-label="Next action"><select id="clProj" aria-label="Project">${projOpts(C.proj)}</select></div>${pj ? `<p class="meta">Project created: ${esc(pj.title)}. Planning it out comes in the project view.</p>` : ""}
+  <div class="clgrid">
+   <div class="clopt"><h3>Takes less than two minutes</h3><p>Do it now, then mark it done.</p>${KB("now", "Done it", "D")}</div>
+   <div class="clopt"><h3>Someone else should do it</h3><input id="clWho" placeholder="Delegate to" aria-label="Delegate to">${KB("deleg", "Track in Waiting for", "", "ghost")}</div>
+   <div class="clopt"><h3>I’ll do it, as soon as I can</h3><select id="clCtx" aria-label="Context">${ctxOpts(S.filter[S.active] || "")}</select>${KB("next", "Add to Next actions", "Enter")}</div>
+   <div class="clopt"><h3>Not before a certain day</h3><input type="date" id="clDate" value="${addDays(7)}" aria-label="Date">${KB("sched", "Schedule it", "", "ghost")}</div>
+   ${
+     mine(S.agendas).length
+       ? `<div class="clopt"><h3>Bring it up with someone</h3><select id="clAg" aria-label="Agenda">${mine(S.agendas)
+           .map((g) => `<option value="${g.id}">${esc(g.name)}</option>`)
+           .join("")}</select>${KB("agenda", "Add to agenda", "", "ghost")}</div>`
+       : ""
+   }
+  </div>`,
+    );
+  };
+  const clAct = (v) => {
+    const val = (id) => (document.getElementById(id) || {}).value || "";
+    if (v === "close") {
+      C = null;
+      return render();
+    }
+    if (v === "back") {
+      C.step = { no: "act", multi: "act", proj: "multi", na: C.proj ? "proj" : "multi" }[C.step] || "act";
+      render();
+      return focusClar();
+    }
+    const i = S.items.find((x) => x.id === C?.id);
+    if (!i) return;
+    const step = (s) => {
+      C.step = s;
+      render();
+      focusClar();
+    };
+    if (v === "yes") return step("multi");
+    if (v === "no") return step("no");
+    if (v === "single") {
+      C.proj = "";
+      return step("na");
+    }
+    if (v === "proj") return step("proj");
+    if (v === "trash")
+      return finish("Trashed", () => {
+        S.items = S.items.filter((x) => x !== i);
+      });
+    if (v === "someday")
+      return finish("Moved to Someday/Maybe", () => {
+        i.list = "someday";
+      });
+    const t = val("clNa").trim();
+    if (!t) {
+      document.getElementById("clNa")?.focus();
+      return;
+    }
+    const p = val("clProj");
+    if (v === "now")
+      return finish("Done. Two-minute rule applied", () =>
+        Object.assign(i, { title: t, proj: p, list: "done", prev: "next", done: today() }),
+      );
+    if (v === "deleg") {
+      const who = val("clWho").trim();
+      if (!who) return document.getElementById("clWho").focus();
+      return finish("Waiting for " + who, () =>
+        Object.assign(i, { title: t, proj: p, list: "waiting", who, date: today() }),
+      );
+    }
+    if (v === "next")
+      return finish("Added to Next actions", () =>
+        Object.assign(i, { title: t, proj: p, list: "next", ctx: val("clCtx") }),
+      );
+    if (v === "sched")
+      return finish("Scheduled for " + (val("clDate") || addDays(1)), () =>
+        Object.assign(i, {
+          title: t,
+          proj: p,
+          list: "scheduled",
+          ctx: val("clCtx"),
+          date: val("clDate") || addDays(1),
+        }),
+      );
+    if (v === "agenda") {
+      const g = S.agendas.find((x) => x.id === val("clAg"));
+      if (g)
+        return finish("Added to " + g.name, () => {
+          g.items.push(t);
+          S.items = S.items.filter((x) => x !== i);
+        });
+    }
+  };
+  const CLK = {
+    act: { y: "yes", n: "no" },
+    multi: { y: "proj", n: "single" },
+    no: { t: "trash", s: "someday" },
+    zero: {},
+  };
+  const V = {
+    inbox: () => {
+      const a = mine(S.items).filter((i) => i.list === "inbox");
+      return (
+        (C
+          ? clarPanel()
+          : a.length
+            ? `<div class="clbtns mb12">${KB("start", "Clarify inbox, one item at a time", "P")}</div>`
+            : "") +
+        list(a, () => '<button class="btn ghost" data-act="clarify">Clarify</button>') +
+        (a.length ? "" : '<div class="empty">Inbox zero. Nicely done.</div>') +
+        addForm("inbox")
+      );
+    },
+    next: () => {
+      const a = mine(S.items).filter((i) => i.list === "next");
+      const f = S.filter[S.active] || "";
+      const cs = W().ctx;
+      const chips = `<div class="filters">${["", ...cs].map((c) => `<button data-act="filter" data-v="${esc(c)}" class="${c === f ? "on" : ""}">${c ? esc(c) : "All contexts"} <span class="n">${c ? a.filter((i) => i.ctx === c).length : a.length}</span></button>`).join("")}</div>`;
+      const groups = [...cs, ""]
+        .filter((c) => !f || c === f)
+        .map((c) => {
+          const g = a.filter((i) => (i.ctx || "") === c);
+          return g.length ? `<h2>${c ? esc(c) : "No context"} <small>${g.length}</small></h2>${list(g)}` : "";
+        })
+        .join("");
+      return (
+        chips +
+        (groups || '<div class="empty">No next actions in this context.</div>') +
+        addForm(
+          "next",
+          `<select name="ctx" aria-label="Context">${ctxOpts(f)}</select><select name="proj" aria-label="Project">${projOpts("")}</select>`,
+        )
+      );
+    },
+    waiting: () =>
+      list(
+        mine(S.items)
+          .filter((i) => i.list === "waiting")
+          .sort((a, b) => (a.date < b.date ? -1 : 1)),
+      ) + addForm("waiting", '<input name="who" placeholder="Waiting on whom" aria-label="Who">'),
+    scheduled: () =>
+      list(
+        mine(S.items)
+          .filter((i) => i.list === "scheduled")
+          .sort((a, b) => (a.date < b.date ? -1 : 1)),
+        (i) => (i.date <= today() ? '<button class="btn ghost" data-act="activate">Move to Next</button>' : ""),
+      ) + addForm("scheduled", `<input type="date" name="date" value="${addDays(7)}" aria-label="Date">`),
+    someday: () => list(mine(S.items).filter((i) => i.list === "someday")) + addForm("someday"),
+    projects: () => {
+      const ps = mine(S.projects);
+      const card = (p) => {
+        const n = S.items.filter((i) => i.proj === p.id && i.list === "next").length;
+        return `<div class="card"><h3><button class="link" data-act="openproj" data-v="${p.id}">${esc(p.title)}</button></h3><div class="meta">${p.status === "active" ? (n ? `<span class="chip">${n} next action${n > 1 ? "s" : ""}</span>` : '<span class="chip warn">No next action</span>') : ""}${p.area ? `<span class="chip ws">${esc(p.area)}</span>` : ""}${p.outcome ? `<span>${esc(p.outcome)}</span>` : ""}</div></div>`;
+      };
+      const sec = (st, t) => {
+        const g = ps.filter((p) => p.status === st);
+        return g.length
+          ? `<h2>${t} <small>${g.length}</small></h2><div class="grid">${g.map(card).join("")}</div>`
+          : "";
+      };
+      return (
+        sec("active", "Active") +
+        sec("someday", "Someday/Maybe") +
+        sec("done", "Completed") +
+        `<form class="add" data-add="project"><input name="t" placeholder="New project: name the outcome" aria-label="New project"><button class="btn">Add project</button></form>`
+      );
+    },
+    project: () => {
+      const p = proj(W().proj);
+      if (!p) return V.projects();
+      fixP(p);
+      const a = S.items.filter((i) => i.proj === p.id && i.list !== "done");
+      const na = a.filter((i) => i.list === "next").length;
+      const areas = S.hz[S.active].areas;
+      const T = (f, label, ph, rows = 3) =>
+        `<label class="fl">${label}<textarea rows="${rows}" data-act="pf" data-f="${f}" placeholder="${esc(ph)}">${esc(p[f])}</textarea></label>`;
+      const bsRow = (b) =>
+        `<div class="row bs" data-b="${b.id}"><span class="t">${esc(b.t)}</span><select data-act="bsg" aria-label="Component">${opts(
+          p.groups.map((g) => [g, g]),
+          b.g,
+          "Unsorted",
+        )}</select><button class="x" data-act="bsmv" data-v="-1" aria-label="Move up">↑</button><button class="x" data-act="bsmv" data-v="1" aria-label="Move down">↓</button><button class="btn ghost sm" data-act="bsact">Make action</button><button class="x" data-act="bsdel" aria-label="Delete idea">×</button></div>`;
+      const loose = p.bs.filter((b) => !b.g || !p.groups.includes(b.g));
+      const planned = [p.purpose, p.outcome, p.bs.length, p.groups.length, na].filter(Boolean).length;
+      return `<p><button class="link" data-act="go" data-v="projects">← All projects</button></p>
+    <div class="pbar"><select data-act="pf" data-f="status" aria-label="Status">${opts(
+      [
+        ["active", "Active"],
+        ["someday", "Someday/Maybe"],
+        ["done", "Completed"],
+      ],
+      p.status,
+    )}</select><select data-act="pf" data-f="area" aria-label="Area of focus">${opts(
+      areas.map((x) => [x, x]),
+      p.area,
+      "No area of focus",
+    )}</select>${na ? `<span class="chip">${na} next action${na > 1 ? "s" : ""}</span>` : p.status === "active" ? '<span class="chip warn">No next action: this project is stalled</span>' : ""}<span class="chip ws">Natural planning ${planned} of 5</span></div>
+    <div class="pgrid"><div>
+      <section class="np"><h2>Purpose and principles</h2><p class="hint2">Why are you doing this? What standards or boundaries must it respect?</p>${T("purpose", "Purpose", "Why this matters", 2)}${T("principles", "Principles", "I would give others totally free rein on this as long as they…", 2)}</section>
+      <section class="np"><h2>Outcome vision</h2><p class="hint2">See it done. What would wild success look, sound and feel like? This is the project’s name for its finish line.</p>${T("outcome", "Successful outcome", "What is true when this is complete?", 3)}</section>
+      <section class="np"><h2>Brainstorming</h2><p class="hint2">Get every idea out. No judging, no order yet. Quantity, not quality.</p><form class="add" data-add="bs"><input name="t" placeholder="An idea, a question, a step, a worry" aria-label="New idea" autocomplete="off"><button class="btn">Add</button></form>${loose.length ? loose.map(bsRow).join("") : '<div class="empty">No unsorted ideas.</div>'}</section>
+      <section class="np"><h2>Organizing</h2><p class="hint2">Group ideas into components, put them in sequence, decide what matters most. Use the selector on each idea to sort it.</p>${p.groups
+        .map((g) => {
+          const its = p.bs.filter((b) => b.g === g);
+          return `<div class="grp"><h3>${esc(g)} <small>${its.length}</small><button class="x" data-act="grpdel" data-v="${esc(g)}" aria-label="Remove component">×</button></h3>${its.map(bsRow).join("") || '<div class="empty">Nothing in this component yet.</div>'}</div>`;
+        })
+        .join(
+          "",
+        )}<form class="add" data-add="grp"><input name="t" placeholder="Component or phase, e.g. Research" aria-label="New component"><button class="btn ghost">Add component</button></form></section>
+    </div><aside>
+      <section class="np"><h2>Next actions <small>${a.length}</small></h2><p class="hint2">What’s the next physical action? Make an idea an action, or add one here.</p>${list(a)}${addForm("next", `<select name="ctx" aria-label="Context">${ctxOpts("")}</select><input type="hidden" name="proj" value="${p.id}">`)}</section>
+      <section class="np"><h2>Project support material <small>${p.support.length}</small></h2><p class="hint2">Notes and material that belong to this project only. When it’s done, file what’s worth keeping in Reference.</p>${p.support.map((s) => `<div class="card" data-s="${s.id}"><h3>${esc(s.title)}</h3><textarea rows="3" data-act="supb" aria-label="Notes">${esc(s.body)}</textarea><div class="clbtns"><button class="btn ghost sm" data-act="supref">File in Reference</button><button class="btn ghost sm" data-act="supdel">Delete</button></div></div>`).join("")}<form class="add" data-add="sup"><input name="t" placeholder="Note, link, meeting minutes" aria-label="New support material"><button class="btn ghost">Add</button></form></section>
+    </aside></div>`;
+    },
+    agendas: () =>
+      `<div class="grid">${mine(S.agendas)
+        .map(
+          (g) =>
+            `<div class="card" data-ag="${g.id}"><h3>${esc(g.name)}</h3>${g.items.map((t, k) => `<div class="row"><input type="checkbox" data-act="agdone" data-k="${k}" aria-label="Discussed"><span class="t">${esc(t)}</span></div>`).join("") || '<div class="empty">Nothing to discuss.</div>'}<form class="add" data-add="agitem"><input name="t" placeholder="Add topic" aria-label="New topic"><button class="btn">Add</button></form></div>`,
+        )
+        .join(
+          "",
+        )}</div><form class="add" data-add="agenda"><input name="t" placeholder="New person or meeting" aria-label="New agenda"><button class="btn">Add agenda</button></form>`,
+    reference: () => {
+      const r = mine(S.refs).sort((a, b) => a.folder.localeCompare(b.folder) || a.title.localeCompare(b.title));
+      const fs = [...new Set(r.map((x) => x.folder))];
+      return (
+        fs
+          .map(
+            (f) =>
+              `<h2>${esc(f)}</h2>${r
+                .filter((x) => x.folder === f)
+                .map((x) => `<div class="card"><h3>${esc(x.title)}</h3><div class="meta">${esc(x.body)}</div></div>`)
+                .join("")}`,
+          )
+          .join("") +
+        `<form class="add" data-add="ref"><input name="folder" placeholder="Folder" aria-label="Folder" class="w9"><input name="t" placeholder="Title" aria-label="Title"><input name="body" placeholder="Note" aria-label="Note"><button class="btn">File it</button></form>`
+      );
+    },
+    horizons: () => {
+      const h = S.hz[S.active];
+      const ps = mine(S.projects).filter((p) => p.status === "active");
+      const na = mine(S.items).filter((i) => i.list === "next").length;
+      const pl = (p) => `<button class="chip ws plink" data-act="openproj" data-v="${p.id}">${esc(p.title)}</button>`;
+      const li = (key, t, k) =>
+        `<li><span>${esc(t)}</span>${
+          key === "areas"
+            ? `<span class="meta">${
+                ps
+                  .filter((p) => p.area === t)
+                  .map(pl)
+                  .join("") || '<span class="chip">No active projects</span>'
+              }</span>`
+            : ""
+        }<button class="x" data-act="hzdel" data-k="${key}" data-i="${k}" aria-label="Remove">×</button></li>`;
+      const L = (alt, name, desc, key, body = "") =>
+        `<div class="hz"><b>${alt}</b><div><h3>${name}</h3><p>${desc}</p>${key ? `<ul class="hzl">${h[key].map((t, k) => li(key, t, k)).join("")}</ul><form class="add" data-add="hz" data-k="${key}"><input name="t" placeholder="Add to ${name.toLowerCase()}" aria-label="Add to ${name}"><button class="btn ghost">Add</button></form>` : ""}${body}</div></div>`;
+      const loose = ps.filter((p) => !h.areas.includes(p.area));
+      return (
+        `<div class="hz"><b>50,000</b><div><h3>Purpose and principles</h3><p>Why this workspace exists, and the values that guide it.</p><textarea data-act="purpose">${esc(h.purpose)}</textarea></div></div>` +
+        L("40,000", "Vision", "Three to five years out: what does success look like?", "vision") +
+        L("30,000", "Goals", "One to two years: objectives you want to reach.", "goals") +
+        L(
+          "20,000",
+          "Areas of focus",
+          "Roles and standards you maintain. Each should be served by projects when it needs attention.",
+          "areas",
+        ) +
+        L(
+          "10,000",
+          "Projects",
+          `${ps.length} active projects. Link each one to an area from its project page.`,
+          "",
+          loose.length ? `<p>Not linked to an area:</p><div class="meta">${loose.map(pl).join("")}</div>` : "",
+        ) +
+        L(
+          "Runway",
+          "Next actions",
+          `${na} next actions across your contexts.`,
+          "",
+          `<button class="link" data-act="go" data-v="next">Open Next actions</button>`,
+        )
+      );
+    },
+    review: () => {
+      const R = S.review[S.active] || (S.review[S.active] = { done: {}, last: "" });
+      const it = mine(S.items);
+      const ps = mine(S.projects);
+      const ago = (d) => Math.round((new Date(today()) - new Date(d)) / 864e5);
+      const inbox = it.filter((i) => i.list === "inbox").length;
+      const stalled = ps.filter((p) => p.status === "active" && !it.some((i) => i.proj === p.id && i.list === "next"));
+      const wait = it.filter((i) => i.list === "waiting").sort((a, b) => (a.date < b.date ? -1 : 1));
+      const soon = it
+        .filter((i) => i.list === "scheduled" && i.date <= addDays(14))
+        .sort((a, b) => (a.date < b.date ? -1 : 1));
+      const h = S.hz[S.active];
+      const emptyAreas = h.areas.filter((a) => !ps.some((p) => p.status === "active" && p.area === a));
+      const G = (v) =>
+        `<button class="link" data-act="go" data-v="${v}">Open ${esc(VIEWS.find((x) => x[0] === v)[1])}</button>`;
+      const pl = (p) => `<button class="chip ws plink" data-act="openproj" data-v="${p.id}">${esc(p.title)}</button>`;
+      const RV = [
+        [
+          "Get clear",
+          [
+            [
+              "collect",
+              "Collect loose papers and materials",
+              "Receipts, notes, business cards, anything in pockets and bags: into the Inbox.",
+            ],
+            [
+              "inbox",
+              "Get the Inbox to zero",
+              inbox ? `${inbox} item${inbox > 1 ? "s" : ""} still to clarify. ${G("inbox")}` : "Inbox is empty.",
+            ],
+            [
+              "head",
+              "Empty your head",
+              "Anything still on your mind? Press C and capture it: projects, actions, waiting-fors, someday ideas.",
+            ],
+          ],
+        ],
+        [
+          "Get current",
+          [
+            [
+              "next",
+              "Review Next actions",
+              `Mark off what’s done and note any further steps. ${it.filter((i) => i.list === "next").length} open. ${G("next")}`,
+            ],
+            [
+              "calprev",
+              "Review the past two weeks",
+              "Look back at your calendar for leftover actions, follow-ups and reference.",
+            ],
+            [
+              "calnext",
+              "Review what’s coming up",
+              soon.length
+                ? `Due within two weeks: ${soon.map((i) => `<span class="chip">${esc(i.title)} · ${esc(i.date)}</span>`).join(" ")} ${G("scheduled")}`
+                : `Nothing scheduled in the next two weeks. ${G("scheduled")}`,
+            ],
+            [
+              "waiting",
+              "Review Waiting for",
+              wait.length
+                ? wait
+                    .map(
+                      (i) =>
+                        `<span class="chip${ago(i.date) >= 7 ? " warn" : ""}">${esc(i.who)}: ${esc(i.title)} · ${ago(i.date)} days</span>`,
+                    )
+                    .join(" ") + ` Chase anything overdue. ${G("waiting")}`
+                : "Nothing outstanding.",
+            ],
+            [
+              "projects",
+              "Review Projects",
+              stalled.length
+                ? `Stalled, needs a next action: ${stalled.map(pl).join(" ")}`
+                : "Every active project has a next action.",
+            ],
+            [
+              "support",
+              "Review project support material",
+              "Skim each project’s notes for new actions, waiting-fors or ideas.",
+            ],
+            ["agendas", "Review Agendas", `${mine(S.agendas).length} people and meetings. ${G("agendas")}`],
+          ],
+        ],
+        [
+          "Get creative",
+          [
+            [
+              "someday",
+              "Review Someday/Maybe",
+              `Activate what now deserves attention, delete what no longer interests you. ${it.filter((i) => i.list === "someday").length} items, ${ps.filter((p) => p.status === "someday").length} projects. ${G("someday")}`,
+            ],
+            [
+              "horizons",
+              "Look up at your horizons",
+              emptyAreas.length
+                ? `Areas with no active project: ${emptyAreas.map((a) => `<span class="chip">${esc(a)}</span>`).join(" ")}. Is that fine for now? ${G("horizons")}`
+                : `Every area of focus has an active project. ${G("horizons")}`,
+            ],
+            ["ideas", "Be creative and courageous", "Any new, wonderful, hare-brained ideas? Capture them now."],
+          ],
+        ],
+      ];
+      const all = RV.flatMap((g) => g[1]);
+      const dn = all.filter((s) => R.done[s[0]]).length;
+      return (
+        `<div class="rvbar"><div class="meter"><i data-w="${Math.round((dn / all.length) * 100)}"></i></div><span><b>${dn} of ${all.length}</b> steps · ${R.last ? `last finished ${ago(R.last) === 0 ? "today" : ago(R.last) + " days ago"}` : "never finished in this workspace"}</span></div>` +
+        RV.map(
+          ([g, steps]) =>
+            `<h2>${g}</h2>` +
+            steps
+              .map(
+                ([k, t, d]) =>
+                  `<label class="rv${R.done[k] ? " ok" : ""}"><input type="checkbox" data-act="rvstep" data-k="${k}"${R.done[k] ? " checked" : ""}><span><b>${t}</b><span class="rvd">${d}</span></span></label>`,
+              )
+              .join(""),
+        ).join("") +
+        `<div class="clbtns mt20"><button class="btn" data-act="rvfinish"${dn < all.length ? " disabled" : ""}>Finish weekly review</button><button class="btn ghost" data-act="rvclear">Clear checks</button></div>`
+      );
+    },
+    done: () => {
+      const a = mine(S.items)
+        .filter((i) => i.list === "done")
+        .sort((a, b) => (a.done < b.done ? 1 : -1));
+      return a.length
+        ? a
+            .map(
+              (i) =>
+                `<div class="row" data-id="${i.id}"><span class="t strike">${esc(i.title)}</span><span class="meta">${esc(i.done)}</span><button class="btn ghost" data-act="restore">Restore</button></div>`,
+            )
+            .join("")
+        : '<div class="empty">Nothing completed yet.</div>';
+    },
+  };
+  const count = (v) => {
+    if (v === "review") {
+      const l = (S.review[S.active] || {}).last;
+      return l ? Math.round((new Date(today()) - new Date(l)) / 864e5) + "d" : "new";
+    }
+    const it = mine(S.items);
+    if (LISTS.some((l) => l[0] === v) || v === "done") return it.filter((i) => i.list === v).length;
+    if (v === "projects") return mine(S.projects).filter((p) => p.status === "active").length;
+    if (v === "agendas") return mine(S.agendas).reduce((n, g) => n + g.items.length, 0);
+    if (v === "reference") return mine(S.refs).length;
+    return "";
+  };
+  let editingTab = null;
+  const render = (restore) => {
+    const w = W();
+    const keep = $("#main").scrollTop;
+    document.documentElement.style.setProperty("--ws", w.color);
+    $("#tabs").innerHTML =
+      S.ws
+        .map(
+          (x, k) =>
+            `<button class="tab${x.id === S.active ? " on" : ""}" data-ws="${x.id}" title="Double-click to rename">${editingTab === x.id ? `<input id="tabEdit" value="${esc(x.name)}" aria-label="Workspace name">` : esc(x.name)}<kbd>${k + 1}</kbd></button>`,
+        )
+        .join("") + `<button class="tab" data-act="addws" aria-label="Add workspace">+</button>`;
+    const v = w.view;
+    $("#nav").innerHTML = VIEWS.map(
+      ([id, l], k) =>
+        (k === 5 || k === 8 ? "<hr>" : "") +
+        `<button data-act="go" data-v="${id}" class="${v === id || (v === "project" && id === "projects") ? "on" : ""}"><span>${l}</span><span class="n">${count(id)}</span></button>`,
+    ).join("");
+    const title = v === "project" ? (proj(w.proj) || {}).title : VIEWS.find((x) => x[0] === v)[1];
+    $("#main").innerHTML =
+      `<h1>${esc(title)}</h1><p class="lead">${v === "project" ? "Plan it the way your mind already does: why, what done looks like, ideas, structure, then the next action." : LEAD[v]}</p>${V[v]()}<p class="sample">${S.sample ? 'This is sample data, to try the workflow. <button class="link" data-act="clearsample">Clear it</button> to start your own system. ' : ""}<button class="link" data-act="export">Export</button> · <label class="link">Import<input type="file" id="importFile" accept=".json,application/json"></label></p>`;
+    $("#main")
+      .querySelectorAll("[data-w]")
+      .forEach((i) => {
+        i.style.width = i.dataset.w + "%";
+      });
+    $("#main").scrollTop = restore ? (w.scroll || {})[v] || 0 : keep;
+    const te = $("#tabEdit");
+    if (te) {
+      te.focus();
+      te.select();
+    }
+  };
+  const go = (v) => {
+    const w = W();
+    w.scroll = w.scroll || {};
+    w.scroll[w.view] = $("#main").scrollTop;
+    w.view = v;
+    save();
+    render(1);
+  };
+  const switchWs = (id) => {
+    if (!S.ws.some((w) => w.id === id) || id === S.active) return;
+    const w = W();
+    w.scroll = w.scroll || {};
+    w.scroll[w.view] = $("#main").scrollTop;
+    S.active = id;
+    save();
+    render(1);
+  };
+  const item = (el) => S.items.find((i) => i.id === el.closest("[data-id]")?.dataset.id);
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-act],[data-ws]");
+    if (!b) return;
+    if (b.dataset.act === "retry") {
+      e.preventDefault();
+      banner("");
+      return flush();
+    }
+    if (b.dataset.act === "reload") return location.reload();
+    if (!S) return;
+    if (b.dataset.ws && b.tagName === "BUTTON" && !e.target.closest("input")) return switchWs(b.dataset.ws);
+    const a = b.dataset.act,
+      i = item(b);
+    if (a === "go") go(b.dataset.v);
+    else if (a === "openproj") {
+      W().proj = b.dataset.v;
+      go("project");
+    } else if (a === "filter") {
+      S.filter[S.active] = b.dataset.v;
+      save();
+      render();
+    } else if (a === "done" && i)
+      change("Completed", () => {
+        i.prev = i.list;
+        i.list = "done";
+        i.done = today();
+      });
+    else if (a === "del" && i)
+      change("Deleted", () => {
+        S.items = S.items.filter((x) => x !== i);
+      });
+    else if (a === "restore" && i)
+      change("", () => {
+        i.list = i.prev || "next";
+        i.done = "";
+      });
+    else if (a === "activate" && i)
+      change("Moved to Next actions", () => {
+        i.list = "next";
+      });
+    else if (a === "agdone") {
+      const g = S.agendas.find((x) => x.id === b.closest("[data-ag]").dataset.ag);
+      change("Discussed", () => g.items.splice(+b.dataset.k, 1));
+    } else if (a === "cl" && b.dataset.v === "start") startClar();
+    else if (a === "cl") clAct(b.dataset.v);
+    else if (a === "clarify" && i) {
+      if (W().view !== "inbox") go("inbox");
+      startClar(i.id);
+    } else if ((a && a.startsWith("bs") && a !== "bsg") || a === "grpdel" || a === "supref" || a === "supdel")
+      projAct(a, b);
+    else if (a === "hzdel") change("Removed", () => S.hz[S.active][b.dataset.k].splice(+b.dataset.i, 1));
+    else if (a === "rvfinish")
+      change("Weekly review done", () => {
+        S.review[S.active] = { done: {}, last: today() };
+      });
+    else if (a === "rvclear")
+      change("", () => {
+        S.review[S.active].done = {};
+      });
+    else if (a === "clearsample") {
+      if (
+        confirm("Clear the sample data?\n\nAtman keeps the Work and Personal workspaces, empty, for your own system.")
+      )
+        change("Sample data cleared", () => {
+          S = blank();
+          C = null;
+        });
+    } else if (a === "export") exportFile();
+    else if (a === "addws")
+      change("", () => {
+        const id = nid();
+        const cols = ["#0b8a6f", "#7a3fd1", "#b8860b", "#c2185b"];
+        S.ws.push({
+          id,
+          name: "Workspace " + (S.ws.length + 1),
+          color: cols[S.ws.length % 4],
+          view: "inbox",
+          ctx: ["@computer", "@calls", "@errands"],
+          scroll: {},
+        });
+        S.hz[id] = { areas: [], goals: [], vision: [], purpose: "" };
+        S.active = id;
+        editingTab = id;
+      });
+  });
+  document.addEventListener("dblclick", (e) => {
+    if (!S) return;
+    const b = e.target.closest("[data-ws]");
+    if (b) {
+      editingTab = b.dataset.ws;
+      render();
+    }
+  });
+  document.addEventListener("change", (e) => {
+    if (!S) return;
+    const t = e.target,
+      a = t.dataset.act,
+      i = item(t);
+    if (t.id === "importFile") {
+      importFile(t.files[0]);
+      t.value = "";
+      return;
+    }
+    if (t.id === "tabEdit") {
+      const w = S.ws.find((x) => x.id === editingTab);
+      editingTab = null;
+      if (w && t.value.trim())
+        change("", () => {
+          w.name = t.value.trim();
+        });
+      else render();
+      return;
+    }
+    if (a === "title" && i)
+      change("", () => {
+        i.title = t.value;
+      });
+    else if (a === "move" && i && t.value)
+      change("Moved to " + LISTS.find((l) => l[0] === t.value)[1], () => {
+        i.list = t.value;
+        if (t.value === "scheduled" && !i.date) i.date = addDays(7);
+        if (t.value === "waiting") i.date = today();
+      });
+    else if (a === "rvstep")
+      change("", () => {
+        const R = S.review[S.active];
+        R.done[t.dataset.k] = t.checked;
+      });
+    else if (a === "pf") {
+      const p = fixP(proj(W().proj));
+      change("", () => {
+        p[t.dataset.f] = t.value;
+      });
+    } else if (a === "bsg") {
+      const p = proj(W().proj),
+        bb = p.bs.find((x) => x.id === t.closest("[data-b]").dataset.b);
+      change("", () => {
+        bb.g = t.value;
+      });
+    } else if (a === "supb") {
+      const p = proj(W().proj),
+        sp = p.support.find((x) => x.id === t.closest("[data-s]").dataset.s);
+      change("", () => {
+        sp.body = t.value;
+      });
+    } else if (a === "outcome")
+      change("", () => {
+        proj(t.dataset.id).outcome = t.value;
+      });
+    else if (a === "pstatus")
+      change("", () => {
+        proj(t.dataset.id).status = t.value;
+      });
+    else if (a === "purpose")
+      change("", () => {
+        S.hz[S.active].purpose = t.value;
+      });
+  });
+  document.addEventListener("keydown", (e) => {
+    if (!S) return;
+    if (e.target.id === "tabEdit") {
+      if (e.key === "Enter") e.target.blur();
+      if (e.key === "Escape") {
+        editingTab = null;
+        render();
+      }
+      return;
+    }
+    const typing = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName);
+    if (C && W().view === "inbox" && document.querySelector(".clar")) {
+      if (e.key === "Escape") {
+        C = null;
+        render();
+        return;
+      }
+      if (e.key === "Enter" && ["clNa", "clCtx", "clProj"].includes(e.target.id)) {
+        e.preventDefault();
+        clAct("next");
+        return;
+      }
+      if (e.key === "Enter" && e.target.id === "clWho") {
+        e.preventDefault();
+        clAct("deleg");
+        return;
+      }
+      if (e.key === "Enter" && e.target.id === "clDate") {
+        e.preventDefault();
+        clAct("sched");
+        return;
+      }
+      const k = !typing && !e.ctrlKey && !e.metaKey && !e.altKey && (CLK[C.step] || {})[e.key.toLowerCase()];
+      if (k) {
+        e.preventDefault();
+        clAct(k);
+        return;
+      }
+      if (!typing && e.key.toLowerCase() === "d" && C.step === "na") {
+        e.preventDefault();
+        clAct("now");
+        return;
+      }
+    }
+    if (!typing && !C && e.key.toLowerCase() === "p" && W().view === "inbox" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      startClar();
+      return;
+    }
+    const m = /^Digit([1-9])$/.exec(e.code);
+    if (m && (e.ctrlKey || e.altKey || e.metaKey)) {
+      const w = S.ws[+m[1] - 1];
+      if (w) {
+        e.preventDefault();
+        switchWs(w.id);
+      }
+      return;
+    }
+    if (e.key === "c" && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) {
+      e.preventDefault();
+      $("#capIn").focus();
+    }
+  });
+  document.addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (!S) return;
+    const f = e.target,
+      d = Object.fromEntries(new FormData(f)),
+      t = (d.t || "").trim();
+    if (!t && f.dataset.add !== "cl-ref" && f.dataset.add !== "cl-exist") return;
+    if (f.id === "cap") {
+      $("#capIn").value = "";
+    }
+    if (f.id === "cap")
+      change("Captured to " + W().name + " Inbox", () =>
+        S.items.push({
+          id: nid(),
+          ws: S.active,
+          list: "inbox",
+          title: t,
+          ctx: "",
+          proj: "",
+          who: "",
+          date: "",
+          done: "",
+        }),
+      );
+    else {
+      const k = f.dataset.add;
+      if (LISTS.some((l) => l[0] === k))
+        change("", () =>
+          S.items.push({
+            id: nid(),
+            ws: S.active,
+            list: k,
+            title: t,
+            ctx: d.ctx || "",
+            proj: d.proj || "",
+            who: d.who || "",
+            date: d.date || (k === "waiting" ? today() : ""),
+            done: "",
+          }),
+        );
+      else if (k === "project")
+        change("", () => S.projects.push({ id: nid(), ws: S.active, title: t, outcome: "", status: "active" }));
+      else if (k === "agenda") change("", () => S.agendas.push({ id: nid(), ws: S.active, name: t, items: [] }));
+      else if (k === "agitem") {
+        const g = S.agendas.find((x) => x.id === f.closest("[data-ag]").dataset.ag);
+        change("", () => g.items.push(t));
+      } else if (k === "ref")
+        change("Filed", () =>
+          S.refs.push({
+            id: nid(),
+            ws: S.active,
+            folder: (d.folder || "").trim() || "General",
+            title: t,
+            body: d.body || "",
+          }),
+        );
+      else if (k === "bs" || k === "grp" || k === "sup") {
+        const p = fixP(proj(W().proj));
+        change("", () => {
+          if (k === "bs") p.bs.push({ id: nid(), t, g: "" });
+          else if (k === "grp") {
+            if (!p.groups.includes(t)) p.groups.push(t);
+          } else p.support.push({ id: nid(), title: t, body: "" });
+        });
+      } else if (k === "cl-exist") {
+        C.proj = d.p;
+        C.step = "na";
+        render();
+        focusClar();
+        return;
+      } else if (k === "cl-proj") {
+        const i = S.items.find((x) => x.id === C.id);
+        const id = nid();
+        change("Project created", () => {
+          S.projects.push({ id, ws: S.active, title: t, outcome: i ? i.title : "", status: "active" });
+          C.proj = id;
+          C.step = "na";
+        });
+        focusClar();
+        return;
+      } else if (k === "cl-ref") {
+        const i = S.items.find((x) => x.id === C.id);
+        if (i)
+          finish("Filed under " + ((d.folder || "").trim() || "General"), () => {
+            S.refs.push({
+              id: nid(),
+              ws: S.active,
+              folder: (d.folder || "").trim() || "General",
+              title: i.title,
+              body: d.body || "",
+            });
+            S.items = S.items.filter((x) => x !== i);
+          });
+        return;
+      } else if (k === "hz") change("", () => S.hz[S.active][f.dataset.k].push(t));
+    }
+    const ni = document.querySelector(f.id === "cap" ? "#capIn" : `form[data-add="${f.dataset.add}"] input[name=t]`);
+    if (ni && f.id !== "cap") ni.focus();
+  });
+  $("#undo").onclick = () => {
+    C = null;
+    if (!hist.length) return;
+    S = JSON.parse(hist.pop());
+    save();
+    render();
+    $("#toast").classList.remove("on");
+  };
+  // ---- Start -------------------------------------------------------------------------------
+  // A first visit gets the sample system, saved at once, with a footer link to clear it.
+  const start = async () => {
+    try {
+      me = await fetchMe();
+      const who = $("#who");
+      who.textContent = me.name;
+      who.href = me.accountUrl;
+      who.hidden = false;
+      const cur = await apiFetch("/api/state");
+      rev = cur.rev;
+      if (isState(cur.data)) S = load(cur.data);
+      else {
+        S = load(seed());
+        save();
+      }
+      render(1);
+    } catch (e) {
+      if (e instanceof SignedOutError) return goToSignIn(e);
+      $("#main").innerHTML =
+        `<p class="loading">Atman couldn’t load your system: ${esc(e.message)}. <button class="link" data-act="reload">Try again</button></p>`;
+    }
+  };
+  start();
+}

@@ -1,0 +1,8 @@
+# Atman's Caddy site. deploy/install.sh fills in the @PLACEHOLDERS@ and writes it to
+# /etc/caddy/sites.d/axis2-atman.caddy. Self-contained: it doesn't rely on Axis 1's snippets.
+@SITE@ {
+	@TLS@
+	encode zstd gzip
+	header ?X-Content-Type-Options nosniff
+	reverse_proxy 127.0.0.1:@PORT@
+}
