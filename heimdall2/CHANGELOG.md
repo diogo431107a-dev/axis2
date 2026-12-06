@@ -1,6 +1,6 @@
 # Heimdall 2 changelog
 
-## Unreleased
+## 0.0.7 — 2026-12-06
 
 - Emails are sent again: Heimdall 2 now signs in to the mail server as `axis`, the way Roundcube does, instead of the full address, which the mail server refused.
 
