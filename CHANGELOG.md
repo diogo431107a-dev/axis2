@@ -2,6 +2,7 @@
 
 Each module has its own changelog in its folder. This file lists the releases of Axis 2 as a whole, with every module's version at the time.
 
-## Unreleased
+## 0.0.7 — 2026-12-06
 
 - Axis 2 begins, with **Heimdall 2**: sign-in, self-registration to the Free plan, tiers, and an admin panel.
+- Modules: Heimdall 2 0.0.5.

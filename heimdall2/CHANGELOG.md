@@ -1,6 +1,6 @@
 # Heimdall 2 changelog
 
-## Unreleased
+## 0.0.5 — 2026-12-06
 
 - The first version. People create their own account on the **Free** plan and confirm their email; they can reset a forgotten password by email, change their name, email and password, and see and sign out their devices. Either way, 12 hours unused signs them out. Without "Keep me signed in", closing the browser signs them out too, and they sign in again after 3 days at most; with it, after 14 days at most.
 - **Bifrost** lists the installed modules their plan opens, most used first, and the others grayed out. The plans page explains how to get more.
