@@ -1,6 +1,6 @@
 # Atman changelog
 
-## Unreleased
+## 0.0.2 — 2026-12-06
 
 - The first version: **Atman**, the Getting Things Done system from the Atman GTD artifact, now an Axis 2 module for **Tier 2** and above. Sign in through Heimdall 2; it is on Bifrost for everyone whose plan includes it.
 - Everything the artifact does is here: workspaces (Work and Personal, add your own; Alt + 1, 2, 3 switches), capture, clarifying the Inbox one item at a time, Next actions by context, Waiting for, Scheduled, Someday/Maybe, projects planned with the Natural Planning Model, Agendas, Reference, Horizons of focus, the Weekly review and Done.
