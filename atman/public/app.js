@@ -613,7 +613,7 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
   <div class="clgrid">
    <div class="clopt"><h3>Takes less than two minutes</h3><p>Do it now, then mark it done.</p>${KB("now", "Done it", "D")}</div>
    <div class="clopt"><h3>Someone else should do it</h3><input id="clWho" placeholder="Delegate to" aria-label="Delegate to">${KB("deleg", "Track in Waiting for", "", "ghost")}</div>
-   <div class="clopt"><h3>I’ll do it, as soon as I can</h3><select id="clCtx" aria-label="Context">${ctxOpts(S.filter[S.active] || "")}</select>${KB("next", "Add to Next actions", "Enter")}</div>
+   <div class="clopt"><h3>I’ll do it, as soon as I can</h3><input type="hidden" id="clCtx" value="${esc(S.filter[S.active] || "")}"><div class="cxs" role="group" aria-label="Context">${["", ...W().ctx].map((c) => `<button type="button" class="cxc${c === (S.filter[S.active] || "") ? " on" : ""}" data-act="clcx" data-v="${esc(c)}" aria-pressed="${c === (S.filter[S.active] || "")}">${c ? esc(c) : "None"}</button>`).join("")}</div><input id="clCtxNew" placeholder="Or type a new context" aria-label="New context" autocomplete="off">${KB("next", "Add to Next actions", "Enter")}</div>
    <div class="clopt"><h3>Not before a certain day</h3><input type="date" id="clDate" value="${addDays(7)}" aria-label="Date">${KB("sched", "Schedule it", "", "ghost")}</div>
    ${
      mine(S.agendas).length
@@ -673,7 +673,12 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
       document.getElementById("clNa")?.focus();
       return;
     }
-    const p = val("clProj");
+    const p = val("clProj"),
+      // A context typed in "Or type a new context" wins over the chosen button, and joins the list.
+      cx = normCtx(val("clCtxNew") || val("clCtx")),
+      addCx = () => {
+        if (cx && !W().ctx.includes(cx)) W().ctx.push(cx);
+      };
     if (v === "now")
       return finish("Done. Two-minute rule applied", () =>
         Object.assign(i, { title: t, proj: p, list: "done", prev: "next", done: today() }),
@@ -686,19 +691,21 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
       );
     }
     if (v === "next")
-      return finish("Added to Next actions", () =>
-        Object.assign(i, { title: t, proj: p, list: "next", ctx: val("clCtx") }),
-      );
+      return finish("Added to Next actions", () => {
+        addCx();
+        Object.assign(i, { title: t, proj: p, list: "next", ctx: cx });
+      });
     if (v === "sched")
-      return finish("Scheduled for " + (val("clDate") || addDays(1)), () =>
+      return finish("Scheduled for " + (val("clDate") || addDays(1)), () => {
+        addCx();
         Object.assign(i, {
           title: t,
           proj: p,
           list: "scheduled",
-          ctx: val("clCtx"),
+          ctx: cx,
           date: val("clDate") || addDays(1),
-        }),
-      );
+        });
+      });
     if (v === "agenda") {
       const g = S.agendas.find((x) => x.id === val("clAg"));
       if (g)
@@ -1160,7 +1167,16 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
       const g = S.agendas.find((x) => x.id === b.closest("[data-ag]").dataset.ag);
       change("Discussed", () => g.items.splice(+b.dataset.k, 1));
     } else if (a === "cl" && b.dataset.v === "start") startClar();
-    else if (a === "cl") clAct(b.dataset.v);
+    else if (a === "clcx") {
+      // Picks the context for the action; the panel isn't redrawn, so what's typed stays.
+      $("#clCtx").value = b.dataset.v;
+      $("#clCtxNew").value = "";
+      document.querySelectorAll(".cxc").forEach((x) => {
+        const on = x === b;
+        x.classList.toggle("on", on);
+        x.setAttribute("aria-pressed", on);
+      });
+    } else if (a === "cl") clAct(b.dataset.v);
     else if (a === "clarify" && i) {
       if (W().view !== "inbox") go("inbox");
       startClar(i.id);
@@ -1343,7 +1359,7 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
         render();
         return;
       }
-      if (e.key === "Enter" && ["clNa", "clCtx", "clProj"].includes(e.target.id)) {
+      if (e.key === "Enter" && ["clNa", "clCtxNew", "clProj"].includes(e.target.id)) {
         e.preventDefault();
         clAct("next");
         return;

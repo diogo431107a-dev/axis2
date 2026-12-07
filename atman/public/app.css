@@ -843,6 +843,25 @@ kbd {
   resize: vertical;
   line-height: 1.5;
 }
+.cxs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cxc {
+  border: 1px solid var(--line);
+  background: var(--bg);
+  border-radius: 20px;
+  padding: 6px 12px;
+  min-height: 36px;
+  font-size: 14px;
+}
+.cxc.on {
+  background: var(--ws);
+  color: var(--wsink);
+  border-color: var(--ws);
+  font-weight: 700;
+}
 @media (max-width: 700px) {
   .clfield {
     grid-template-columns: minmax(0, 1fr);
