@@ -736,6 +736,113 @@ kbd {
   opacity: 0.45;
   cursor: not-allowed;
 }
+.ctxm {
+  margin: 8px 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 12px;
+}
+.ctxm summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 14px;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+}
+.ctxl {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 6px;
+  margin: 6px 0;
+}
+.ctxr {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ctxr input {
+  flex: 1;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 8px;
+  background: var(--bg);
+  font-size: 16px;
+}
+.ctxr .n {
+  font-size: 13px;
+  color: var(--mute);
+  white-space: nowrap;
+}
+.cap {
+  flex-wrap: wrap;
+}
+.cap .capn {
+  background: rgba(255, 255, 255, 0.22);
+  color: inherit;
+}
+#capNote {
+  flex: 1 0 100%;
+  border: 0;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 16px;
+  background: rgba(255, 255, 255, 0.95);
+  color: #17181c;
+}
+.row {
+  flex-wrap: wrap;
+}
+.nb {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  color: var(--mute);
+  background: none;
+}
+.nb.has {
+  background: var(--tint);
+  color: var(--ink);
+  font-weight: 700;
+}
+.rnote {
+  flex: 1 0 calc(100% - 32px);
+  margin: 4px 0 4px 32px;
+  width: auto;
+}
+.clnote {
+  margin: 8px 0 2px;
+  background: var(--bg);
+}
+/* Notes and Reference grow with what is written, and keep every line. */
+.refb,
+.card .refb {
+  width: 100%;
+  min-height: 12em;
+  field-sizing: content;
+  resize: vertical;
+  line-height: 1.55;
+  font-size: 16px;
+  white-space: pre-wrap;
+}
+.add .refb {
+  flex: 1 0 100%;
+}
+.rh {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.rnote,
+.clnote,
+#capNote {
+  min-height: 7em;
+  field-sizing: content;
+  resize: vertical;
+  line-height: 1.5;
+}
 @media (max-width: 700px) {
   .clfield {
     grid-template-columns: minmax(0, 1fr);
@@ -775,17 +882,14 @@ kbd {
 .f0-12 {
   flex: 0 1 12em;
 }
-.f1-12 {
-  flex: 1 1 12em;
-}
 .f1-14 {
   flex: 1 1 14em;
 }
 .f1-18 {
   flex: 1 1 18em;
 }
-.w9 {
-  width: 9em;
+.f1-16 {
+  flex: 1 1 16em;
 }
 .mb12 {
   margin-bottom: 12px;

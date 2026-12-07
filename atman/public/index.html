@@ -18,7 +18,16 @@
             placeholder="Capture anything to the Inbox  (press C)"
             autocomplete="off"
             aria-label="Capture to Inbox"
-          /><button>Capture</button>
+          /><button type="button" class="capn" id="capNoteBtn" aria-expanded="false">+ Note</button
+          ><button>Capture</button
+          ><textarea
+            id="capNote"
+            name="note"
+            rows="4"
+            placeholder="Optional note: details, links, context. It travels with the item as support material. Ctrl+Enter to capture."
+            aria-label="Note"
+            hidden
+          ></textarea>
         </form>
         <span class="hint">Switch workspace: Alt + 1, 2, 3</span>
         <a class="who" id="who" href="#" title="Your account and the other Axis apps" hidden></a>
