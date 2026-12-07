@@ -455,12 +455,30 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
       sel,
       "No project",
     );
-  const ctxOpts = (sel) =>
-    opts(
-      W().ctx.map((c) => [c, c]),
-      sel,
-      "No context",
-    );
+  // Contexts: the workspace's starter list plus any context an open item uses.
+  // A new context exists because an item uses it, so an unused one tidies itself away.
+  const ctxAll = () => {
+    const used = [
+      ...new Set(
+        mine(S.items)
+          .filter((i) => i.list !== "done")
+          .map((i) => i.ctx)
+          .filter(Boolean),
+      ),
+    ];
+    const start = W().ctx;
+    return [...start, ...used.filter((c) => !start.includes(c)).sort((a, b) => a.localeCompare(b))];
+  };
+  const ctxNorm = (s) => {
+    let c = (s || "").trim().replace(/\s+/g, " ");
+    if (!c) return "";
+    if (!c.startsWith("@")) c = "@" + c;
+    return ctxAll().find((x) => x.toLowerCase() === c.toLowerCase()) || c;
+  };
+  const ctxField = (attrs, val) =>
+    `<input ${attrs} list="ctxList" value="${esc(val)}" placeholder="Context, e.g. @calls" aria-label="Context" autocomplete="off"><datalist id="ctxList">${ctxAll()
+      .map((c) => `<option value="${esc(c)}">`)
+      .join("")}</datalist>`;
   const moveOpts = (cur) =>
     `<option value="">Move to…</option>` +
     LISTS.filter((l) => l[0] !== cur)
@@ -600,7 +618,7 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
   <div class="clgrid">
    <div class="clopt"><h3>Takes less than two minutes</h3><p>Do it now, then mark it done.</p>${KB("now", "Done it", "D")}</div>
    <div class="clopt"><h3>Someone else should do it</h3><input id="clWho" placeholder="Delegate to" aria-label="Delegate to">${KB("deleg", "Track in Waiting for", "", "ghost")}</div>
-   <div class="clopt"><h3>I’ll do it, as soon as I can</h3><select id="clCtx" aria-label="Context">${ctxOpts(S.filter[S.active] || "")}</select>${KB("next", "Add to Next actions", "Enter")}</div>
+   <div class="clopt"><h3>I’ll do it, as soon as I can</h3>${ctxField('id="clCtx"', S.filter[S.active] || "")}${KB("next", "Add to Next actions", "Enter")}</div>
    <div class="clopt"><h3>Not before a certain day</h3><input type="date" id="clDate" value="${addDays(7)}" aria-label="Date">${KB("sched", "Schedule it", "", "ghost")}</div>
    ${
      mine(S.agendas).length
@@ -664,7 +682,7 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
     }
     if (v === "next")
       return finish("Added to Next actions", () =>
-        Object.assign(i, { title: t, proj: p, list: "next", ctx: val("clCtx") }),
+        Object.assign(i, { title: t, proj: p, list: "next", ctx: ctxNorm(val("clCtx")) }),
       );
     if (v === "sched")
       return finish("Scheduled for " + (val("clDate") || addDays(1)), () =>
@@ -672,7 +690,7 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
           title: t,
           proj: p,
           list: "scheduled",
-          ctx: val("clCtx"),
+          ctx: ctxNorm(val("clCtx")),
           date: val("clDate") || addDays(1),
         }),
       );
@@ -708,7 +726,9 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
     next: () => {
       const a = mine(S.items).filter((i) => i.list === "next");
       const f = S.filter[S.active] || "";
-      const cs = W().ctx;
+      // Only contexts that a next action uses, plus the one being filtered on.
+      const cs = ctxAll().filter((c) => c === f || a.some((i) => i.ctx === c));
+      if (f && !cs.includes(f)) cs.push(f);
       const chips = `<div class="filters">${["", ...cs].map((c) => `<button data-act="filter" data-v="${esc(c)}" class="${c === f ? "on" : ""}">${c ? esc(c) : "All contexts"} <span class="n">${c ? a.filter((i) => i.ctx === c).length : a.length}</span></button>`).join("")}</div>`;
       const groups = [...cs, ""]
         .filter((c) => !f || c === f)
@@ -720,10 +740,7 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
       return (
         chips +
         (groups || '<div class="empty">No next actions in this context.</div>') +
-        addForm(
-          "next",
-          `<select name="ctx" aria-label="Context">${ctxOpts(f)}</select><select name="proj" aria-label="Project">${projOpts("")}</select>`,
-        )
+        addForm("next", `${ctxField('name="ctx"', f)}<select name="proj" aria-label="Project">${projOpts("")}</select>`)
       );
     },
     waiting: () =>
@@ -802,7 +819,7 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
           "",
         )}<form class="add" data-add="grp"><input name="t" placeholder="Component or phase, e.g. Research" aria-label="New component"><button class="btn ghost">Add component</button></form></section>
     </div><aside>
-      <section class="np"><h2>Next actions <small>${a.length}</small></h2><p class="hint2">What’s the next physical action? Make an idea an action, or add one here.</p>${list(a)}${addForm("next", `<select name="ctx" aria-label="Context">${ctxOpts("")}</select><input type="hidden" name="proj" value="${p.id}">`)}</section>
+      <section class="np"><h2>Next actions <small>${a.length}</small></h2><p class="hint2">What’s the next physical action? Make an idea an action, or add one here.</p>${list(a)}${addForm("next", `${ctxField('name="ctx"', "")}<input type="hidden" name="proj" value="${p.id}">`)}</section>
       <section class="np"><h2>Project support material <small>${p.support.length}</small></h2><p class="hint2">Notes and material that belong to this project only. When it’s done, file what’s worth keeping in Reference.</p>${p.support.map((s) => `<div class="card" data-s="${s.id}"><h3>${esc(s.title)}</h3><textarea rows="3" data-act="supb" aria-label="Notes">${esc(s.body)}</textarea><div class="clbtns"><button class="btn ghost sm" data-act="supref">File in Reference</button><button class="btn ghost sm" data-act="supdel">Delete</button></div></div>`).join("")}<form class="add" data-add="sup"><input name="t" placeholder="Note, link, meeting minutes" aria-label="New support material"><button class="btn ghost">Add</button></form></section>
     </aside></div>`;
     },
@@ -1327,7 +1344,7 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
             ws: S.active,
             list: k,
             title: t,
-            ctx: d.ctx || "",
+            ctx: ctxNorm(d.ctx),
             proj: d.proj || "",
             who: d.who || "",
             date: d.date || (k === "waiting" ? today() : ""),
