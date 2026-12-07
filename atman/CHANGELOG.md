@@ -2,7 +2,12 @@
 
 ## Unreleased
 
-- **Make your own contexts.** The Context box, while clarifying or when adding a next action, now takes any name and suggests the ones you have. Type `@garden` (or just `garden`) and it is created; `@Calls` files under your existing `@calls`. Next actions shows only the contexts that hold a next action, so one you no longer use goes away by itself, typos included. Next actions with a context Atman did not know before (from an import, say) now show up too.
+Brought up to date with the latest Atman GTD artifact.
+
+- **Manage contexts**, at the top of Next actions: add a context (`garden` becomes `@garden`), rename one (every action in it follows), or delete one (its actions move to No context). Next actions with a context Atman did not know before (from an import, say) now show up too.
+- **Reference keeps whole notes.** A reference note can run over many lines, when you file it and afterwards: each one is an editable box on the Reference page, saved as you go, with × to delete it. Folders you already have are suggested as you type. Filing from Clarify takes several lines too. Project support material boxes grow with what you write as well.
+- **Notes on any item.** **+ Note** next to the capture box adds a note to what you capture (Ctrl+Enter captures it). Every item has a **+ Note** button, shown as **Note** once it has one. While clarifying, the note sits under the item: it is filed with it in Reference, becomes the first support material of a project made from it, or goes in brackets after it on an agenda.
+- The Weekly review has a new step, **Review notes on open items**, listing the open items that carry a note.
 
 ## 0.0.2 — 2026-12-06
 

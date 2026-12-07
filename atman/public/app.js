@@ -226,6 +226,13 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
     review: {},
   });
   let S;
+  // A context always starts with @: "calls" becomes "@calls".
+  const normCtx = (v) => {
+    v = String(v || "")
+      .trim()
+      .replace(/\s+/g, " ");
+    return v ? (v[0] === "@" ? v : "@" + v) : "";
+  };
   const fixP = (p) => {
     for (const [k, v] of [
       ["purpose", ""],
@@ -243,6 +250,9 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
     for (const k of ["hz", "filter", "review"]) if (!r[k] || typeof r[k] !== "object") r[k] = {};
     r.ws.forEach((w) => {
       w.ctx = Array.isArray(w.ctx) ? w.ctx : [];
+      // An item whose context isn't in the list (from an import, say) would never show in
+      // Next actions, so its context joins the list.
+      for (const i of r.items) if (i.ws === w.id && i.ctx && !w.ctx.includes(i.ctx)) w.ctx.push(i.ctx);
       w.view = w.view || "inbox";
       w.scroll = w.scroll || {};
       r.hz[w.id] = r.hz[w.id] || { areas: [], goals: [], vision: [], purpose: "" };
@@ -455,30 +465,12 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
       sel,
       "No project",
     );
-  // Contexts: the workspace's starter list plus any context an open item uses.
-  // A new context exists because an item uses it, so an unused one tidies itself away.
-  const ctxAll = () => {
-    const used = [
-      ...new Set(
-        mine(S.items)
-          .filter((i) => i.list !== "done")
-          .map((i) => i.ctx)
-          .filter(Boolean),
-      ),
-    ];
-    const start = W().ctx;
-    return [...start, ...used.filter((c) => !start.includes(c)).sort((a, b) => a.localeCompare(b))];
-  };
-  const ctxNorm = (s) => {
-    let c = (s || "").trim().replace(/\s+/g, " ");
-    if (!c) return "";
-    if (!c.startsWith("@")) c = "@" + c;
-    return ctxAll().find((x) => x.toLowerCase() === c.toLowerCase()) || c;
-  };
-  const ctxField = (attrs, val) =>
-    `<input ${attrs} list="ctxList" value="${esc(val)}" placeholder="Context, e.g. @calls" aria-label="Context" autocomplete="off"><datalist id="ctxList">${ctxAll()
-      .map((c) => `<option value="${esc(c)}">`)
-      .join("")}</datalist>`;
+  const ctxOpts = (sel) =>
+    opts(
+      W().ctx.map((c) => [c, c]),
+      sel,
+      "No context",
+    );
   const moveOpts = (cur) =>
     `<option value="">Move to…</option>` +
     LISTS.filter((l) => l[0] !== cur)
@@ -498,7 +490,7 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
         ? `<span class="chip${i.date <= today_ ? " warn" : ""}">${i.date <= today_ ? "Due: " : ""}${esc(i.date)}</span>`
         : "",
     ].join("");
-    return `<div class="row" data-id="${i.id}"><input type="checkbox" data-act="done" aria-label="Complete"><input class="t" data-act="title" value="${esc(i.title)}" aria-label="Title"><div class="meta">${meta}</div>${extra}<select data-act="move" aria-label="Move">${moveOpts(i.list)}</select><button class="x" data-act="del" aria-label="Delete">×</button></div>`;
+    return `<div class="row" data-id="${i.id}"><input type="checkbox" data-act="done" aria-label="Complete"><input class="t" data-act="title" value="${esc(i.title)}" aria-label="Title"><div class="meta">${meta}</div><button class="chip nb${i.note ? " has" : ""}" data-act="note" aria-expanded="${openNote === i.id}" title="${esc(i.note || "Add a note")}">${i.note ? "Note" : "+ Note"}</button>${extra}<select data-act="move" aria-label="Move">${moveOpts(i.list)}</select><button class="x" data-act="del" aria-label="Delete">×</button>${openNote === i.id ? `<textarea class="rnote" data-act="notetxt" rows="6" placeholder="Support material for this item. Keep the title as the reminder." aria-label="Note">${esc(i.note || "")}</textarea>` : ""}</div>`;
   };
   const list = (arr, extra) =>
     arr.length ? arr.map((i) => row(i, extra ? extra(i) : "")).join("") : '<div class="empty">Nothing here.</div>';
@@ -551,6 +543,9 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
     }
   };
   let C = null;
+  // Belong to this tab, not to the system: the item whose note is open, and the contexts panel.
+  let openNote = null,
+    ctxOpen = false;
   const inboxItems = () => mine(S.items).filter((i) => i.list === "inbox");
   const startClar = (id) => {
     const i = id ? S.items.find((x) => x.id === id) : inboxItems()[0];
@@ -584,7 +579,7 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
     const i = S.items.find((x) => x.id === C.id);
     if (!i || i.ws !== S.active || i.list !== "inbox") return "";
     const n = inboxItems().length;
-    const head = `<div class="clhead"><span>Clarifying · ${n} left in Inbox</span><button class="x" data-act="cl" data-v="close" aria-label="Stop clarifying">×</button></div><div class="clitem">${esc(i.title)}</div>`;
+    const head = `<div class="clhead"><span>Clarifying · ${n} left in Inbox</span><button class="x" data-act="cl" data-v="close" aria-label="Stop clarifying">×</button></div><div class="clitem">${esc(i.title)}</div><textarea id="clNote" class="clnote" rows="4" placeholder="Note (optional support material). The next action title below is still required." aria-label="Note">${esc(i.note || "")}</textarea>`;
     const back = C.step !== "act" ? `<button class="link" data-act="cl" data-v="back">← Back</button>` : "";
     const Q = (q, btns, more = "") =>
       `<div class="clar">${head}<h2>${q}</h2>${btns ? `<div class="clbtns">${btns}</div>` : ""}${more}${back}</div>`;
@@ -594,7 +589,7 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
       return Q(
         "Not actionable: trash it, incubate it, or file it.",
         KB("trash", "Trash", "T", "ghost") + KB("someday", "Someday/Maybe", "S", "ghost"),
-        `<form class="add" data-add="cl-ref"><input name="folder" list="clFolders" placeholder="Reference folder" aria-label="Reference folder" class="f0-12"><input name="body" placeholder="Note (optional)" aria-label="Note" class="f1-12"><button class="btn ghost">File as reference</button></form><datalist id="clFolders">${fs.map((f) => `<option value="${esc(f)}">`).join("")}</datalist>`,
+        `<form class="add" data-add="cl-ref"><input name="folder" list="clFolders" placeholder="Reference folder" aria-label="Reference folder" class="f0-12"><textarea name="body" class="refb" rows="4" placeholder="Note (optional, multiple lines)" aria-label="Note"></textarea><button class="btn ghost">File as reference</button></form><datalist id="clFolders">${fs.map((f) => `<option value="${esc(f)}">`).join("")}</datalist>`,
       );
     }
     if (C.step === "multi")
@@ -618,7 +613,7 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
   <div class="clgrid">
    <div class="clopt"><h3>Takes less than two minutes</h3><p>Do it now, then mark it done.</p>${KB("now", "Done it", "D")}</div>
    <div class="clopt"><h3>Someone else should do it</h3><input id="clWho" placeholder="Delegate to" aria-label="Delegate to">${KB("deleg", "Track in Waiting for", "", "ghost")}</div>
-   <div class="clopt"><h3>I’ll do it, as soon as I can</h3>${ctxField('id="clCtx"', S.filter[S.active] || "")}${KB("next", "Add to Next actions", "Enter")}</div>
+   <div class="clopt"><h3>I’ll do it, as soon as I can</h3><select id="clCtx" aria-label="Context">${ctxOpts(S.filter[S.active] || "")}</select>${KB("next", "Add to Next actions", "Enter")}</div>
    <div class="clopt"><h3>Not before a certain day</h3><input type="date" id="clDate" value="${addDays(7)}" aria-label="Date">${KB("sched", "Schedule it", "", "ghost")}</div>
    ${
      mine(S.agendas).length
@@ -630,8 +625,18 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
   </div>`,
     );
   };
+  // Keeps what was typed in the Clarify note on the item before the panel moves on.
+  const keepClNote = () => {
+    const ci = S.items.find((x) => x.id === C?.id),
+      cn = document.getElementById("clNote");
+    if (ci && cn && (ci.note || "") !== cn.value.trim()) {
+      ci.note = cn.value.trim();
+      save();
+    }
+  };
   const clAct = (v) => {
     const val = (id) => (document.getElementById(id) || {}).value || "";
+    keepClNote();
     if (v === "close") {
       C = null;
       return render();
@@ -682,7 +687,7 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
     }
     if (v === "next")
       return finish("Added to Next actions", () =>
-        Object.assign(i, { title: t, proj: p, list: "next", ctx: ctxNorm(val("clCtx")) }),
+        Object.assign(i, { title: t, proj: p, list: "next", ctx: val("clCtx") }),
       );
     if (v === "sched")
       return finish("Scheduled for " + (val("clDate") || addDays(1)), () =>
@@ -690,7 +695,7 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
           title: t,
           proj: p,
           list: "scheduled",
-          ctx: ctxNorm(val("clCtx")),
+          ctx: val("clCtx"),
           date: val("clDate") || addDays(1),
         }),
       );
@@ -698,7 +703,7 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
       const g = S.agendas.find((x) => x.id === val("clAg"));
       if (g)
         return finish("Added to " + g.name, () => {
-          g.items.push(t);
+          g.items.push(t + (i.note ? " (" + i.note + ")" : ""));
           S.items = S.items.filter((x) => x !== i);
         });
     }
@@ -726,9 +731,7 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
     next: () => {
       const a = mine(S.items).filter((i) => i.list === "next");
       const f = S.filter[S.active] || "";
-      // Only contexts that a next action uses, plus the one being filtered on.
-      const cs = ctxAll().filter((c) => c === f || a.some((i) => i.ctx === c));
-      if (f && !cs.includes(f)) cs.push(f);
+      const cs = W().ctx;
       const chips = `<div class="filters">${["", ...cs].map((c) => `<button data-act="filter" data-v="${esc(c)}" class="${c === f ? "on" : ""}">${c ? esc(c) : "All contexts"} <span class="n">${c ? a.filter((i) => i.ctx === c).length : a.length}</span></button>`).join("")}</div>`;
       const groups = [...cs, ""]
         .filter((c) => !f || c === f)
@@ -737,10 +740,22 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
           return g.length ? `<h2>${c ? esc(c) : "No context"} <small>${g.length}</small></h2>${list(g)}` : "";
         })
         .join("");
+      const manage = `<details class="ctxm"${ctxOpen ? " open" : ""}><summary data-act="ctxtoggle">Manage contexts</summary><div class="ctxl">${cs
+        .map(
+          (c, k) =>
+            `<div class="ctxr"><input value="${esc(c)}" data-act="ctxren" data-i="${k}" aria-label="Rename context"><span class="n">${a.filter((i) => i.ctx === c).length} actions</span><button class="x" data-act="ctxdel" data-i="${k}" aria-label="Delete context">×</button></div>`,
+        )
+        .join(
+          "",
+        )}</div><form class="add" data-add="ctx"><input name="t" placeholder="New context, e.g. @calls or @Ana" aria-label="New context" autocomplete="off"><button class="btn ghost">Add context</button></form><p class="hint2">Renaming updates every action in it. Deleting moves its actions to No context.</p></details>`;
       return (
         chips +
+        manage +
         (groups || '<div class="empty">No next actions in this context.</div>') +
-        addForm("next", `${ctxField('name="ctx"', f)}<select name="proj" aria-label="Project">${projOpts("")}</select>`)
+        addForm(
+          "next",
+          `<select name="ctx" aria-label="Context">${ctxOpts(f)}</select><select name="proj" aria-label="Project">${projOpts("")}</select>`,
+        )
       );
     },
     waiting: () =>
@@ -819,8 +834,8 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
           "",
         )}<form class="add" data-add="grp"><input name="t" placeholder="Component or phase, e.g. Research" aria-label="New component"><button class="btn ghost">Add component</button></form></section>
     </div><aside>
-      <section class="np"><h2>Next actions <small>${a.length}</small></h2><p class="hint2">What’s the next physical action? Make an idea an action, or add one here.</p>${list(a)}${addForm("next", `${ctxField('name="ctx"', "")}<input type="hidden" name="proj" value="${p.id}">`)}</section>
-      <section class="np"><h2>Project support material <small>${p.support.length}</small></h2><p class="hint2">Notes and material that belong to this project only. When it’s done, file what’s worth keeping in Reference.</p>${p.support.map((s) => `<div class="card" data-s="${s.id}"><h3>${esc(s.title)}</h3><textarea rows="3" data-act="supb" aria-label="Notes">${esc(s.body)}</textarea><div class="clbtns"><button class="btn ghost sm" data-act="supref">File in Reference</button><button class="btn ghost sm" data-act="supdel">Delete</button></div></div>`).join("")}<form class="add" data-add="sup"><input name="t" placeholder="Note, link, meeting minutes" aria-label="New support material"><button class="btn ghost">Add</button></form></section>
+      <section class="np"><h2>Next actions <small>${a.length}</small></h2><p class="hint2">What’s the next physical action? Make an idea an action, or add one here.</p>${list(a)}${addForm("next", `<select name="ctx" aria-label="Context">${ctxOpts("")}</select><input type="hidden" name="proj" value="${p.id}">`)}</section>
+      <section class="np"><h2>Project support material <small>${p.support.length}</small></h2><p class="hint2">Notes and material that belong to this project only. When it’s done, file what’s worth keeping in Reference.</p>${p.support.map((s) => `<div class="card" data-s="${s.id}"><h3>${esc(s.title)}</h3><textarea rows="6" class="refb" data-act="supb" aria-label="Notes">${esc(s.body)}</textarea><div class="clbtns"><button class="btn ghost sm" data-act="supref">File in Reference</button><button class="btn ghost sm" data-act="supdel">Delete</button></div></div>`).join("")}<form class="add" data-add="sup"><input name="t" placeholder="Note, link, meeting minutes" aria-label="New support material"><button class="btn ghost">Add</button></form></section>
     </aside></div>`;
     },
     agendas: () =>
@@ -841,11 +856,14 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
             (f) =>
               `<h2>${esc(f)}</h2>${r
                 .filter((x) => x.folder === f)
-                .map((x) => `<div class="card"><h3>${esc(x.title)}</h3><div class="meta">${esc(x.body)}</div></div>`)
+                .map(
+                  (x) =>
+                    `<div class="card" data-r="${x.id}"><h3 class="rh"><span>${esc(x.title)}</span><button class="x" data-act="refdel" aria-label="Delete reference">×</button></h3><textarea class="refb" data-act="refb" rows="8" aria-label="Reference note" placeholder="Write as much as you need. New lines are kept.">${esc(x.body)}</textarea></div>`,
+                )
                 .join("")}`,
           )
           .join("") +
-        `<form class="add" data-add="ref"><input name="folder" placeholder="Folder" aria-label="Folder" class="w9"><input name="t" placeholder="Title" aria-label="Title"><input name="body" placeholder="Note" aria-label="Note"><button class="btn">File it</button></form>`
+        `<h2>File new reference</h2><form class="add" data-add="ref"><input name="folder" list="refFolders" placeholder="Folder" aria-label="Folder" class="f0-12"><input name="t" placeholder="Title" aria-label="Title" class="f1-16"><textarea name="body" class="refb" rows="8" placeholder="Note: multiple lines welcome" aria-label="Note"></textarea><button class="btn">File it</button></form><datalist id="refFolders">${fs.map((f) => `<option value="${esc(f)}">`).join("")}</datalist>`
       );
     },
     horizons: () => {
@@ -904,6 +922,7 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
       const soon = it
         .filter((i) => i.list === "scheduled" && i.date <= addDays(14))
         .sort((a, b) => (a.date < b.date ? -1 : 1));
+      const noted = it.filter((i) => i.note && i.list !== "done");
       const h = S.hz[S.active];
       const emptyAreas = h.areas.filter((a) => !ps.some((p) => p.status === "active" && p.area === a));
       const G = (v) =>
@@ -973,6 +992,13 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
               "support",
               "Review project support material",
               "Skim each project’s notes for new actions, waiting-fors or ideas.",
+            ],
+            [
+              "notes",
+              "Review notes on open items",
+              noted.length
+                ? `Notes can hide commitments. Check each item still has the right title and list: ${noted.map((i) => `<span class="chip" title="${esc(i.note)}">${esc(i.title)}</span>`).join(" ")}`
+                : "No open items carry notes.",
             ],
             ["agendas", "Review Agendas", `${mine(S.agendas).length} people and meetings. ${G("agendas")}`],
           ],
@@ -1140,7 +1166,30 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
       startClar(i.id);
     } else if ((a && a.startsWith("bs") && a !== "bsg") || a === "grpdel" || a === "supref" || a === "supdel")
       projAct(a, b);
-    else if (a === "hzdel") change("Removed", () => S.hz[S.active][b.dataset.k].splice(+b.dataset.i, 1));
+    else if (a === "note" && i) {
+      openNote = openNote === i.id ? null : i.id;
+      render();
+      if (openNote) document.querySelector(".rnote")?.focus();
+    } else if (a === "refdel") {
+      const id = b.closest("[data-r]").dataset.r;
+      change("Reference deleted", () => {
+        S.refs = S.refs.filter((x) => x.id !== id);
+      });
+    } else if (a === "ctxdel") {
+      const w = W(),
+        c = w.ctx[+b.dataset.i];
+      change("Context " + c + " deleted", () => {
+        w.ctx.splice(+b.dataset.i, 1);
+        S.items.forEach((i) => {
+          if (i.ws === w.id && i.ctx === c) i.ctx = "";
+        });
+        if (S.filter[w.id] === c) S.filter[w.id] = "";
+      });
+    } else if (a === "ctxtoggle") {
+      e.preventDefault();
+      ctxOpen = !ctxOpen;
+      render();
+    } else if (a === "hzdel") change("Removed", () => S.hz[S.active][b.dataset.k].splice(+b.dataset.i, 1));
     else if (a === "rvfinish")
       change("Weekly review done", () => {
         S.review[S.active] = { done: {}, last: today() };
@@ -1213,7 +1262,30 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
         if (t.value === "scheduled" && !i.date) i.date = addDays(7);
         if (t.value === "waiting") i.date = today();
       });
-    else if (a === "rvstep")
+    else if (a === "refb" && t.closest("[data-r]")) {
+      const r = S.refs.find((x) => x.id === t.closest("[data-r]").dataset.r);
+      if (r)
+        change("", () => {
+          r.body = t.value;
+        });
+    } else if (a === "notetxt" && i)
+      change("", () => {
+        i.note = t.value.trim();
+      });
+    else if (a === "ctxren") {
+      const w = W(),
+        k = +t.dataset.i,
+        old = w.ctx[k],
+        nv = normCtx(t.value);
+      if (!nv || nv === old || w.ctx.includes(nv)) return render();
+      change("Renamed to " + nv, () => {
+        w.ctx[k] = nv;
+        S.items.forEach((i) => {
+          if (i.ws === w.id && i.ctx === old) i.ctx = nv;
+        });
+        if (S.filter[w.id] === old) S.filter[w.id] = nv;
+      });
+    } else if (a === "rvstep")
       change("", () => {
         const R = S.review[S.active];
         R.done[t.dataset.k] = t.checked;
@@ -1258,9 +1330,15 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
       }
       return;
     }
+    if (e.target.id === "capNote" && e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      $("#cap").requestSubmit();
+      return;
+    }
     const typing = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName);
     if (C && W().view === "inbox" && document.querySelector(".clar")) {
       if (e.key === "Escape") {
+        keepClNote();
         C = null;
         render();
         return;
@@ -1319,15 +1397,18 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
       t = (d.t || "").trim();
     if (!t && f.dataset.add !== "cl-ref" && f.dataset.add !== "cl-exist") return;
     if (f.id === "cap") {
+      const note = (d.note || "").trim();
       $("#capIn").value = "";
-    }
-    if (f.id === "cap")
+      $("#capNote").value = "";
+      $("#capNote").hidden = true;
+      $("#capNoteBtn").setAttribute("aria-expanded", "false");
       change("Captured to " + W().name + " Inbox", () =>
         S.items.push({
           id: nid(),
           ws: S.active,
           list: "inbox",
           title: t,
+          note,
           ctx: "",
           proj: "",
           who: "",
@@ -1335,7 +1416,7 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
           done: "",
         }),
       );
-    else {
+    } else {
       const k = f.dataset.add;
       if (LISTS.some((l) => l[0] === k))
         change("", () =>
@@ -1344,7 +1425,7 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
             ws: S.active,
             list: k,
             title: t,
-            ctx: ctxNorm(d.ctx),
+            ctx: d.ctx || "",
             proj: d.proj || "",
             who: d.who || "",
             date: d.date || (k === "waiting" ? today() : ""),
@@ -1367,7 +1448,11 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
             body: d.body || "",
           }),
         );
-      else if (k === "bs" || k === "grp" || k === "sup") {
+      else if (k === "ctx") {
+        const w = W(),
+          nv = normCtx(t);
+        if (!w.ctx.includes(nv)) change("Context " + nv + " added", () => w.ctx.push(nv));
+      } else if (k === "bs" || k === "grp" || k === "sup") {
         const p = fixP(proj(W().proj));
         change("", () => {
           if (k === "bs") p.bs.push({ id: nid(), t, g: "" });
@@ -1376,6 +1461,7 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
           } else p.support.push({ id: nid(), title: t, body: "" });
         });
       } else if (k === "cl-exist") {
+        keepClNote();
         C.proj = d.p;
         C.step = "na";
         render();
@@ -1384,8 +1470,18 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
       } else if (k === "cl-proj") {
         const i = S.items.find((x) => x.id === C.id);
         const id = nid();
+        keepClNote();
         change("Project created", () => {
-          S.projects.push({ id, ws: S.active, title: t, outcome: i ? i.title : "", status: "active" });
+          // A note captured with the item becomes the new project's first support material.
+          S.projects.push({
+            id,
+            ws: S.active,
+            title: t,
+            outcome: i ? i.title : "",
+            status: "active",
+            support: i && i.note ? [{ id: nid(), title: "Captured note: " + i.title, body: i.note }] : [],
+          });
+          if (i) i.note = "";
           C.proj = id;
           C.step = "na";
         });
@@ -1400,7 +1496,7 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
               ws: S.active,
               folder: (d.folder || "").trim() || "General",
               title: i.title,
-              body: d.body || "",
+              body: [document.getElementById("clNote")?.value.trim(), d.body].filter(Boolean).join("\n\n"),
             });
             S.items = S.items.filter((x) => x !== i);
           });
@@ -1410,6 +1506,12 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
     const ni = document.querySelector(f.id === "cap" ? "#capIn" : `form[data-add="${f.dataset.add}"] input[name=t]`);
     if (ni && f.id !== "cap") ni.focus();
   });
+  $("#capNoteBtn").onclick = () => {
+    const n = $("#capNote");
+    n.hidden = !n.hidden;
+    $("#capNoteBtn").setAttribute("aria-expanded", String(!n.hidden));
+    (n.hidden ? $("#capIn") : n).focus();
+  };
   $("#undo").onclick = () => {
     C = null;
     if (!hist.length) return;
