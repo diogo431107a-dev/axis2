@@ -1,6 +1,6 @@
 # Atman changelog
 
-## Unreleased
+## 0.0.6 — 2026-12-06
 
 Brought up to date with the latest Atman GTD artifact.
 

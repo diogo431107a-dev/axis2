@@ -2,6 +2,11 @@
 
 Each module has its own changelog in its folder. This file lists the releases of Axis 2 as a whole, with every module's version at the time.
 
+## 0.0.17 — 2026-12-06
+
+- Atman: manage your contexts (add, rename, delete) and pick or create one with a click while clarifying; Reference notes that keep many lines and can be edited; a note on any item. See Atman's changelog.
+- Modules: Heimdall 2 0.0.9, Atman 0.0.6.
+
 ## 0.0.13 — 2026-12-06
 
 - **Atman** joins Axis 2: Getting Things Done for Tier 2 and above, from the Atman GTD artifact, with each user's system kept on the server, sample data to start with, and export and import.
