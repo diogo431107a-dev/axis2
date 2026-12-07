@@ -1,5 +1,9 @@
 # Atman changelog
 
+## Unreleased
+
+- **Make your own contexts.** The Context box, while clarifying or when adding a next action, now takes any name and suggests the ones you have. Type `@garden` (or just `garden`) and it is created; `@Calls` files under your existing `@calls`. Next actions shows only the contexts that hold a next action, so one you no longer use goes away by itself, typos included. Next actions with a context Atman did not know before (from an import, say) now show up too.
+
 ## 0.0.2 — 2026-12-06
 
 - The first version: **Atman**, the Getting Things Done system from the Atman GTD artifact, now an Axis 2 module for **Tier 2** and above. Sign in through Heimdall 2; it is on Bifrost for everyone whose plan includes it.
