@@ -38,8 +38,12 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
     ["horizons", "Horizons of focus"],
     ["review", "Weekly review"],
     ["done", "Done"],
+    ["trash", "Trash"],
+    ["data", "Export / import"],
   ];
   const LEAD = {
+    trash: "Deleted things wait here until you empty the trash. Restore anything you still need.",
+    data: "Back up everything to a JSON file, or restore from one.",
     review: "Once a week, get clear, get current and get creative, so you can trust the system again.",
     inbox: "Everything captured lands here. Process it to empty: decide what each thing is and where it goes.",
     next: "The very next physical, visible actions, sorted by the context you need to do them.",
@@ -414,43 +418,270 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
     if (msg) toast(msg);
   };
 
-  // ---- Export and import ---------------------------------------------------------------------
-  const exportFile = () => {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(
-      new Blob([JSON.stringify({ app: "atman", format: 1, exported: new Date().toISOString(), data: S }, null, 2)], {
-        type: "application/json",
-      }),
-    );
-    a.download = "atman-" + today() + ".json";
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  // ---- Export and import (the Export / import page) ----------------------------------------
+  // Import accepts Atman's own exports and the Atman GTD artifact's, which wrap the system the
+  // same way ({ data: {...} }). The first click checks the file, the second replaces everything.
+  let imArmed = false,
+    imMsg = "";
+  const exportJson = () =>
+    JSON.stringify({ app: "atman", format: 2, exported: new Date().toISOString(), data: S }, null, 2);
+  const exName = () => "atman-" + today() + ".json";
+  const exMsg = (m) => {
+    const e = $("#exMsg");
+    if (e) e.textContent = m;
   };
-  const importFile = async (f) => {
-    if (!f) return;
-    let d;
-    try {
-      const j = JSON.parse(await f.text());
-      d = j && j.app === "atman" ? j.data : j;
-    } catch {
-      d = null;
-    }
-    if (!isState(d)) return toast("That file isn’t an Atman export.", false);
-    if (
-      !confirm(
-        "Replace everything in Atman with this file?\n\nAll workspaces, lists and projects are replaced by the ones in " +
-          f.name +
-          ". Undo can take it back right after.",
-      )
-    )
+  const dataAct = async (a) => {
+    if (S.ws.some(isLocked) && a !== "import") return render();
+    if (a === "excopy") {
+      try {
+        await navigator.clipboard.writeText(exportJson());
+        exMsg("Copied. Paste it into a .json file to keep it.");
+      } catch {
+        exMsg("Copy was blocked here. Use Download JSON instead.");
+      }
       return;
-    change("Imported " + f.name, () => {
-      S = load(d);
-      C = null;
+    }
+    if (a === "exdl") {
+      const l = document.createElement("a");
+      l.href = URL.createObjectURL(new Blob([exportJson()], { type: "application/json" }));
+      l.download = exName();
+      document.body.append(l);
+      l.click();
+      l.remove();
+      setTimeout(() => URL.revokeObjectURL(l.href), 10000);
+      exMsg("Download started: " + exName() + ".");
+      return;
+    }
+    if (a === "import") {
+      let txt = pv("imText").trim();
+      const f = $("#imFile")?.files?.[0];
+      if (!txt && f) txt = await f.text();
+      const fail = (m) => {
+        imMsg = m;
+        imArmed = false;
+        render();
+      };
+      if (!txt) return fail("Choose a file or paste JSON first.");
+      let o;
+      try {
+        o = JSON.parse(txt);
+      } catch {
+        return fail("That isn’t valid JSON.");
+      }
+      const d = o && o.data && o.data.ws ? o.data : o;
+      if (!isState(d)) return fail("This doesn’t look like an Atman export.");
+      if (!imArmed) {
+        imArmed = true;
+        imMsg = "";
+        // Redrawing the page empties the box, so what was pasted goes back in.
+        const keep = pv("imText");
+        render();
+        const t = $("#imText");
+        if (t) t.value = keep;
+        return;
+      }
+      imArmed = false;
+      imMsg = "";
+      unlocked.clear();
+      change("Imported " + d.items.length + " items from backup", () => {
+        S = load(d);
+        C = null;
+      });
+    }
+  };
+
+  // ---- Trash ---------------------------------------------------------------------------------
+  // Deleting moves things here; only Empty trash or × in Trash deletes for good. A project goes
+  // with its open actions (marked byProj), and comes back with them.
+  let trArmed = false;
+  const toTrash = (i) => {
+    if (i.list !== "trash") {
+      i.prev = i.list;
+      i.list = "trash";
+      i.trashed = today();
+    }
+  };
+  const trashProject = (p) => {
+    p.prevStatus = p.status;
+    p.status = "trashed";
+    p.trashed = today();
+    S.items.forEach((i) => {
+      if (i.proj === p.id && i.list !== "done" && i.list !== "trash") {
+        toTrash(i);
+        i.byProj = p.id;
+      }
     });
   };
+  const trAct = (a, b) => {
+    if (a === "trempty") {
+      if (!trArmed) {
+        trArmed = true;
+        return render();
+      }
+      trArmed = false;
+      const ws = S.active;
+      const gone = new Set(S.projects.filter((p) => p.ws === ws && p.status === "trashed").map((p) => p.id));
+      return change("Trash emptied", () => {
+        S.items = S.items.filter((i) => !(i.ws === ws && i.list === "trash"));
+        S.projects = S.projects.filter((p) => !gone.has(p.id));
+        S.refs = S.refs.filter((r) => !(r.ws === ws && r.trashed));
+      });
+    }
+    const r = b.closest("[data-tk]"),
+      k = r.dataset.tk,
+      id = r.dataset.tid;
+    trArmed = false;
+    if (a === "trkill")
+      return change("Deleted forever", () => {
+        if (k === "i") S.items = S.items.filter((x) => x.id !== id);
+        else if (k === "r") S.refs = S.refs.filter((x) => x.id !== id);
+        else {
+          S.items = S.items.filter((x) => x.byProj !== id);
+          S.projects = S.projects.filter((x) => x.id !== id);
+        }
+      });
+    if (a === "trrestore")
+      return change("Restored", () => {
+        if (k === "i") {
+          const i = S.items.find((x) => x.id === id);
+          i.list = i.prev && i.prev !== "trash" ? i.prev : "inbox";
+          delete i.trashed;
+          delete i.byProj;
+          const p = proj(i.proj);
+          if (p && p.status === "trashed") i.proj = "";
+        } else if (k === "r") {
+          delete S.refs.find((x) => x.id === id).trashed;
+        } else {
+          const p = proj(id);
+          p.status = p.prevStatus && p.prevStatus !== "trashed" ? p.prevStatus : "active";
+          delete p.trashed;
+          S.items.forEach((i) => {
+            if (i.byProj === id) {
+              i.list = i.prev && i.prev !== "trash" ? i.prev : "next";
+              delete i.trashed;
+              delete i.byProj;
+            }
+          });
+        }
+      });
+  };
+
+  // ---- Workspace lock ------------------------------------------------------------------------
+  // A PIN hides a workspace on screen. It is a privacy lock, not encryption: the system is still
+  // one document on the server. Which workspaces are unlocked belongs to this tab; reloading
+  // locks them again, and so do 10 minutes without a click or a key.
+  const unlocked = new Set();
+  let lockPanel = false,
+    lockMsg = "",
+    lastAct = Date.now();
+  const LOCKSVG =
+    '<svg class="lk" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="currentColor"/><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
+  // The same hash as the artifact's, so a PIN set there still opens an imported workspace.
+  const pinHash = async (salt, pin) => {
+    try {
+      const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(salt + ":" + pin));
+      return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+    } catch {
+      let h = 2166136261;
+      for (const c of salt + ":" + pin) {
+        h ^= c.charCodeAt(0);
+        h = Math.imul(h, 16777619);
+      }
+      return "f" + (h >>> 0).toString(16);
+    }
+  };
+  const newSalt = () =>
+    [...crypto.getRandomValues(new Uint8Array(8))].map((x) => x.toString(16).padStart(2, "0")).join("");
+  const isLocked = (w) => !!(w && w.lock && !unlocked.has(w.id));
+  const pv = (id) => (document.getElementById(id) || {}).value || "";
+  const lockScreen = (w) =>
+    `<div class="lockbox">${LOCKSVG}<h1>${esc(w.name)} is locked</h1><p class="lead">Enter the PIN to open this workspace. Capturing to its Inbox still works while it’s locked.</p><div class="pinrow"><input type="password" id="pinIn" inputmode="numeric" autocomplete="off" placeholder="PIN" aria-label="PIN"><button class="btn" data-act="unlock">Unlock</button></div><p class="err" role="alert">${esc(lockMsg)}</p></div>`;
+  const lockPanelHtml = (w) =>
+    `<section class="lockp"><div class="rh"><h2 class="m0">${LOCKSVG} Lock for ${esc(w.name)}</h2><button class="x" data-act="lockpanel" aria-label="Close">×</button></div>${
+      w.lock
+        ? `<p class="hint2">This workspace has a PIN. It locks when you click Lock now, reload the page, or after 10 minutes without activity.</p><div class="clbtns"><button class="btn" data-act="locknow">Lock now</button></div><div class="pinrow"><input type="password" id="pinCur" inputmode="numeric" autocomplete="off" placeholder="Current PIN" aria-label="Current PIN"><input type="password" id="pinNew" inputmode="numeric" autocomplete="off" placeholder="New PIN (optional)" aria-label="New PIN"><button class="btn ghost" data-act="pinchange">Change PIN</button><button class="btn ghost" data-act="pinremove">Remove PIN</button></div>`
+        : `<p class="hint2">Set a PIN or code of at least 4 characters. This hides the workspace on screen; it is a privacy lock, not encryption.</p><div class="pinrow"><input type="password" id="pinNew" inputmode="numeric" autocomplete="off" placeholder="New PIN" aria-label="New PIN"><input type="password" id="pinNew2" inputmode="numeric" autocomplete="off" placeholder="Repeat PIN" aria-label="Repeat PIN"><button class="btn" data-act="pinset">Set PIN</button></div>`
+    }<p class="err" role="alert">${esc(lockMsg)}</p></section>`;
+  const lockAct = async (a) => {
+    const w = W();
+    const fail = (m) => {
+      lockMsg = m;
+      render();
+      document.querySelector("#pinIn,#pinCur,#pinNew")?.focus();
+    };
+    if (a === "lockpanel") {
+      lockPanel = !lockPanel;
+      lockMsg = "";
+      return render();
+    }
+    if (a === "locknow") {
+      unlocked.delete(w.id);
+      lockPanel = false;
+      lockMsg = "";
+      C = null;
+      return render(1);
+    }
+    if (a === "unlock") {
+      const ok = w.lock && (await pinHash(w.lock.salt, pv("pinIn"))) === w.lock.hash;
+      if (!ok) return fail("Wrong PIN. Try again.");
+      unlocked.add(w.id);
+      lockMsg = "";
+      return render(1);
+    }
+    if (a === "pinset") {
+      const n = pv("pinNew");
+      if (n.length < 4) return fail("Use at least 4 characters.");
+      if (n !== pv("pinNew2")) return fail("The two PINs don’t match.");
+      const salt = newSalt(),
+        hash = await pinHash(salt, n);
+      unlocked.add(w.id);
+      lockPanel = false;
+      lockMsg = "";
+      return change("PIN set for " + w.name, () => {
+        w.lock = { salt, hash };
+      });
+    }
+    if (a === "pinchange" || a === "pinremove") {
+      if (!w.lock || (await pinHash(w.lock.salt, pv("pinCur"))) !== w.lock.hash) return fail("Current PIN is wrong.");
+      if (a === "pinremove") {
+        lockPanel = false;
+        lockMsg = "";
+        return change("PIN removed from " + w.name, () => {
+          w.lock = null;
+        });
+      }
+      const n = pv("pinNew");
+      if (n.length < 4) return fail("New PIN needs at least 4 characters.");
+      const salt = newSalt(),
+        hash = await pinHash(salt, n);
+      lockPanel = false;
+      lockMsg = "";
+      return change("PIN changed", () => {
+        w.lock = { salt, hash };
+      });
+    }
+  };
+  ["click", "keydown"].forEach((ev) =>
+    document.addEventListener(
+      ev,
+      () => {
+        lastAct = Date.now();
+      },
+      true,
+    ),
+  );
+  setInterval(() => {
+    if (!S || Date.now() - lastAct < 600000 || !unlocked.size) return;
+    let hit = false;
+    S.ws.forEach((w) => {
+      if (w.lock && unlocked.delete(w.id)) hit = true;
+    });
+    if (hit && W().lock) {
+      C = null;
+      render(1);
+    }
+  }, 30000);
+
   const W = () => S.ws.find((w) => w.id === S.active);
   const mine = (a) => a.filter((x) => x.ws === S.active);
   const proj = (id) => S.projects.find((p) => p.id === id);
@@ -460,7 +691,7 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
   const projOpts = (sel) =>
     opts(
       mine(S.projects)
-        .filter((p) => p.status !== "done")
+        .filter((p) => p.status === "active" || p.status === "someday")
         .map((p) => [p.id, p.title]),
       sel,
       "No project",
@@ -547,9 +778,11 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
   let openNote = null,
     ctxOpen = false;
   const inboxItems = () => mine(S.items).filter((i) => i.list === "inbox");
+  // With more than one workspace, clarifying starts by asking whether the item belongs here.
+  const firstStep = () => (S.ws.length > 1 ? "ws" : "act");
   const startClar = (id) => {
     const i = id ? S.items.find((x) => x.id === id) : inboxItems()[0];
-    C = i ? { id: i.id, step: "act", title: i.title, proj: "" } : null;
+    C = i ? { id: i.id, step: firstStep(), title: i.title, proj: "" } : null;
     render();
     focusClar();
   };
@@ -566,7 +799,7 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
     change(msg, () => {
       fn();
       const nx = inboxItems().find((x) => x.id !== cur);
-      C = nx ? { id: nx.id, step: "act", title: nx.title, proj: "" } : { step: "zero" };
+      C = nx ? { id: nx.id, step: firstStep(), title: nx.title, proj: "" } : { step: "zero" };
     });
     focusClar();
   };
@@ -580,12 +813,32 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
     if (!i || i.ws !== S.active || i.list !== "inbox") return "";
     const n = inboxItems().length;
     const head = `<div class="clhead"><span>Clarifying · ${n} left in Inbox</span><button class="x" data-act="cl" data-v="close" aria-label="Stop clarifying">×</button></div><div class="clitem">${esc(i.title)}</div><textarea id="clNote" class="clnote" rows="4" placeholder="Note (optional support material). The next action title below is still required." aria-label="Note">${esc(i.note || "")}</textarea>`;
-    const back = C.step !== "act" ? `<button class="link" data-act="cl" data-v="back">← Back</button>` : "";
+    const back = C.step !== firstStep() ? `<button class="link" data-act="cl" data-v="back">← Back</button>` : "";
     const Q = (q, btns, more = "") =>
       `<div class="clar">${head}<h2>${q}</h2>${btns ? `<div class="clbtns">${btns}</div>` : ""}${more}${back}</div>`;
+    if (C.step === "ws") {
+      const others = S.ws.filter((w) => w.id !== S.active);
+      return Q(
+        `Does it belong in ${esc(W().name)}?`,
+        KB("keepws", "Yes, keep it here", "Y") +
+          others
+            .map(
+              (w) =>
+                `<button class="btn ghost wsmv" data-act="cl" data-v="ws:${w.id}" data-c="${esc(w.color)}">No, move to ${esc(w.name)}${others.length === 1 ? "<kbd>N</kbd>" : ""}</button>`,
+            )
+            .join(""),
+        "<p>It will wait in that workspace’s Inbox to be clarified there.</p>",
+      );
+    }
     if (C.step === "act") return Q("Is it actionable?", KB("yes", "Yes", "Y") + KB("no", "No", "N", "ghost"));
     if (C.step === "no") {
-      const fs = [...new Set(mine(S.refs).map((r) => r.folder))].sort();
+      const fs = [
+        ...new Set(
+          mine(S.refs)
+            .filter((r) => !r.trashed)
+            .map((r) => r.folder),
+        ),
+      ].sort();
       return Q(
         "Not actionable: trash it, incubate it, or file it.",
         KB("trash", "Trash", "T", "ghost") + KB("someday", "Someday/Maybe", "S", "ghost"),
@@ -642,7 +895,9 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
       return render();
     }
     if (v === "back") {
-      C.step = { no: "act", multi: "act", proj: "multi", na: C.proj ? "proj" : "multi" }[C.step] || "act";
+      C.step =
+        { act: firstStep(), no: "act", multi: "act", proj: "multi", na: C.proj ? "proj" : "multi" }[C.step] ||
+        firstStep();
       render();
       return focusClar();
     }
@@ -653,6 +908,17 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
       render();
       focusClar();
     };
+    if (v === "keepws") return step("act");
+    if (v.startsWith("ws:")) {
+      const to = S.ws.find((w) => w.id === v.slice(3));
+      if (to)
+        return finish("Moved to " + to.name + " Inbox", () => {
+          i.ws = to.id;
+          i.ctx = "";
+          i.proj = "";
+        });
+      return;
+    }
     if (v === "yes") return step("multi");
     if (v === "no") return step("no");
     if (v === "single") {
@@ -660,10 +926,7 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
       return step("na");
     }
     if (v === "proj") return step("proj");
-    if (v === "trash")
-      return finish("Trashed", () => {
-        S.items = S.items.filter((x) => x !== i);
-      });
+    if (v === "trash") return finish("Moved to Trash", () => toTrash(i));
     if (v === "someday")
       return finish("Moved to Someday/Maybe", () => {
         i.list = "someday";
@@ -716,6 +979,10 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
     }
   };
   const CLK = {
+    get ws() {
+      const o = S.ws.filter((w) => w.id !== S.active);
+      return o.length === 1 ? { y: "keepws", n: "ws:" + o[0].id } : { y: "keepws" };
+    },
     act: { y: "yes", n: "no" },
     multi: { y: "proj", n: "single" },
     no: { t: "trash", s: "someday" },
@@ -802,7 +1069,7 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
       const p = proj(W().proj);
       if (!p) return V.projects();
       fixP(p);
-      const a = S.items.filter((i) => i.proj === p.id && i.list !== "done");
+      const a = S.items.filter((i) => i.proj === p.id && i.list !== "done" && i.list !== "trash");
       const na = a.filter((i) => i.list === "next").length;
       const areas = S.hz[S.active].areas;
       const T = (f, label, ph, rows = 3) =>
@@ -816,7 +1083,7 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
       const loose = p.bs.filter((b) => !b.g || !p.groups.includes(b.g));
       const planned = [p.purpose, p.outcome, p.bs.length, p.groups.length, na].filter(Boolean).length;
       return `<p><button class="link" data-act="go" data-v="projects">← All projects</button></p>
-    <div class="pbar"><select data-act="pf" data-f="status" aria-label="Status">${opts(
+    <div class="pbar"><button class="btn ghost sm danger" data-act="ptrash" data-v="${p.id}">Delete project</button><select data-act="pf" data-f="status" aria-label="Status">${opts(
       [
         ["active", "Active"],
         ["someday", "Someday/Maybe"],
@@ -855,7 +1122,9 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
           "",
         )}</div><form class="add" data-add="agenda"><input name="t" placeholder="New person or meeting" aria-label="New agenda"><button class="btn">Add agenda</button></form>`,
     reference: () => {
-      const r = mine(S.refs).sort((a, b) => a.folder.localeCompare(b.folder) || a.title.localeCompare(b.title));
+      const r = mine(S.refs)
+        .filter((r) => !r.trashed)
+        .sort((a, b) => a.folder.localeCompare(b.folder) || a.title.localeCompare(b.title));
       const fs = [...new Set(r.map((x) => x.folder))];
       return (
         fs
@@ -929,7 +1198,7 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
       const soon = it
         .filter((i) => i.list === "scheduled" && i.date <= addDays(14))
         .sort((a, b) => (a.date < b.date ? -1 : 1));
-      const noted = it.filter((i) => i.note && i.list !== "done");
+      const noted = it.filter((i) => i.note && i.list !== "done" && i.list !== "trash");
       const h = S.hz[S.active];
       const emptyAreas = h.areas.filter((a) => !ps.some((p) => p.status === "active" && p.area === a));
       const G = (v) =>
@@ -1059,6 +1328,59 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
             .join("")
         : '<div class="empty">Nothing completed yet.</div>';
     },
+    trash: () => {
+      const it = mine(S.items).filter((i) => i.list === "trash" && !i.byProj),
+        ps = mine(S.projects).filter((p) => p.status === "trashed"),
+        rf = mine(S.refs).filter((r) => r.trashed);
+      const n = it.length + ps.length + rf.length;
+      const Row = (kind, id, title, meta) =>
+        `<div class="row" data-tk="${kind}" data-tid="${id}"><span class="t">${esc(title)}</span><span class="meta">${meta}</span><button class="btn ghost sm" data-act="trrestore">Restore</button><button class="x" data-act="trkill" aria-label="Delete forever">×</button></div>`;
+      return (
+        (n
+          ? `<div class="clbtns"><button class="btn ghost" data-act="trempty">${trArmed ? "Click again to delete " + n + " forever" : "Empty trash"}</button></div>`
+          : '<div class="empty">Trash is empty.</div>') +
+        (ps.length
+          ? `<h2>Projects <small>${ps.length}</small></h2>` +
+            ps
+              .map((p) => {
+                const k = S.items.filter((i) => i.byProj === p.id).length;
+                return Row(
+                  "p",
+                  p.id,
+                  p.title,
+                  `<span class="chip">${k} action${k === 1 ? "" : "s"}, ${p.support.length} support note${p.support.length === 1 ? "" : "s"}</span><span class="chip">${esc(p.trashed || "")}</span>`,
+                );
+              })
+              .join("")
+          : "") +
+        (it.length
+          ? `<h2>Items <small>${it.length}</small></h2>` +
+            it
+              .map((i) =>
+                Row(
+                  "i",
+                  i.id,
+                  i.title,
+                  `<span class="chip">from ${esc((VIEWS.find((v) => v[0] === i.prev) || [undefined, "Inbox"])[1])}</span><span class="chip">${esc(i.trashed || "")}</span>`,
+                ),
+              )
+              .join("")
+          : "") +
+        (rf.length
+          ? `<h2>Reference <small>${rf.length}</small></h2>` +
+            rf.map((r) => Row("r", r.id, r.title, `<span class="chip">${esc(r.folder)}</span>`)).join("")
+          : "")
+      );
+    },
+    data: () => {
+      const locked = S.ws.filter(isLocked);
+      return `<section class="np"><h2>Export</h2><p class="hint2">A full backup of every workspace: lists, projects, plans, reference, horizons, contexts and review history.</p>${
+        locked.length
+          ? `<p class="err">Unlock ${locked.map((w) => esc(w.name)).join(", ")} first. Locked workspaces can’t be exported.</p>`
+          : `<div class="clbtns"><button class="btn" data-act="exdl">Download JSON</button><button class="btn ghost" data-act="excopy">Copy JSON</button></div><p class="hint2" id="exMsg" role="status"></p>`
+      }</section>
+    <section class="np"><h2>Import</h2><p class="hint2">Choose a JSON file exported from Atman or the Atman GTD artifact, or paste its contents. Importing replaces all current data in every workspace; Undo brings it back.</p><div class="pinrow start"><input type="file" id="imFile" accept=".json,application/json" aria-label="JSON file"></div><textarea id="imText" class="refb" rows="6" placeholder="Or paste exported JSON here" aria-label="JSON to import"></textarea><div class="clbtns"><button class="btn" data-act="import">${imArmed ? "Click again to replace all data" : "Import"}</button></div><p class="err" role="alert">${esc(imMsg)}</p></section>`;
+    },
   };
   const count = (v) => {
     if (v === "review") {
@@ -1066,10 +1388,16 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
       return l ? Math.round((new Date(today()) - new Date(l)) / 864e5) + "d" : "new";
     }
     const it = mine(S.items);
+    if (v === "trash")
+      return (
+        it.filter((i) => i.list === "trash" && !i.byProj).length +
+          mine(S.projects).filter((p) => p.status === "trashed").length +
+          mine(S.refs).filter((r) => r.trashed).length || ""
+      );
     if (LISTS.some((l) => l[0] === v) || v === "done") return it.filter((i) => i.list === v).length;
     if (v === "projects") return mine(S.projects).filter((p) => p.status === "active").length;
     if (v === "agendas") return mine(S.agendas).reduce((n, g) => n + g.items.length, 0);
-    if (v === "reference") return mine(S.refs).length;
+    if (v === "reference") return mine(S.refs).filter((r) => !r.trashed).length;
     return "";
   };
   let editingTab = null;
@@ -1081,9 +1409,19 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
       S.ws
         .map(
           (x, k) =>
-            `<button class="tab${x.id === S.active ? " on" : ""}" data-ws="${x.id}" title="Double-click to rename">${editingTab === x.id ? `<input id="tabEdit" value="${esc(x.name)}" aria-label="Workspace name">` : esc(x.name)}<kbd>${k + 1}</kbd></button>`,
+            `<button class="tab${x.id === S.active ? " on" : ""}" data-ws="${x.id}" title="Double-click to rename">${editingTab === x.id ? `<input id="tabEdit" value="${esc(x.name)}" aria-label="Workspace name">` : esc(x.name)}${x.lock ? LOCKSVG : ""}<kbd>${k + 1}</kbd></button>`,
         )
-        .join("") + `<button class="tab" data-act="addws" aria-label="Add workspace">+</button>`;
+        .join("") +
+      `<button class="tab" data-act="addws" aria-label="Add workspace">+</button><button class="tab lockt" data-act="lockpanel" aria-label="Workspace lock settings">${LOCKSVG}${w.lock ? "Lock" : "Set PIN"}</button>`;
+    if (isLocked(w)) {
+      C = null;
+      lockPanel = false;
+      $("#nav").innerHTML = "";
+      $("#main").innerHTML = lockScreen(w);
+      $("#main").scrollTop = 0;
+      $("#pinIn")?.focus();
+      return;
+    }
     const v = w.view;
     $("#nav").innerHTML = VIEWS.map(
       ([id, l], k) =>
@@ -1092,11 +1430,18 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
     ).join("");
     const title = v === "project" ? (proj(w.proj) || {}).title : VIEWS.find((x) => x[0] === v)[1];
     $("#main").innerHTML =
-      `<h1>${esc(title)}</h1><p class="lead">${v === "project" ? "Plan it the way your mind already does: why, what done looks like, ideas, structure, then the next action." : LEAD[v]}</p>${V[v]()}<p class="sample">${S.sample ? 'This is sample data, to try the workflow. <button class="link" data-act="clearsample">Clear it</button> to start your own system. ' : ""}<button class="link" data-act="export">Export</button> · <label class="link">Import<input type="file" id="importFile" accept=".json,application/json"></label></p>`;
+      (lockPanel ? lockPanelHtml(w) : "") +
+      `<h1>${esc(title)}</h1><p class="lead">${v === "project" ? "Plan it the way your mind already does: why, what done looks like, ideas, structure, then the next action." : LEAD[v]}</p>${V[v]()}${S.sample ? '<p class="sample">This is sample data, to try the workflow. <button class="link" data-act="clearsample">Clear it</button> to start your own system.</p>' : ""}`;
+    // The CSP allows no style attributes, so widths and colours are set from here.
     $("#main")
       .querySelectorAll("[data-w]")
       .forEach((i) => {
         i.style.width = i.dataset.w + "%";
+      });
+    $("#main")
+      .querySelectorAll("[data-c]")
+      .forEach((i) => {
+        i.style.setProperty("--c", i.dataset.c);
       });
     $("#main").scrollTop = restore ? (w.scroll || {})[v] || 0 : keep;
     const te = $("#tabEdit");
@@ -1150,10 +1495,7 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
         i.list = "done";
         i.done = today();
       });
-    else if (a === "del" && i)
-      change("Deleted", () => {
-        S.items = S.items.filter((x) => x !== i);
-      });
+    else if (a === "del" && i) change("Moved to Trash", () => toTrash(i));
     else if (a === "restore" && i)
       change("", () => {
         i.list = i.prev || "next";
@@ -1166,7 +1508,16 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
     else if (a === "agdone") {
       const g = S.agendas.find((x) => x.id === b.closest("[data-ag]").dataset.ag);
       change("Discussed", () => g.items.splice(+b.dataset.k, 1));
-    } else if (a === "cl" && b.dataset.v === "start") startClar();
+    } else if (a === "ptrash") {
+      const p = proj(b.dataset.v);
+      if (p) {
+        change("Project moved to Trash, with its actions", () => trashProject(p));
+        go("projects");
+      }
+    } else if (["trrestore", "trkill", "trempty"].includes(a)) trAct(a, b);
+    else if (["exdl", "excopy", "import"].includes(a)) dataAct(a);
+    else if (["lockpanel", "locknow", "unlock", "pinset", "pinchange", "pinremove"].includes(a)) lockAct(a);
+    else if (a === "cl" && b.dataset.v === "start") startClar();
     else if (a === "clcx") {
       // Picks the context for the action; the panel isn't redrawn, so what's typed stays.
       $("#clCtx").value = b.dataset.v;
@@ -1188,8 +1539,9 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
       if (openNote) document.querySelector(".rnote")?.focus();
     } else if (a === "refdel") {
       const id = b.closest("[data-r]").dataset.r;
-      change("Reference deleted", () => {
-        S.refs = S.refs.filter((x) => x.id !== id);
+      change("Reference moved to Trash", () => {
+        const r = S.refs.find((x) => x.id === id);
+        if (r) r.trashed = today();
       });
     } else if (a === "ctxdel") {
       const w = W(),
@@ -1222,8 +1574,7 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
           S = blank();
           C = null;
         });
-    } else if (a === "export") exportFile();
-    else if (a === "addws")
+    } else if (a === "addws")
       change("", () => {
         const id = nid();
         const cols = ["#0b8a6f", "#7a3fd1", "#b8860b", "#c2185b"];
@@ -1253,11 +1604,6 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
     const t = e.target,
       a = t.dataset.act,
       i = item(t);
-    if (t.id === "importFile") {
-      importFile(t.files[0]);
-      t.value = "";
-      return;
-    }
     if (t.id === "tabEdit") {
       const w = S.ws.find((x) => x.id === editingTab);
       editingTab = null;
@@ -1351,6 +1697,13 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
       $("#cap").requestSubmit();
       return;
     }
+    if (e.key === "Enter" && /^pin/.test(e.target.id)) {
+      e.preventDefault();
+      lockAct(e.target.id === "pinIn" ? "unlock" : W().lock ? "pinchange" : "pinset");
+      return;
+    }
+    // A locked workspace takes no shortcuts; typing in the capture box still works.
+    if (isLocked(W()) && !/INPUT|TEXTAREA/.test(e.target.tagName) && !(e.ctrlKey || e.altKey || e.metaKey)) return;
     const typing = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName);
     if (C && W().view === "inbox" && document.querySelector(".clar")) {
       if (e.key === "Escape") {

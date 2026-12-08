@@ -1,5 +1,15 @@
 # Atman changelog
 
+## Unreleased
+
+Brought up to date with the latest Atman GTD artifact.
+
+- **Trash.** Deleting an item, a reference note or a project no longer deletes it: it goes to the new **Trash** page, where **Restore** puts it back where it was and × deletes it for good. **Empty trash** asks for a second click. Trashing from Clarify goes there too.
+- **Delete project**, on each project page, moves the project to Trash together with its open actions; restoring it brings them all back.
+- **Clarify asks about the workspace first.** With more than one workspace, the first question for each Inbox item is whether it belongs here (Y), or should move to another workspace's Inbox (N when there is just one other).
+- **Lock a workspace with a PIN.** The lock button at the end of the workspace tabs sets, changes or removes a PIN. A locked workspace shows only a PIN screen; it locks again when you click Lock now, reload the page or leave Atman idle for 10 minutes. Capturing to its Inbox still works while locked. It hides the workspace on screen; it isn't encryption.
+- **Export / import** is now a page of its own in the side menu, instead of links at the bottom: download the JSON file or copy it, and import from a file or from pasted JSON (a second click confirms; Undo takes it back). Backups exported from the Atman GTD artifact import too.
+
 ## 0.0.6 — 2026-12-06
 
 Brought up to date with the latest Atman GTD artifact.

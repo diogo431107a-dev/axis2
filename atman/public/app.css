@@ -862,6 +862,77 @@ kbd {
   border-color: var(--ws);
   font-weight: 700;
 }
+.wsmv {
+  border-left: 6px solid var(--c) !important;
+}
+.lk {
+  width: 14px;
+  height: 14px;
+  vertical-align: -2px;
+  margin-left: 6px;
+}
+.lockt {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-direction: row-reverse;
+}
+.lockt .lk {
+  margin: 0;
+}
+.lockbox {
+  max-width: 420px;
+  margin: 8vh auto;
+  text-align: center;
+}
+.lockbox > .lk {
+  width: 56px;
+  height: 56px;
+  color: var(--ws);
+  margin: 0 0 12px;
+}
+.pinrow {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin: 12px 0;
+}
+.pinrow input {
+  flex: 1 1 9em;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 16px;
+  background: var(--bg);
+  min-height: 44px;
+  letter-spacing: 0.2em;
+}
+.lockp .pinrow,
+.pinrow.start {
+  justify-content: flex-start;
+}
+.err {
+  color: #c2410c;
+  font-weight: 700;
+  min-height: 1.5em;
+  margin: 4px 0;
+}
+.lockp {
+  border: 2px solid var(--ws);
+  border-radius: 14px;
+  padding: 14px 18px;
+  margin: 0 0 22px;
+  background: var(--tint);
+}
+.danger {
+  color: #c2410c !important;
+}
+.pbar .danger {
+  order: 9;
+  margin-left: auto;
+}
 @media (max-width: 700px) {
   .clfield {
     grid-template-columns: minmax(0, 1fr);
@@ -945,23 +1016,11 @@ kbd {
   color: inherit;
   font-weight: 800;
 }
-.sample button,
-.sample label {
+.sample button {
   font-size: 13px;
 }
-.sample label {
-  cursor: pointer;
-}
-.sample input[type="file"] {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-}
-.sample label:focus-within {
-  outline: 2px solid var(--ws);
-  outline-offset: 2px;
-  border-radius: 4px;
+.m0 {
+  margin: 0;
 }
 .loading {
   color: var(--mute);
