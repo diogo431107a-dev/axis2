@@ -7,7 +7,7 @@ import {
   Billing,
   DEFAULT_TIME_ZONE,
   PAID_TIERS,
-  dollars,
+  money,
   isPaidTier,
   monthName,
   timeZoneLabel,
@@ -760,6 +760,7 @@ export function createApp(cfg: AppConfig) {
       order = await paypal.createOrder({
         paymentId: payment.id,
         cents: payment.cents,
+        currency: payment.currency,
         description: `Axis ${TIER_LABELS[tier]}: ${months}`,
         returnUrl: `${publicOrigin}/draupnir/return`,
         cancelUrl: `${publicOrigin}/draupnir?cancelled=1`,
@@ -770,7 +771,9 @@ export function createApp(cfg: AppConfig) {
       return back("!PayPal didn't answer. Nothing was charged. Please try again in a few minutes.");
     }
     billing.attachOrder(payment.id, order.id);
-    console.log(`${cur.user.username} is paying ${dollars(payment.cents)} for ${TIER_LABELS[tier]} (${months})`);
+    console.log(
+      `${cur.user.username} is paying ${money(payment.cents, payment.currency)} for ${TIER_LABELS[tier]} (${months})`,
+    );
     redirect(ctx.res, order.approveUrl);
   }
 
@@ -817,15 +820,20 @@ export function createApp(cfg: AppConfig) {
       return "pending";
     }
     if (result.state === "completed") {
-      if (result.currency !== "USD" || result.cents !== payment.cents) {
+      if (result.currency !== payment.currency || result.cents !== payment.cents) {
         billing.end(payment.id, "failed");
-        const detail = `PayPal took ${result.cents / 100} ${result.currency}, expected ${dollars(payment.cents)}; order ${payment.paypalOrderId}`;
+        const detail = `PayPal took ${result.cents / 100} ${result.currency}, expected ${money(payment.cents, payment.currency)}; order ${payment.paypalOrderId}`;
         audit(who, "payment not counted", who, detail);
         console.error(`Payment of ${who} not counted: ${detail}`);
         return "failed";
       }
       if (billing.record(payment.id)) {
-        audit(who, "paid", who, `${TIER_LABELS[payment.tier]}, ${payment.months.join(" ")}, ${dollars(payment.cents)}`);
+        audit(
+          who,
+          "paid",
+          who,
+          `${TIER_LABELS[payment.tier]}, ${payment.months.join(" ")}, ${money(payment.cents, payment.currency)}`,
+        );
       }
       return billing.byId(payment.id)?.status ?? "captured";
     }

@@ -7,7 +7,7 @@ import {
   PRICES,
   addMonths,
   deadline,
-  dollars,
+  money,
   monthDay,
   monthName,
   type Payment,
@@ -63,7 +63,7 @@ function quoteLines(q: Quote): Html {
     ${q.lines.map(
       (l) =>
         html`<li>
-          ${monthName(l.month)}: ${dollars(l.cents)}${l.from ? ` (the difference from ${TIER_LABELS[l.from]})` : ""}
+          ${monthName(l.month)}: ${money(l.cents)}${l.from ? ` (the difference from ${TIER_LABELS[l.from]})` : ""}
         </li>`,
     )}
   </ul>`;
@@ -99,13 +99,13 @@ export function draupnirPage(ctx: SignedIn, o: DraupnirOptions): Html {
         <input type="hidden" name="tier" value="${t}" />
         <input type="hidden" name="cents" value="${String(q.cents)}" />
         ${quoteLines(q)}
-        <button type="submit" class="wide">Pay ${dollars(q.cents)} with PayPal</button>
+        <button type="submit" class="wide">Pay ${money(q.cents)} with PayPal</button>
       </form>`;
     }
     const isCurrent = user.tier === t;
     return html`<div class="card">
       <h2>${TIER_LABELS[t]} ${isCurrent ? html`<span class="badge">Your plan</span>` : ""}</h2>
-      <p><strong>${dollars(PRICES[t])}</strong> <span class="muted">a month</span></p>
+      <p><strong>${money(PRICES[t])}</strong> <span class="muted">a month</span></p>
       <p class="muted small">Everything in the plans below it${list.length > 0 ? ", and:" : "."}</p>
       ${
         list.length > 0
@@ -181,7 +181,7 @@ export function draupnirPage(ctx: SignedIn, o: DraupnirOptions): Html {
           <li>
             Nothing is deleted when a plan ends: the modules keep your data, and it is there again as soon as you pay.
           </li>
-          <li>Prices are in US dollars, paid through PayPal. Nothing is ever charged without you pressing Pay.</li>
+          <li>Prices are in Brazilian reais, paid through PayPal. Nothing is ever charged without you pressing Pay.</li>
         </ul>
       </div>
       ${
@@ -205,7 +205,7 @@ export function draupnirPage(ctx: SignedIn, o: DraupnirOptions): Html {
                         <td>${time(p.capturedAt ?? p.createdAt)}</td>
                         <td>${TIER_LABELS[p.tier]}</td>
                         <td>${p.months.map(monthName).join(", ")}</td>
-                        <td>${dollars(p.cents)}</td>
+                        <td>${money(p.cents, p.currency)}</td>
                         <td class="${p.status === "captured" ? "" : "muted"}">${STATUS_LABELS[p.status]}</td>
                       </tr>`,
                   )}

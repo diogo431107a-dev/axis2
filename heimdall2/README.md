@@ -72,7 +72,9 @@ The command works on the database directly, as the service's own user. It is als
 
 ## Payments (Draupnir)
 
-Draupnir (`/draupnir`) is where users pay for Tier 1 (5 USD), Tier 2 (10 USD) or Tier 3 (15 USD) a month, through PayPal. There is no annual plan, and nothing is ever charged automatically.
+Draupnir (`/draupnir`) is where users pay for Tier 1 (R$ 30), Tier 2 (R$ 60) or Tier 3 (R$ 90) a month, through PayPal. There is no annual plan, and nothing is ever charged automatically.
+
+- **Prices are in Brazilian reais.** PayPal refuses a payment in another currency between two Brazilian accounts (a sandbox test in US dollars from a Brazilian buyer was refused, from a US buyer accepted), and the shop's PayPal account is Brazilian. As far as we know, PayPal takes reais only from Brazilian accounts, so buyers abroad can't pay yet; that would need a second price list in dollars. The prices are `PRICES` in `server/billing.ts`.
 
 - **Each payment covers a calendar month**, at the full price. One made after the 20th covers the next month too.
 - **Moving up** costs the difference, for every month already paid. Moving down refunds nothing: the user chooses the lower plan when they pay the next month.

@@ -1,7 +1,7 @@
 // The small parts on their own: escaping, passwords, limits, tiers, module entries, billing dates, PayPal.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DEFAULT_TIME_ZONE, addMonths, billingDay, checkTimeZone, deadline, dollars, monthName } from "./billing.ts";
+import { DEFAULT_TIME_ZONE, addMonths, billingDay, checkTimeZone, deadline, money, monthName } from "./billing.ts";
 import { html, raw } from "./html.ts";
 import { smtpSettingsFromEnv } from "./mail.ts";
 import { parseModule } from "./modules.ts";
@@ -118,7 +118,8 @@ test("billing months are counted in São Paulo time, and roll over the year", ()
   assert.equal(addMonths("2027-01", -1), "2026-12");
   assert.equal(monthName("2027-01"), "January 2027");
   assert.equal(deadline("2027-01"), "January 5, 2027");
-  assert.equal(dollars(1500), "$15.00");
+  assert.equal(money(9000), "R$\u00a090,00");
+  assert.equal(money(1000, "USD"), "US$\u00a010,00");
   assert.throws(() => checkTimeZone("Mars/Olympus"), RangeError);
 });
 
@@ -161,7 +162,7 @@ test("the PayPal client makes an order, sends the buyer to PayPal, and reads a c
         id: "O1",
         status: "COMPLETED",
         purchase_units: [
-          { payments: { captures: [{ status: "COMPLETED", amount: { currency_code: "USD", value: "10.00" } }] } },
+          { payments: { captures: [{ status: "COMPLETED", amount: { currency_code: "BRL", value: "60.00" } }] } },
         ],
       }),
   };
@@ -177,7 +178,8 @@ test("the PayPal client makes an order, sends the buyer to PayPal, and reads a c
 
   const order = await pp.createOrder({
     paymentId: "P1",
-    cents: 1000,
+    cents: 6000,
+    currency: "BRL",
     description: "Axis Tier 2: December 2026",
     returnUrl: "https://heimdall2.test/draupnir/return",
     cancelUrl: "https://heimdall2.test/draupnir?cancelled=1",
@@ -188,10 +190,10 @@ test("the PayPal client makes an order, sends the buyer to PayPal, and reads a c
     purchase_units: { custom_id: string; amount: { currency_code: string; value: string } }[];
   };
   assert.equal(body.intent, "CAPTURE");
-  assert.deepEqual(body.purchase_units[0]!.amount, { currency_code: "USD", value: "10.00" });
+  assert.deepEqual(body.purchase_units[0]!.amount, { currency_code: "BRL", value: "60.00" });
   assert.equal(body.purchase_units[0]!.custom_id, "P1");
 
-  assert.deepEqual(await pp.capture("O1", "P1"), { state: "completed", cents: 1000, currency: "USD" });
+  assert.deepEqual(await pp.capture("O1", "P1"), { state: "completed", cents: 6000, currency: "BRL" });
   // The token was asked for once and used for every call after it.
   assert.equal(calls.filter((c) => c.url.endsWith("/v1/oauth2/token")).length, 1);
   const captureHeaders = calls[2]!.init.headers as Record<string, string>;
@@ -203,7 +205,7 @@ test("what an order says about the money", () => {
   assert.deepEqual(readOrder({ status: "PAYER_ACTION_REQUIRED" }), { state: "waiting", for: "approval" });
   assert.deepEqual(readOrder({ status: "VOIDED" }), { state: "failed", reason: "order VOIDED" });
   const withCapture = (status: string) => ({
-    purchase_units: [{ payments: { captures: [{ status, amount: { currency_code: "USD", value: "5.00" } }] } }],
+    purchase_units: [{ payments: { captures: [{ status, amount: { currency_code: "BRL", value: "30.00" } }] } }],
   });
   assert.deepEqual(readOrder(withCapture("PENDING")), { state: "waiting", for: "clearing" });
   assert.deepEqual(readOrder(withCapture("DECLINED")), { state: "failed", reason: "capture DECLINED" });
