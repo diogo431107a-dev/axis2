@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { heimdall2Auth, type Heimdall2Options, type Middleware } from "@axis2/heimdall2-client/server";
 import type { Store } from "./store.ts";
+import { VERSIONS } from "./versions.ts";
 
 /** The largest system a user may save: far more than years of actions take. */
 export const MAX_STATE_BYTES = 5 * 1024 * 1024;
@@ -195,6 +196,16 @@ export function createApp(options: AppOptions) {
     }
     if (path === "/app.css" || path === "/app.js") {
       return sendFile(res, join(publicDir, path.slice(1)), { "Cache-Control": "no-cache" });
+    }
+    // Atman's version and Axis 2's, for the About box. Public, like Heimdall 2's.
+    if (path === "/versions.json") {
+      res.writeHead(200, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-cache",
+        "X-Content-Type-Options": "nosniff",
+      });
+      res.end(JSON.stringify(VERSIONS));
+      return;
     }
     if (path === "/lib/heimdall2-client.js") return sendFile(res, CLIENT_FILE, { "Cache-Control": "no-cache" });
     const font = path.startsWith("/fonts/") ? path.slice("/fonts/".length) : "";

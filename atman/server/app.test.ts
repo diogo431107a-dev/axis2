@@ -6,6 +6,7 @@ import { after, before, describe, test } from "node:test";
 import { watchDeletedUsers } from "@axis2/heimdall2-client/server";
 import { createApp, MAX_STATE_BYTES } from "./app.ts";
 import { openDb, Store } from "./store.ts";
+import { VERSIONS } from "./versions.ts";
 
 // The stand-in Heimdall 2: the cookie heimdall2_sid=<username> signs that user in. "fay" is on the
 // Free plan, so Atman (Tier 2) is closed to her. Two users have been deleted.
@@ -34,7 +35,8 @@ const heimdall2 = createServer((req, res) => {
     if (!u) return res.writeHead(401).end();
     if (u.tier === "free") return res.writeHead(403).end();
     res.writeHead(200, { "Content-Type": "application/json" });
-    return res.end(JSON.stringify({ id: u.id, username: name, name: name.toUpperCase() }));
+    const tierLabel = `Tier ${u.tier}`;
+    return res.end(JSON.stringify({ id: u.id, username: name, name: name.toUpperCase(), tier: u.tier, tierLabel }));
   }
   if (url.pathname === "/internal/deleted") {
     const after = Number(url.searchParams.get("after"));
@@ -111,6 +113,15 @@ describe("the page", () => {
     assert.match(await (await fetch(`${base}/lib/heimdall2-client.js`)).text(), /export async function fetchMe/);
   });
 
+  test("/versions.json gives Atman's version and Axis 2's, for the About box the app name opens", async () => {
+    const r = await fetch(`${base}/versions.json`);
+    assert.equal(r.status, 200);
+    assert.deepEqual(await r.json(), VERSIONS);
+    assert.match(VERSIONS.module, /^\d+\.\d+\.\d+$/);
+    assert.match(VERSIONS.suite, /^\d+\.\d+\.\d+$/);
+    assert.match(await (await fetch(`${base}/`)).text(), /class="brand" popovertarget="about"/);
+  });
+
   test("nothing else is: no other font files, no paths outside public/", async () => {
     for (const path of ["/fonts/archivo-latin-900-normal.woff2", "/fonts/../package.json", "/../server/app.ts", "/x"]) {
       assert.equal((await fetch(base + path)).status, 404, path);
@@ -131,12 +142,14 @@ describe("the API", () => {
     assert.equal(((await r.json()) as { noAccess?: boolean }).noAccess, true);
   });
 
-  test("/api/me says who is signed in", async () => {
+  test("/api/me says who is signed in, and their tier for showing", async () => {
     const r = await fetch(`${base}/api/me`, as("ana"));
     assert.deepEqual(await r.json(), {
       id: "id-ana",
       username: "ana",
       name: "ANA",
+      tier: "2",
+      tierLabel: "Tier 2",
       accountUrl: "https://heimdall2.test",
     });
   });
