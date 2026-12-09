@@ -1,0 +1,8 @@
+{
+  "key": "angelsaga",
+  "name": "Angel Saga",
+  "what": "Habit tracker game",
+  "about": "Angel Saga's dev server (pnpm dev): the game on port 5185, its API on 4002.",
+  "url": "http://127.0.0.1:5185",
+  "tier": "1"
+}

@@ -1,5 +1,9 @@
 # Heimdall 2 changelog
 
+## Unreleased
+
+- **Angel Saga in development.** The development server lists Angel Saga (Tier 1) beside Atman, so it can be tried with `pnpm dev`. Nothing changes on a server: the installer tells Heimdall 2 about each module.
+
 ## 0.0.18 — 2026-12-08
 
 - **Modules can show your plan.** Heimdall 2 now tells the Axis 2 apps which tier you are on (Free, Tier 1, 2, 3 or Admin), so they can show it next to your name. It still decides alone which apps you may open. Atman is the first to show it.
