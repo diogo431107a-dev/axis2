@@ -123,7 +123,7 @@ export class Sessions {
     const r = this.db
       .prepare(
         `SELECT s.*, u.id AS u_id, u.username, u.name, u.email, u.email_confirmed_at, u.password_hash, u.tier,
-                u.country, u.created_at AS u_created_at
+                u.country, u.currency, u.created_at AS u_created_at
          FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`,
       )
       .get(hashToken(token)) as
@@ -136,6 +136,7 @@ export class Sessions {
           password_hash: string | null;
           tier: User["tier"];
           country: string | null;
+          currency: string | null;
           u_created_at: number;
         })
       | undefined;

@@ -14,23 +14,27 @@ export const PAID_TIERS = ["1", "2", "3"] as const;
 export type PaidTier = (typeof PAID_TIERS)[number];
 
 /**
- * Users in Brazil pay in reais, everyone else in US dollars. The shop's PayPal account is Brazilian:
- * PayPal refuses a payment in another currency between two Brazilian accounts, and takes reais only
- * from Brazilian ones.
+ * Plans are paid in reais or US dollars, whichever the user chose: it is the currency of the PayPal
+ * account they pay with, which has nothing to do with where they live. (The shop's PayPal account is
+ * Brazilian: PayPal refuses dollars from a Brazilian account, and takes reais only from Brazilian ones.)
  */
 export const CURRENCIES = ["BRL", "USD"] as const;
 export type Currency = (typeof CURRENCIES)[number];
+
+export const CURRENCY_LABELS: Readonly<Record<Currency, string>> = {
+  BRL: "Brazilian reais (R$)",
+  USD: "US dollars (US$)",
+};
+
+export function isCurrency(value: unknown): value is Currency {
+  return typeof value === "string" && (CURRENCIES as readonly string[]).includes(value);
+}
 
 /** Hundredths of the currency a month. */
 export const PRICES: Readonly<Record<Currency, Readonly<Record<PaidTier, number>>>> = {
   BRL: { "1": 3000, "2": 6000, "3": 9000 },
   USD: { "1": 500, "2": 1000, "3": 1500 },
 };
-
-/** The currency a user of this country pays in. */
-export function currencyFor(country: string): Currency {
-  return country === "BR" ? "BRL" : "USD";
-}
 
 /** A month's tier lasts until the end of this day of the next month. */
 export const GRACE_DAYS = 5;

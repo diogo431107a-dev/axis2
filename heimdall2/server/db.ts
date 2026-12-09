@@ -123,9 +123,13 @@ const migrations: ((db: DatabaseSync) => void)[] = [
   (db) => {
     db.exec(`ALTER TABLE payments ADD COLUMN currency TEXT NOT NULL DEFAULT 'USD';`);
   },
-  // v5: each user's country (ISO 3166-1 alpha-2), which picks Draupnir's currency. NULL: not given yet.
+  // v5: each user's country (ISO 3166-1 alpha-2). NULL: not given yet.
   (db) => {
     db.exec(`ALTER TABLE users ADD COLUMN country TEXT;`);
+  },
+  // v6: the currency each user pays Draupnir in (BRL or USD), chosen by them, apart from their country.
+  (db) => {
+    db.exec(`ALTER TABLE users ADD COLUMN currency TEXT;`);
   },
 ];
 

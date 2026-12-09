@@ -1,16 +1,17 @@
-// The account page: name, email, country, password and the devices signed in.
+// The account page: name, email, country, currency, password and the devices signed in.
 import { html, type Html } from "../html.ts";
 import { describeDevice, type Session } from "../sessions.ts";
 import { PASSWORD_MIN, type User } from "../users.ts";
+import { CURRENCY_LABELS, isCurrency } from "../billing.ts";
 import { countryName } from "../countries.ts";
-import { alert, countrySelect, layout, time, type PageContext } from "./layout.ts";
+import { alert, countrySelect, currencySelect, layout, time, type PageContext } from "./layout.ts";
 
 type SignedIn = PageContext & { user: User; csrf: string };
 
 export interface AccountMessages {
   notice?: string | undefined;
   /** An error, shown in the section it belongs to. */
-  error?: { section: "name" | "email" | "country" | "password" | "devices"; message: string } | undefined;
+  error?: { section: "name" | "email" | "country" | "currency" | "password" | "devices"; message: string } | undefined;
 }
 
 export function accountPage(ctx: SignedIn, current: Session, sessions: readonly Session[], m: AccountMessages): Html {
@@ -64,14 +65,25 @@ export function accountPage(ctx: SignedIn, current: Session, sessions: readonly 
 
       <section class="card">
         <h2>Country</h2>
-        <p class="small muted">
-          ${user.country ? html`${countryName(user.country)}. ` : html`Not given yet. `}It sets the currency of paid
-          plans: reais in Brazil, US dollars everywhere else.
-        </p>
+        <p class="small muted">${user.country ? countryName(user.country) : "Not given yet"}.</p>
         ${err("country")}
         <form method="post" action="/account/country" class="inline">
           ${csrfField}<input type="hidden" name="back" value="/account" />
           ${countrySelect("country", user.country, "Your country")}
+          <button type="submit" class="secondary">Save</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2>Currency</h2>
+        <p class="small muted">
+          ${isCurrency(user.currency) ? `${CURRENCY_LABELS[user.currency]}. ` : "Not chosen yet. "}The currency you pay
+          for plans in Draupnir: the one your PayPal account pays in, wherever you are.
+        </p>
+        ${err("currency")}
+        <form method="post" action="/account/currency" class="inline">
+          ${csrfField}<input type="hidden" name="back" value="/account" />
+          ${currencySelect("currency", user.currency, "Your currency")}
           <button type="submit" class="secondary">Save</button>
         </form>
       </section>

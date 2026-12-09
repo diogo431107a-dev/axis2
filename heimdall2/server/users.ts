@@ -15,8 +15,10 @@ export interface User {
   tier: Tier;
   /** On the signed-in user: the plan an admin gave (users.tier), when tier is a paid one above it. */
   grantedTier?: Tier | undefined;
-  /** ISO 3166-1 alpha-2 code, e.g. BR; null until given. It picks the currency Draupnir charges in. */
+  /** ISO 3166-1 alpha-2 code, e.g. BR; null until given. */
   country: string | null;
+  /** The currency they pay Draupnir in (BRL or USD), their own choice; null until chosen. */
+  currency: string | null;
   createdAt: number;
 }
 
@@ -29,6 +31,7 @@ interface Row {
   password_hash: string | null;
   tier: Tier;
   country: string | null;
+  currency: string | null;
   created_at: number;
 }
 
@@ -42,6 +45,7 @@ export function toUser(r: Row): User {
     passwordHash: r.password_hash,
     tier: r.tier,
     country: r.country,
+    currency: r.currency,
     createdAt: r.created_at,
   };
 }
@@ -91,6 +95,7 @@ export class Users {
     tier: Tier;
     confirmed: boolean;
     country?: string | null;
+    currency?: string | null;
   }): User {
     const now = this.clock();
     const user: User = {
@@ -102,12 +107,13 @@ export class Users {
       passwordHash: input.passwordHash,
       tier: input.tier,
       country: input.country ?? null,
+      currency: input.currency ?? null,
       createdAt: now,
     };
     this.db
       .prepare(
-        `INSERT INTO users (id, username, name, email, email_confirmed_at, password_hash, tier, country, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO users (id, username, name, email, email_confirmed_at, password_hash, tier, country, currency, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         user.id,
@@ -118,6 +124,7 @@ export class Users {
         user.passwordHash,
         user.tier,
         user.country,
+        user.currency,
         user.createdAt,
       );
     return user;
@@ -143,6 +150,10 @@ export class Users {
 
   setCountry(id: string, country: string): void {
     this.db.prepare("UPDATE users SET country = ? WHERE id = ?").run(country, id);
+  }
+
+  setCurrency(id: string, currency: string): void {
+    this.db.prepare("UPDATE users SET currency = ? WHERE id = ?").run(currency, id);
   }
 
   setTier(id: string, tier: Tier): void {
