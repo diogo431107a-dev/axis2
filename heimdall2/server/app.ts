@@ -6,6 +6,7 @@ import type { DatabaseSync } from "node:sqlite";
 import {
   Billing,
   DEFAULT_TIME_ZONE,
+  currencyFor,
   PAID_TIERS,
   money,
   isPaidTier,
@@ -13,6 +14,7 @@ import {
   timeZoneLabel,
   type Payment,
 } from "./billing.ts";
+import { countryName, isCountry } from "./countries.ts";
 import { BodyTooLarge, readCookie, readForm, redirect, securityHeaders, sendJson, sendPage, sendText } from "./http.ts";
 import type { Html } from "./html.ts";
 import type { Mail, Mailer } from "./mail.ts";
@@ -408,6 +410,7 @@ export function createApp(cfg: AppConfig) {
       username: (form.get("username") ?? "").trim().toLowerCase(),
       name: (form.get("name") ?? "").trim(),
       email: (form.get("email") ?? "").trim(),
+      country: form.get("country") ?? "",
     };
     const password = form.get("password") ?? "";
     const fail = (status: number, error: string) =>
@@ -439,6 +442,7 @@ export function createApp(cfg: AppConfig) {
       usernameProblem(username) ??
       nameProblem(values.name!) ??
       emailProblem(email) ??
+      (isCountry(values.country) ? null : "Choose your country.") ??
       passwordProblem(password, username);
     if (problem) return fail(400, problem);
     if (users.byUsername(username)) return fail(409, "That username is taken. Please choose another.");
@@ -463,7 +467,15 @@ export function createApp(cfg: AppConfig) {
     let user: User;
     const passwordHash = await hashPassword(password);
     try {
-      user = users.create({ username, name: values.name!, email, passwordHash, tier: "free", confirmed: false });
+      user = users.create({
+        username,
+        name: values.name!,
+        email,
+        passwordHash,
+        tier: "free",
+        confirmed: false,
+        country: values.country!,
+      });
     } catch (err) {
       if ((err as { code?: string }).code === "ERR_SQLITE_ERROR" && /UNIQUE/.test(String(err))) {
         return fail(409, "That username is taken. Please choose another.");
@@ -708,12 +720,16 @@ export function createApp(cfg: AppConfig) {
     }
     const flash = takeFlash(cur.session);
     const isError = flash?.startsWith("!");
-    const quotes = Object.fromEntries(PAID_TIERS.map((t) => [t, billing.quote(cur.user.id, t)])) as Parameters<
-      typeof draupnirPage
-    >[1]["quotes"];
+    const currency = cur.user.country ? currencyFor(cur.user.country) : null;
+    const quotes = currency
+      ? (Object.fromEntries(PAID_TIERS.map((t) => [t, billing.quote(cur.user.id, t, currency)])) as NonNullable<
+          Parameters<typeof draupnirPage>[1]["quotes"]
+        >)
+      : null;
     const body = draupnirPage(signedInCtx(ctx, cur), {
       status: billing.status(cur.user.id),
       granted: cur.user.grantedTier ?? cur.user.tier,
+      currency,
       quotes,
       modules: cfg.modules,
       history: billing.history(cur.user.id),
@@ -742,11 +758,12 @@ export function createApp(cfg: AppConfig) {
     if (granted === "admin") return back("!As an admin you have every module already.");
     if (canOpen(granted, tier))
       return back(`!An admin gave you ${TIER_LABELS[granted]}, which includes ${TIER_LABELS[tier]}.`);
-    const quote = billing.quote(cur.user.id, tier);
+    if (!cur.user.country) return back("!Choose your country first.");
+    const quote = billing.quote(cur.user.id, tier, currencyFor(cur.user.country));
     if (quote.cents === 0) return back(`!There is nothing to pay for ${TIER_LABELS[tier]} now.`);
-    if (form.get("cents") !== String(quote.cents)) {
+    if (form.get("cents") !== String(quote.cents) || form.get("currency") !== quote.currency) {
       return back(
-        "!The price changed since the page was opened (a month began, or a payment went through). Check it and try again.",
+        "!The price changed since the page was opened (a month began, your country changed, or a payment went through). Check it and try again.",
       );
     }
     if (paymentsPerUser.retryAfter(cur.user.id) > 0)
@@ -974,6 +991,29 @@ export function createApp(cfg: AppConfig) {
     redirect(ctx.res, "/?done=email-changed");
   }
 
+  async function postAccountCountry(ctx: Ctx): Promise<void> {
+    const got = await signedInForm(ctx);
+    if (!got) return;
+    const { cur, form } = got;
+    const back = form.get("back") === "/draupnir" ? "/draupnir" : "/account";
+    const country = form.get("country");
+    if (!isCountry(country)) {
+      if (back === "/account") {
+        return showAccount(ctx, cur, 400, {
+          error: { section: "country", message: "Choose a country from the list." },
+        });
+      }
+      setFlash(cur.session, "!Choose a country from the list.");
+      return redirect(ctx.res, back);
+    }
+    if (country !== cur.user.country) {
+      users.setCountry(cur.user.id, country);
+      console.log(`${cur.user.username} set their country to ${country}`);
+    }
+    setFlash(cur.session, `Your country is ${countryName(country)}.`);
+    redirect(ctx.res, back);
+  }
+
   async function postAccountPassword(ctx: Ctx): Promise<void> {
     const got = await signedInForm(ctx);
     if (!got) return;
@@ -1109,6 +1149,7 @@ export function createApp(cfg: AppConfig) {
       name: (form.get("name") ?? "").trim(),
       email: (form.get("email") ?? "").trim(),
       tier: form.get("tier") ?? "",
+      country: form.get("country") ?? "",
     };
     const fail = (error: string) => showAdmin(ctx, cur, 400, { error, values });
     const tier = values.tier;
@@ -1117,7 +1158,8 @@ export function createApp(cfg: AppConfig) {
     const problem =
       usernameProblem(values.username!, { allowReserved: true }) ??
       nameProblem(values.name!) ??
-      emailProblem(values.email!);
+      emailProblem(values.email!) ??
+      (isCountry(values.country) ? null : "Choose the user's country.");
     if (problem) return fail(problem);
     if (users.byUsername(values.username!)) return fail("That username is taken.");
     if (users.byEmail(values.email!)) return fail("That email already belongs to an account.");
@@ -1128,6 +1170,7 @@ export function createApp(cfg: AppConfig) {
       passwordHash: null,
       tier,
       confirmed: true,
+      country: values.country!,
     });
     audit(cur.user.username, "created user", user.username, TIER_LABELS[tier]);
     const token = tokens.create(user.id, "reset", WELCOME_TTL_MS);
@@ -1290,6 +1333,7 @@ export function createApp(cfg: AppConfig) {
     "/draupnir/pay": postDraupnirPay,
     "/account/name": postAccountName,
     "/account/email": postAccountEmail,
+    "/account/country": postAccountCountry,
     "/account/password": postAccountPassword,
     "/account/sessions/end": postEndSession,
     "/account/sessions/end-others": postEndOtherSessions,

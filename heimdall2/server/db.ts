@@ -123,6 +123,10 @@ const migrations: ((db: DatabaseSync) => void)[] = [
   (db) => {
     db.exec(`ALTER TABLE payments ADD COLUMN currency TEXT NOT NULL DEFAULT 'USD';`);
   },
+  // v5: each user's country (ISO 3166-1 alpha-2), which picks Draupnir's currency. NULL: not given yet.
+  (db) => {
+    db.exec(`ALTER TABLE users ADD COLUMN country TEXT;`);
+  },
 ];
 
 /** Opens (and creates or upgrades) the database. ":memory:" gives a throwaway one, for tests. */

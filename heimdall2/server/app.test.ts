@@ -193,6 +193,7 @@ describe("registering", () => {
   test("register → confirm by email → sign in, on the Free plan", async () => {
     const b = t.browser();
     const reg = await b.post("/register", {
+      country: "BR",
       username: "New.User",
       name: "New User",
       email: "new@example.com",
@@ -223,6 +224,7 @@ describe("registering", () => {
     await t.makeUser("olga", PASSWORD, "free", "olga@example.com");
     const b = t.browser();
     const taken = await b.post("/register", {
+      country: "BR",
       username: "olga",
       name: "O",
       email: "o2@example.com",
@@ -231,6 +233,7 @@ describe("registering", () => {
     assert.equal(taken.status, 409);
     const sent = t.mailer.sent.length;
     const same = await b.post("/register", {
+      country: "BR",
       username: "olga2",
       name: "O",
       email: "OLGA@example.com",
@@ -246,6 +249,7 @@ describe("registering", () => {
   test("bad input is explained; reserved names and the hidden field are refused", async () => {
     const b = t.browser();
     const short = await b.post("/register", {
+      country: "BR",
       username: "pat",
       name: "P",
       email: "pat@example.com",
@@ -255,6 +259,7 @@ describe("registering", () => {
     assert.match(short.text, /at least 10/);
     assert.match(short.text, /value="pat@example.com"/, "what was typed is kept");
     const reserved = await b.post("/register", {
+      country: "BR",
       username: "admin",
       name: "A",
       email: "a@example.com",
@@ -262,6 +267,7 @@ describe("registering", () => {
     });
     assert.match(reserved.text, /reserved/);
     const bot = await b.post("/register", {
+      country: "BR",
       username: "botty",
       name: "B",
       email: "bot@example.com",
@@ -277,6 +283,7 @@ describe("registering", () => {
     try {
       const b = local.browser();
       await b.post("/register", {
+        country: "BR",
         username: "mallory",
         name: `<script>alert(1)</script>`,
         email: "m@example.com",
@@ -296,9 +303,13 @@ describe("registering", () => {
   test("accounts never confirmed are deleted after 7 days", async () => {
     const local = await startApp();
     try {
-      await local
-        .browser()
-        .post("/register", { username: "late", name: "L", email: "late@example.com", password: PASSWORD });
+      await local.browser().post("/register", {
+        country: "BR",
+        username: "late",
+        name: "L",
+        email: "late@example.com",
+        password: PASSWORD,
+      });
       local.advance(UNCONFIRMED_KEEP_MS + 1);
       local.app.sweep();
       assert.equal(local.app.users.byUsername("late"), null);
@@ -314,6 +325,7 @@ describe("registering", () => {
       const b = local.browser();
       for (let i = 0; i < 5; i++) {
         const r = await b.post("/register", {
+          country: "BR",
           username: `u${i}x`,
           name: "U",
           email: `u${i}@example.com`,
@@ -322,6 +334,7 @@ describe("registering", () => {
         assert.equal(r.status, 200);
       }
       const sixth = await b.post("/register", {
+        country: "BR",
         username: "u9x",
         name: "U",
         email: "u9@example.com",
@@ -335,7 +348,13 @@ describe("registering", () => {
 });
 
 describe("closing registration", () => {
-  const newcomer = { username: "newcomer", name: "New Comer", email: "newcomer@example.com", password: PASSWORD };
+  const newcomer = {
+    username: "newcomer",
+    name: "New Comer",
+    email: "newcomer@example.com",
+    password: PASSWORD,
+    country: "BR",
+  };
 
   test("a fresh install starts closed: no link, no form, no account, no mail", async () => {
     const local = await startApp(undefined, { registration: "closed" });
@@ -382,7 +401,8 @@ describe("closing registration", () => {
       const late = local.browser();
       assert.doesNotMatch((await late.get("/")).text, /Create an account/);
       assert.equal(
-        (await late.post("/register", { ...newcomer, username: "late", email: "late@example.com" })).status,
+        (await late.post("/register", { country: "BR", ...newcomer, username: "late", email: "late@example.com" }))
+          .status,
         403,
       );
       const panel = (await b.get("/admin")).text;
@@ -437,6 +457,7 @@ describe("closing registration", () => {
       assert.equal(linkIn(local.mailer, "newcomer@example.com").pathname, "/confirm");
 
       await admin.post("/admin/users", {
+        country: "BR",
         csrf,
         username: "invited",
         name: "Invited",
@@ -638,6 +659,7 @@ describe("the admin panel", () => {
     try {
       const { b, csrf } = await openPanel(local);
       const r = await b.post("/admin/users", {
+        country: "BR",
         csrf,
         username: "zoe",
         name: "Zoe",
@@ -669,7 +691,14 @@ describe("the admin panel", () => {
       assert.equal(local.app.users.byId(id)!.tier, "3");
       await b.post("/admin/users/tier", { csrf, user: id, tier: "admin" });
       assert.equal(local.app.users.byId(id)!.tier, "3");
-      await b.post("/admin/users", { csrf, username: "boss", name: "B", email: "boss@example.com", tier: "admin" });
+      await b.post("/admin/users", {
+        country: "BR",
+        csrf,
+        username: "boss",
+        name: "B",
+        email: "boss@example.com",
+        tier: "admin",
+      });
       assert.equal(local.app.users.byUsername("boss"), null);
       const other = await local.makeUser("root2", PASSWORD, "admin");
       await b.post("/admin/users/tier", { csrf, user: other, tier: "free" });
@@ -773,5 +802,48 @@ describe("for the modules", () => {
 
   test("/healthz answers ok", async () => {
     assert.equal((await t.browser().get("/healthz")).text, "ok");
+  });
+});
+
+describe("country", () => {
+  test("registering needs a country from the list, and keeps the one chosen when something else is wrong", async () => {
+    // Its own Heimdall 2: the shared one has used up this client's registrations for the hour.
+    const own = await startApp();
+    try {
+      const b = own.browser();
+      const fields = { username: "nadia", name: "Nadia", email: "nadia@example.com", password: PASSWORD };
+      const none = await b.post("/register", fields);
+      assert.equal(none.status, 400);
+      assert.match(none.text, /Choose your country\./);
+      const madeUp = await b.post("/register", { ...fields, country: "ZZ" });
+      assert.equal(madeUp.status, 400);
+      const short = await b.post("/register", { ...fields, country: "AR", password: "short" });
+      assert.equal(short.status, 400);
+      assert.match(short.text, /value="AR" selected/);
+      assert.equal(own.app.users.byUsername("nadia"), null);
+      assert.equal((await b.post("/register", { ...fields, country: "AR" })).status, 200);
+      assert.equal(own.app.users.byUsername("nadia")?.country, "AR");
+    } finally {
+      await own.close();
+    }
+  });
+
+  test("the Account page changes it, and Draupnir's form comes back to Draupnir", async () => {
+    await t.makeUser("omar", PASSWORD, "free", undefined, null);
+    const b = t.browser();
+    await b.signIn("omar", PASSWORD);
+    assert.match((await b.get("/account")).text, /Not given yet\./);
+    const csrf = await b.csrf("/account");
+    const bad = await b.post("/account/country", { csrf, back: "/account", country: "XX" });
+    assert.equal(bad.status, 400);
+    assert.match(bad.text, /Choose a country from the list\./);
+    const saved = await b.post("/account/country", { csrf, back: "/account", country: "US" });
+    assert.equal(saved.location, "/account");
+    assert.match((await b.get("/account")).text, /Your country is United States\./);
+    assert.equal(t.app.users.byUsername("omar")?.country, "US");
+    const fromDraupnir = await b.post("/account/country", { csrf, back: "/draupnir", country: "BR" });
+    assert.equal(fromDraupnir.location, "/draupnir");
+    const elsewhere = await b.post("/account/country", { csrf, back: "https://evil.example", country: "BR" });
+    assert.equal(elsewhere.location, "/account");
   });
 });

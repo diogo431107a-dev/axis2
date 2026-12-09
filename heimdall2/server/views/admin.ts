@@ -1,9 +1,10 @@
 // The admin panel: every user, and what an admin may change about them.
 import { monthName, type Month, type PaidTier } from "../billing.ts";
+import { countryName } from "../countries.ts";
 import { html, type Html } from "../html.ts";
 import { PUBLIC_TIERS, TIER_LABELS } from "../tiers.ts";
 import type { User, UserListEntry } from "../users.ts";
-import { alert, layout, time, type PageContext } from "./layout.ts";
+import { alert, countrySelect, layout, time, type PageContext } from "./layout.ts";
 
 type SignedIn = PageContext & { user: User; csrf: string };
 
@@ -39,6 +40,7 @@ export interface NewUserValues {
   name?: string;
   email?: string;
   tier?: string;
+  country?: string;
 }
 
 export function adminPage(
@@ -77,6 +79,7 @@ export function adminPage(
       <td><strong>${u.username}</strong><br /><span class="muted">${u.name}</span></td>
       <td>
         ${u.email}${u.emailConfirmedAt === null ? html`<br /><span class="muted small">not confirmed</span>` : ""}
+        ${u.country ? html`<br /><span class="muted small">${countryName(u.country)}</span>` : ""}
       </td>
       <td>
         ${
@@ -211,6 +214,10 @@ export function adminPage(
             <div>
               <label for="new-email">Email</label>
               <input id="new-email" name="email" type="email" required maxlength="254" value="${v.email ?? ""}" />
+            </div>
+            <div>
+              <label for="new-country">Country</label>
+              ${countrySelect("new-country", v.country)}
             </div>
             <div>
               <label for="new-tier">Plan</label>

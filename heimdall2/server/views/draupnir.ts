@@ -6,6 +6,7 @@ import {
   PAY_AHEAD_AFTER_DAY,
   PRICES,
   addMonths,
+  type Currency,
   deadline,
   money,
   monthDay,
@@ -15,10 +16,11 @@ import {
   type Quote,
 } from "../billing.ts";
 import { html, type Html } from "../html.ts";
+import { countryName } from "../countries.ts";
 import type { ModuleEntry } from "../modules.ts";
 import { TIER_LABELS, canOpen, type Tier } from "../tiers.ts";
 import type { User } from "../users.ts";
-import { alert, layout, time, type PageContext } from "./layout.ts";
+import { alert, countrySelect, layout, time, type PageContext } from "./layout.ts";
 
 type SignedIn = PageContext & { user: User; csrf: string };
 
@@ -40,7 +42,10 @@ export interface DraupnirOptions {
   status: PlanStatus;
   /** The plan an admin gave this user (users.tier). */
   granted: Tier;
-  quotes: Record<(typeof PAID_TIERS)[number], Quote>;
+  /** The currency the user pays in, from their country; null until they give it. */
+  currency: Currency | null;
+  /** What paying for each tier would cost now; null without a currency. */
+  quotes: Record<(typeof PAID_TIERS)[number], Quote> | null;
   modules: ReadonlyMap<string, ModuleEntry>;
   history: readonly Payment[];
   paymentsOpen: boolean;
@@ -63,7 +68,7 @@ function quoteLines(q: Quote): Html {
     ${q.lines.map(
       (l) =>
         html`<li>
-          ${monthName(l.month)}: ${money(l.cents)}${l.from ? ` (the difference from ${TIER_LABELS[l.from]})` : ""}
+          ${monthName(l.month)}: ${money(l.cents, q.currency)}${l.from ? ` (the difference from ${TIER_LABELS[l.from]})` : ""}
         </li>`,
     )}
   </ul>`;
@@ -76,9 +81,9 @@ export function draupnirPage(ctx: SignedIn, o: DraupnirOptions): Html {
     [...o.modules.values()].filter((m) => m.tier === t).sort((a, b) => a.name.localeCompare(b.name));
   const next = addMonths(s.today.month, 1);
 
-  const card = (t: (typeof PAID_TIERS)[number]) => {
+  const card = (currency: Currency, quotes: NonNullable<DraupnirOptions["quotes"]>, t: (typeof PAID_TIERS)[number]) => {
     const list = opens(t);
-    const q = o.quotes[t];
+    const q = quotes[t];
     let action: Html;
     if (o.granted === "admin") action = html``;
     else if (canOpen(o.granted, t)) {
@@ -98,14 +103,15 @@ export function draupnirPage(ctx: SignedIn, o: DraupnirOptions): Html {
         <input type="hidden" name="csrf" value="${csrf}" />
         <input type="hidden" name="tier" value="${t}" />
         <input type="hidden" name="cents" value="${String(q.cents)}" />
+        <input type="hidden" name="currency" value="${q.currency}" />
         ${quoteLines(q)}
-        <button type="submit" class="wide">Pay ${money(q.cents)} with PayPal</button>
+        <button type="submit" class="wide">Pay ${money(q.cents, q.currency)} with PayPal</button>
       </form>`;
     }
     const isCurrent = user.tier === t;
     return html`<div class="card">
       <h2>${TIER_LABELS[t]} ${isCurrent ? html`<span class="badge">Your plan</span>` : ""}</h2>
-      <p><strong>${money(PRICES[t])}</strong> <span class="muted">a month</span></p>
+      <p><strong>${money(PRICES[currency][t], currency)}</strong> <span class="muted">a month</span></p>
       <p class="muted small">Everything in the plans below it${list.length > 0 ? ", and:" : "."}</p>
       ${
         list.length > 0
@@ -166,7 +172,25 @@ export function draupnirPage(ctx: SignedIn, o: DraupnirOptions): Html {
                     <a href="mailto:${o.supportEmail}">${o.supportEmail}</a> from your account's email address.
                   </div>`
             }
-              <div class="grid">${PAID_TIERS.map(card)}</div>`
+              ${
+                o.currency && o.quotes && user.country
+                  ? html`<p class="small muted">
+                        Prices for ${countryName(user.country)}, in ${o.currency === "BRL" ? "reais" : "US dollars"} ·
+                        <a href="/account">change your country</a>
+                      </p>
+                      <div class="grid">${PAID_TIERS.map((t) => card(o.currency!, o.quotes!, t))}</div>`
+                  : html`<form class="card" method="post" action="/account/country">
+                      <h2>Where do you pay from?</h2>
+                      <p class="small muted">
+                        Your country sets the currency: reais in Brazil, US dollars everywhere else. You can change it
+                        later on the Account page.
+                      </p>
+                      <input type="hidden" name="csrf" value="${csrf}" />
+                      <input type="hidden" name="back" value="/draupnir" />
+                      ${countrySelect("country", null)}
+                      <button type="submit">Save and see the prices</button>
+                    </form>`
+              }`
       }
       <div class="card gap">
         <h2>How it works</h2>
@@ -181,7 +205,10 @@ export function draupnirPage(ctx: SignedIn, o: DraupnirOptions): Html {
           <li>
             Nothing is deleted when a plan ends: the modules keep your data, and it is there again as soon as you pay.
           </li>
-          <li>Prices are in Brazilian reais, paid through PayPal. Nothing is ever charged without you pressing Pay.</li>
+          <li>
+            In Brazil prices are in reais (R$ 30, 60 and 90); everywhere else in US dollars (US$ 5, 10 and 15). They
+            are paid through PayPal, and nothing is ever charged without you pressing Pay.
+          </li>
         </ul>
       </div>
       ${

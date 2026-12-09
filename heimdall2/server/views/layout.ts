@@ -1,4 +1,5 @@
 // The frame every page shares: head, header with the menu, footer with the version.
+import { COUNTRIES } from "../countries.ts";
 import { html, raw, type Html } from "../html.ts";
 import { VERSIONS } from "../versions.ts";
 import { BIFROST_CSS } from "./bifrost-look.ts";
@@ -105,6 +106,16 @@ export function time(ms: number | null): Html {
   if (ms === null) return html`<span class="muted">never</span>`;
   const iso = new Date(ms).toISOString();
   return html`<time datetime="${iso}">${iso.slice(0, 16).replace("T", " ")} UTC</time>`;
+}
+
+/** The required country list (field "country"), Brazil first. Nothing is chosen until the user picks. */
+export function countrySelect(id: string, selected: string | null | undefined, ariaLabel?: string): Html {
+  return html`<select id="${id}" name="country" required ${ariaLabel ? html`aria-label="${ariaLabel}"` : ""}>
+    <option value="" disabled ${selected ? "" : html`selected`}>Choose your country…</option>
+    ${COUNTRIES.map(
+      ([code, name]) => html`<option value="${code}" ${code === selected ? html`selected` : ""}>${name}</option>`,
+    )}
+  </select>`;
 }
 
 export function signOutButton(csrf: string): Html {

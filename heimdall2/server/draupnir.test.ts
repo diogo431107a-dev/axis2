@@ -28,12 +28,12 @@ async function signedIn(username: string): Promise<Browser> {
 /** Presses Pay on Draupnir's card for `tier`, at the price the page shows. Returns PayPal's order id. */
 async function startPaying(b: Browser, tier: string): Promise<string> {
   const page = (await b.get("/draupnir")).text;
-  const form = new RegExp(`name="tier" value="${tier}" />\\s*<input type="hidden" name="cents" value="(\\d+)"`).exec(
-    page,
-  );
+  const form = new RegExp(
+    `name="tier" value="${tier}" />\\s*<input type="hidden" name="cents" value="(\\d+)" />\\s*<input type="hidden" name="currency" value="([A-Z]+)"`,
+  ).exec(page);
   assert.ok(form, `No Pay button for tier ${tier}`);
   const csrf = /name="csrf" value="([^"]+)"/.exec(page)![1]!;
-  const r = await b.post("/draupnir/pay", { csrf, tier, cents: form[1]! });
+  const r = await b.post("/draupnir/pay", { csrf, tier, cents: form[1]!, currency: form[2]! });
   assert.equal(r.status, 303);
   assert.ok(r.location?.startsWith("https://www.sandbox.paypal.com/"), `Sent to ${r.location}`);
   return new URL(r.location!).searchParams.get("token")!;
@@ -187,7 +187,7 @@ describe("Draupnir", () => {
 
     t.paypal!.down = true;
     try {
-      const r = await b.post("/draupnir/pay", { csrf, tier: "1", cents: "3000" });
+      const r = await b.post("/draupnir/pay", { csrf, tier: "1", cents: "3000", currency: "BRL" });
       assert.equal(r.location, "/draupnir");
       assert.match((await b.get("/draupnir")).text, /PayPal didn(’|'|&#39;)t answer\. Nothing was charged/);
     } finally {
@@ -219,6 +219,65 @@ describe("Draupnir", () => {
     const page = (await b.get("/draupnir")).text;
     assert.match(page, /As an admin you have every module/);
     assert.doesNotMatch(page, /\/draupnir\/pay/);
+  });
+});
+
+describe("Draupnir and the user's country", () => {
+  test("a user abroad pays in US dollars", async () => {
+    t.setTime(sp(2026, 12, 10));
+    const id = await t.makeUser("ula", PASSWORD, "free", undefined, "US");
+    const b = await signedIn("ula");
+    const page = (await b.get("/draupnir")).text;
+    assert.match(page, /Prices for United States, in US dollars/);
+    assert.match(page, /US\$5\.00/);
+    assert.match(page, /Pay US\$10\.00 with PayPal/);
+    const order = await startPaying(b, "2");
+    t.paypal!.approve(order);
+    await b.get(`/draupnir/return?token=${order}`);
+    const payment = t.app.billing.byOrder(order)!;
+    assert.equal(payment.currency, "USD");
+    assert.equal(payment.cents, 1000);
+    assert.equal(payment.status, "captured");
+    assert.equal(t.app.billing.tierFor(id, "2026-12"), "2");
+  });
+
+  test("without a country there are no prices until one is chosen, and paying is refused", async () => {
+    t.setTime(sp(2026, 12, 10));
+    await t.makeUser("vera", PASSWORD, "free", undefined, null);
+    const b = await signedIn("vera");
+    const page = (await b.get("/draupnir")).text;
+    assert.match(page, /Where do you pay from\?/);
+    assert.doesNotMatch(page, /\/draupnir\/pay/);
+    const csrf = await b.csrf("/draupnir");
+    await b.post("/draupnir/pay", { csrf, tier: "1", cents: "3000", currency: "BRL" });
+    assert.match((await b.get("/draupnir")).text, /Choose your country first\./);
+    assert.equal((await b.post("/account/country", { csrf, back: "/draupnir", country: "BR" })).location, "/draupnir");
+    const after = (await b.get("/draupnir")).text;
+    assert.match(after, /Your country is Brazil\./);
+    assert.match(after, /Pay R\$\s30,00 with PayPal/);
+  });
+
+  test("a page opened before the country changed can't pay in the old currency", async () => {
+    t.setTime(sp(2026, 12, 10));
+    await t.makeUser("wim", PASSWORD);
+    const b = await signedIn("wim");
+    const csrf = await b.csrf("/draupnir");
+    await b.post("/account/country", { csrf, back: "/draupnir", country: "US" });
+    const r = await b.post("/draupnir/pay", { csrf, tier: "1", cents: "3000", currency: "BRL" });
+    assert.equal(r.location, "/draupnir");
+    assert.match((await b.get("/draupnir")).text, /your country changed/);
+  });
+
+  test("moving up after moving to Brazil costs the difference in reais", async () => {
+    t.setTime(sp(2026, 12, 10));
+    await t.makeUser("yuri", PASSWORD, "free", undefined, "US");
+    const b = await signedIn("yuri");
+    await pay(b, "1");
+    const csrf = await b.csrf("/draupnir");
+    await b.post("/account/country", { csrf, back: "/draupnir", country: "BR" });
+    const page = (await b.get("/draupnir")).text;
+    assert.match(page, /December 2026: R\$\s30,00 \(the difference from Tier 1\)/);
+    assert.match(page, /US\$5\.00/); // the dollar payment, in the history
   });
 });
 

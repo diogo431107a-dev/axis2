@@ -15,6 +15,8 @@ export interface User {
   tier: Tier;
   /** On the signed-in user: the plan an admin gave (users.tier), when tier is a paid one above it. */
   grantedTier?: Tier | undefined;
+  /** ISO 3166-1 alpha-2 code, e.g. BR; null until given. It picks the currency Draupnir charges in. */
+  country: string | null;
   createdAt: number;
 }
 
@@ -26,6 +28,7 @@ interface Row {
   email_confirmed_at: number | null;
   password_hash: string | null;
   tier: Tier;
+  country: string | null;
   created_at: number;
 }
 
@@ -38,6 +41,7 @@ export function toUser(r: Row): User {
     emailConfirmedAt: r.email_confirmed_at,
     passwordHash: r.password_hash,
     tier: r.tier,
+    country: r.country,
     createdAt: r.created_at,
   };
 }
@@ -86,6 +90,7 @@ export class Users {
     passwordHash: string | null;
     tier: Tier;
     confirmed: boolean;
+    country?: string | null;
   }): User {
     const now = this.clock();
     const user: User = {
@@ -96,12 +101,13 @@ export class Users {
       emailConfirmedAt: input.confirmed ? now : null,
       passwordHash: input.passwordHash,
       tier: input.tier,
+      country: input.country ?? null,
       createdAt: now,
     };
     this.db
       .prepare(
-        `INSERT INTO users (id, username, name, email, email_confirmed_at, password_hash, tier, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO users (id, username, name, email, email_confirmed_at, password_hash, tier, country, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         user.id,
@@ -111,6 +117,7 @@ export class Users {
         user.emailConfirmedAt,
         user.passwordHash,
         user.tier,
+        user.country,
         user.createdAt,
       );
     return user;
@@ -132,6 +139,10 @@ export class Users {
     this.db
       .prepare("UPDATE users SET email_confirmed_at = ? WHERE id = ? AND email_confirmed_at IS NULL")
       .run(this.clock(), id);
+  }
+
+  setCountry(id: string, country: string): void {
+    this.db.prepare("UPDATE users SET country = ? WHERE id = ?").run(country, id);
   }
 
   setTier(id: string, tier: Tier): void {
