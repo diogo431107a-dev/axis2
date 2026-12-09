@@ -1,6 +1,6 @@
 # Atman changelog
 
-## Unreleased
+## 0.0.10 — 2026-12-08
 
 - **Your plan next to your name.** The top right shows your tier from Heimdall 2 (Tier 2, Tier 3 or Admin) beside your name.
 - **About Atman.** Click **Atman GTD** at the top left to see Atman's version and Axis 2's, as in every Axis app.

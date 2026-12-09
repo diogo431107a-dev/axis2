@@ -1,6 +1,6 @@
 # Heimdall 2 changelog
 
-## Unreleased
+## 0.0.18 — 2026-12-08
 
 - **Modules can show your plan.** Heimdall 2 now tells the Axis 2 apps which tier you are on (Free, Tier 1, 2, 3 or Admin), so they can show it next to your name. It still decides alone which apps you may open. Atman is the first to show it.
 - **The version moved.** Click **Heimdall 2** at the top left to see its version and Axis 2's, as in every Axis app. The footer that showed them is gone.

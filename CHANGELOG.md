@@ -2,6 +2,12 @@
 
 Each module has its own changelog in its folder. This file lists the releases of Axis 2 as a whole, with every module's version at the time.
 
+## 0.0.31 — 2026-12-08
+
+- Atman: your tier is shown next to your name, and clicking **Atman GTD** shows Atman's version and Axis 2's. See Atman's changelog.
+- Heimdall 2: tells the apps which tier you are on, for showing it. Clicking **Heimdall 2** at the top left now shows the versions, instead of the footer. See Heimdall 2's changelog.
+- Modules: Heimdall 2 0.0.18, Atman 0.0.10.
+
 ## 0.0.27 — 2026-12-08
 
 - Heimdall 2: Draupnir, where people pay for their plan with PayPal, R$ 30, 60 or 90 a month in reais or US$ 5, 10 or 15 in US dollars, in the currency they choose. A month's plan lasts until the end of the 5th of the next month; after that it ends on its own and nothing is deleted. Everyone now has a country too. See Heimdall 2's changelog.
