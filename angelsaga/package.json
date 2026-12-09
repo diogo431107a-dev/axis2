@@ -1,0 +1,42 @@
+{
+  "name": "angelsaga",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Angel Saga — a habit tracker played as a fantasy game, with a Hall of Fame of heroes",
+  "type": "module",
+  "engines": {
+    "node": ">=24.11"
+  },
+  "axis2": {
+    "name": "Angel Saga",
+    "what": "Habit tracker game",
+    "about": "A habit tracker played as a pixel-art fantasy game, where your heroes are ranked in a Hall of Fame under the names you give them."
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b && vite build",
+    "typecheck": "tsc -b",
+    "test": "vitest run",
+    "start": "node dist/server/index.js",
+    "dev": "concurrently -k -n web,server -c blue,green \"pnpm dev:web\" \"pnpm dev:server\"",
+    "dev:web": "vite",
+    "dev:server": "node --env-file=dev.env --conditions=development --watch server/index.ts"
+  },
+  "dependencies": {
+    "@axis2/heimdall2-client": "workspace:*",
+    "express": "^5.1.0"
+  },
+  "devDependencies": {
+    "@fontsource/pixelify-sans": "^5.3.0",
+    "@fontsource/press-start-2p": "^5.3.0",
+    "@types/express": "^5.0.6",
+    "@types/node": "catalog:",
+    "concurrently": "^9.1.2",
+    "happy-dom": "^20.14.0",
+    "typescript": "catalog:",
+    "vite": "^8.1.0",
+    "vitest": "^4.1.11"
+  }
+}
