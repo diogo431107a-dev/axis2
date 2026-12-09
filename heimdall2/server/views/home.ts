@@ -42,6 +42,7 @@ export function appsPage(
   ctx: SignedIn,
   modules: ReadonlyMap<string, ModuleEntry>,
   visits: Readonly<Record<string, number>>,
+  christmas: boolean,
 ): Html {
   const tier = ctx.user.tier;
   const visible = [...modules.values()].filter((m) => isVisible(tier, m.tier));
@@ -85,6 +86,7 @@ export function appsPage(
               </div>`
           : ""
       }`,
+    { look: christmas ? "christmas" : "bifrost" },
   );
 }
 
@@ -92,6 +94,7 @@ export function upgradePage(
   ctx: SignedIn,
   modules: ReadonlyMap<string, ModuleEntry>,
   supportEmail: string,
+  christmas: boolean,
   wanted?: ModuleEntry,
 ): Html {
   const tier: Tier = ctx.user.tier;
@@ -128,5 +131,6 @@ export function upgradePage(
               </p>`
       }
       <p><a href="/bifrost">Back to Bifrost</a></p>`,
+    { look: christmas ? "christmas" : "bifrost" },
   );
 }

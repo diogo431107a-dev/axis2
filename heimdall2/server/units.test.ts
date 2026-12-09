@@ -8,6 +8,7 @@ import { hashPassword, needsRehash, setPasswordCostForTests, verifyPassword } fr
 import { Limiter } from "./throttle.ts";
 import { canOpen, isVisible, tiersAbove } from "./tiers.ts";
 import { passwordProblem, usernameProblem } from "./users.ts";
+import { christmasSeason } from "./views/bifrost-look.ts";
 
 test("html escapes everything put into it, unless it is html or raw", () => {
   const name = `<script>alert("x")</script>`;
@@ -95,4 +96,14 @@ test("mail signs in to the mail server as axis and is sent from axis@gansoazul.c
   assert.equal(s.host, "127.0.0.1");
   assert.equal(s.port, 587);
   assert.equal(smtpSettingsFromEnv({ SMTP_USER: "other" }).user, "other");
+});
+
+test("Bifrost's Christmas look runs from 1 December to 6 January", () => {
+  const noon = (y: number, m: number, d: number) => new Date(y, m - 1, d, 12).getTime();
+  assert.equal(christmasSeason(noon(2026, 11, 30)), false);
+  assert.equal(christmasSeason(noon(2026, 12, 1)), true);
+  assert.equal(christmasSeason(noon(2026, 12, 25)), true);
+  assert.equal(christmasSeason(noon(2027, 1, 6)), true);
+  assert.equal(christmasSeason(noon(2027, 1, 7)), false);
+  assert.equal(christmasSeason(noon(2027, 7, 15)), false);
 });

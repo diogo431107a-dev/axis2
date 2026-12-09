@@ -1,6 +1,7 @@
 // The frame every page shares: head, header with the menu, footer with the version.
 import { html, raw, type Html } from "../html.ts";
 import { VERSIONS } from "../versions.ts";
+import { BIFROST_CSS } from "./bifrost-look.ts";
 import type { User } from "../users.ts";
 
 export interface PageContext {
@@ -117,7 +118,16 @@ export function layout(
   ctx: PageContext,
   title: string,
   body: Html,
-  { narrow = false, script = "" }: { narrow?: boolean; script?: string } = {},
+  {
+    narrow = false,
+    script = "",
+    look,
+  }: {
+    narrow?: boolean;
+    script?: string;
+    /** Bifrost's snowy plains, or their Christmas version. */
+    look?: "bifrost" | "christmas" | undefined;
+  } = {},
 ): Html {
   const { user, csrf, current, nonce } = ctx;
   const item = (key: PageContext["current"], href: string, label: string) =>
@@ -130,10 +140,10 @@ export function layout(
         <title>${title} · Heimdall 2</title>
         <link rel="icon" href="${FAVICON}" />
         <style nonce="${nonce}">
-          ${raw(CSS)}
+          ${raw(look ? CSS + BIFROST_CSS : CSS)}
         </style>
       </head>
-      <body>
+      <body ${look ? raw(look === "christmas" ? 'class="bifrost christmas"' : 'class="bifrost"') : ""}>
         <header>
           <a class="brand" href="/">${raw(LOGO)}<span>Heimdall 2</span></a>
           ${
