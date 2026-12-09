@@ -28,6 +28,11 @@ export function isPublicTier(value: unknown): value is (typeof PUBLIC_TIERS)[num
 
 const rank = (tier: Tier): number => TIERS.indexOf(tier);
 
+/** The higher of two tiers. */
+export function higherTier(a: Tier, b: Tier): Tier {
+  return rank(a) >= rank(b) ? a : b;
+}
+
 /** Whether a user on `tier` may open a module of `moduleTier`. */
 export function canOpen(tier: Tier, moduleTier: Tier): boolean {
   return rank(tier) >= rank(moduleTier);

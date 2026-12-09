@@ -1,5 +1,11 @@
 # Heimdall 2 changelog
 
+## Unreleased
+
+- **Draupnir**, a new page in the menu, is where people pay for their plan with PayPal: Tier 1 at $5, Tier 2 at $10 and Tier 3 at $15 a month. Each payment buys the current month, and after the 20th the next one too. Moving up costs only the difference. A month's plan lasts until the end of the 5th of the next month (Brasília time). After that, anyone who hasn't paid is back on Free automatically. Nothing of theirs is deleted, and it all comes back when they pay. The plans page and Home point to Draupnir. The admin panel shows what each user paid for, and payments appear in its list of recent actions. A plan you give in the admin panel still works as before. If someone also pays for a higher one, they get the higher one.
+- Until PayPal is set up, Draupnir says payments aren't open yet and nothing else changes.
+- **By hand:** to turn payments on, make a PayPal Business account and a REST app in the PayPal developer dashboard. Then put `mode=sandbox`, `client_id=…` and `client_secret=…` in `/etc/axis2/heimdall2-paypal.secret` with `sudo vim`, and run `sudo systemctl restart axis2-heimdall2`. Try a payment with a sandbox buyer, then switch to `mode=live` with the live keys. See "Payments (Draupnir)" in the README.
+
 ## 0.0.10 — 2026-12-08
 
 - **Bifrost** and the plans page have a look of their own: the rainbow bridge over snowy plains, with snow falling (it stays still if your device is set to reduce motion). From 1 December to 6 January they turn Christmassy, with lit pines, a star on the tallest one, and red and green buttons. Nothing to do by hand.

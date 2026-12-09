@@ -3,15 +3,26 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { DatabaseSync } from "node:sqlite";
+import {
+  Billing,
+  DEFAULT_TIME_ZONE,
+  PAID_TIERS,
+  dollars,
+  isPaidTier,
+  monthName,
+  timeZoneLabel,
+  type Payment,
+} from "./billing.ts";
 import { BodyTooLarge, readCookie, readForm, redirect, securityHeaders, sendJson, sendPage, sendText } from "./http.ts";
 import type { Html } from "./html.ts";
 import type { Mail, Mailer } from "./mail.ts";
 import type { ModuleEntry } from "./modules.ts";
+import type { PayPal } from "./paypal.ts";
 import { burnTime, hashPassword, needsRehash, verifyPassword } from "./password.ts";
 import { LONG_MAX_MS, Sessions, endsAt, type Session } from "./sessions.ts";
 import { Settings } from "./settings.ts";
 import { Limiter } from "./throttle.ts";
-import { TIER_LABELS, canOpen, isPublicTier, isVisible } from "./tiers.ts";
+import { TIER_LABELS, canOpen, higherTier, isPublicTier, isVisible } from "./tiers.ts";
 import { CONFIRM_TTL_MS, EMAIL_CHANGE_TTL_MS, RESET_TTL_MS, Tokens, WELCOME_TTL_MS } from "./tokens.ts";
 import { Users, emailProblem, nameProblem, passwordProblem, usernameProblem, type User } from "./users.ts";
 import { accountPage, type AccountMessages } from "./views/account.ts";
@@ -29,6 +40,7 @@ import {
 } from "./views/auth.ts";
 import * as mails from "./views/emails.ts";
 import { christmasSeason } from "./views/bifrost-look.ts";
+import { draupnirPage } from "./views/draupnir.ts";
 import { appsPage, homePage, upgradePage } from "./views/home.ts";
 import type { PageContext } from "./views/layout.ts";
 
@@ -48,6 +60,10 @@ export interface AppConfig {
   mailer: Mailer;
   /** Where users write to about their plan. */
   supportEmail: string;
+  /** PayPal for Draupnir, or null: payments off. */
+  paypal?: PayPal | null | undefined;
+  /** The time zone months and their 5th day are counted in. */
+  billingTimeZone?: string | undefined;
   clock?: () => number;
 }
 
@@ -63,7 +79,7 @@ const DONE_NOTICES: Readonly<Record<string, string>> = {
 };
 
 /** Pages inside Heimdall 2 that ?next= may name. */
-const LOCAL_NEXT = new Set(["/", "/bifrost", "/upgrade", "/account", "/admin"]);
+const LOCAL_NEXT = new Set(["/", "/bifrost", "/upgrade", "/draupnir", "/account", "/admin"]);
 
 interface Current {
   session: Session;
@@ -87,6 +103,8 @@ export function createApp(cfg: AppConfig) {
   const sessions = new Sessions(cfg.db, clock);
   const tokens = new Tokens(cfg.db, clock);
   const settings = new Settings(cfg.db);
+  const billing = new Billing(cfg.db, clock, cfg.billingTimeZone ?? DEFAULT_TIME_ZONE);
+  const paypal = cfg.paypal ?? null;
   const publicOrigin = new URL(cfg.publicUrl).origin;
   const moduleOrigins = [...new Set([...cfg.modules.values()].map((m) => m.url))];
 
@@ -95,6 +113,8 @@ export function createApp(cfg: AppConfig) {
   // Emails asked for (registration, links sent again, forgotten passwords): per client and per address.
   const mailsPerIp = new Limiter(5, HOUR, HOUR, clock);
   const mailsPerAddress = new Limiter(1, 5 * MINUTE, 5 * MINUTE, clock);
+  // Payments started in Draupnir: 10 an hour per user.
+  const paymentsPerUser = new Limiter(10, HOUR, HOUR, clock);
   // Clients with a password check in progress: overlapping guesses can't slip past the limit.
   const inFlight = new Set<string>();
   // One message to show on the next page a session opens ("Saved."), after a redirect.
@@ -140,6 +160,14 @@ export function createApp(cfg: AppConfig) {
 
   function page(ctx: Ctx, status: number, body: Html, headers: Record<string, string | string[]> = {}): void {
     sendPage(ctx.res, status, { ...securityHeaders(ctx.nonce, moduleOrigins), ...headers }, body);
+  }
+
+  /** The user with the plan in effect: the one an admin gave, or a higher one paid for in Draupnir. */
+  function withPaidTier(user: User): User {
+    if (user.tier === "admin") return user;
+    const paid = billing.paidTier(user.id);
+    const tier = paid ? higherTier(user.tier, paid) : user.tier;
+    return tier === user.tier ? user : { ...user, tier, grantedTier: user.tier };
   }
 
   function pageCtx(ctx: Ctx): PageContext {
@@ -594,7 +622,17 @@ export function createApp(cfg: AppConfig) {
     if (cur) {
       sessions.touch(cur.session);
       if (next) return redirect(ctx.res, allowedNext(cur.user, next));
-      return page(ctx, 200, homePage(signedInCtx(ctx, cur), cur.session, takeFlash(cur.session)));
+      return page(
+        ctx,
+        200,
+        homePage(
+          signedInCtx(ctx, cur),
+          cur.session,
+          billing.status(cur.user.id),
+          paypal !== null,
+          takeFlash(cur.session),
+        ),
+      );
     }
     const done = ctx.url.searchParams.get("done");
     page(
@@ -641,7 +679,181 @@ export function createApp(cfg: AppConfig) {
     const asked = cfg.modules.get(ctx.url.searchParams.get("module") ?? "");
     // Only a module this user may see is named on the page.
     const wanted = asked && isVisible(cur.user.tier, asked.tier) ? asked : undefined;
-    page(ctx, 200, upgradePage(signedInCtx(ctx, cur), cfg.modules, cfg.supportEmail, christmasSeason(clock()), wanted));
+    page(
+      ctx,
+      200,
+      upgradePage(
+        signedInCtx(ctx, cur),
+        cfg.modules,
+        cfg.supportEmail,
+        christmasSeason(clock()),
+        paypal !== null,
+        wanted,
+      ),
+    );
+  }
+
+  // ---- Signed in: Draupnir, where plans are paid for ------------------------------------------
+
+  function getDraupnir(ctx: Ctx): void {
+    const cur = requireUser(ctx);
+    if (!cur) return;
+    // Back from PayPal with "Cancel": that order will never be paid.
+    if (ctx.url.searchParams.has("cancelled")) {
+      const p = billing.byOrder(ctx.url.searchParams.get("token") ?? "");
+      if (p?.userId === cur.user.id && billing.end(p.id, "expired")) {
+        setFlash(cur.session, "The payment was cancelled. Nothing was charged.");
+      }
+      return redirect(ctx.res, "/draupnir");
+    }
+    const flash = takeFlash(cur.session);
+    const isError = flash?.startsWith("!");
+    const quotes = Object.fromEntries(PAID_TIERS.map((t) => [t, billing.quote(cur.user.id, t)])) as Parameters<
+      typeof draupnirPage
+    >[1]["quotes"];
+    const body = draupnirPage(signedInCtx(ctx, cur), {
+      status: billing.status(cur.user.id),
+      granted: cur.user.grantedTier ?? cur.user.tier,
+      quotes,
+      modules: cfg.modules,
+      history: billing.history(cur.user.id),
+      paymentsOpen: paypal !== null,
+      supportEmail: cfg.supportEmail,
+      timeZone: timeZoneLabel(billing.timeZone),
+      christmas: christmasSeason(clock()),
+      ...(isError ? { error: flash!.slice(1) } : { notice: flash }),
+    });
+    // Its forms lead on to PayPal's site, which the page's form-action must allow.
+    page(ctx, 200, body, paypal ? securityHeaders(ctx.nonce, [...moduleOrigins, paypal.webOrigin]) : {});
+  }
+
+  async function postDraupnirPay(ctx: Ctx): Promise<void> {
+    const got = await signedInForm(ctx);
+    if (!got) return;
+    const { cur, form } = got;
+    const back = (message: string) => {
+      setFlash(cur.session, message);
+      redirect(ctx.res, "/draupnir");
+    };
+    if (!paypal) return back("!Payments aren't open yet.");
+    const tier = form.get("tier");
+    if (!isPaidTier(tier)) return back("!Choose Tier 1, Tier 2 or Tier 3.");
+    const granted = cur.user.grantedTier ?? cur.user.tier;
+    if (granted === "admin") return back("!As an admin you have every module already.");
+    if (canOpen(granted, tier))
+      return back(`!An admin gave you ${TIER_LABELS[granted]}, which includes ${TIER_LABELS[tier]}.`);
+    const quote = billing.quote(cur.user.id, tier);
+    if (quote.cents === 0) return back(`!There is nothing to pay for ${TIER_LABELS[tier]} now.`);
+    if (form.get("cents") !== String(quote.cents)) {
+      return back(
+        "!The price changed since the page was opened (a month began, or a payment went through). Check it and try again.",
+      );
+    }
+    if (paymentsPerUser.retryAfter(cur.user.id) > 0)
+      return back("!Too many payments started. Please try again in an hour.");
+    paymentsPerUser.record(cur.user.id);
+
+    const payment = billing.start(cur.user.id, quote);
+    const months = payment.months.map(monthName).join(", ");
+    let order: { id: string; approveUrl: string };
+    try {
+      order = await paypal.createOrder({
+        paymentId: payment.id,
+        cents: payment.cents,
+        description: `Axis ${TIER_LABELS[tier]}: ${months}`,
+        returnUrl: `${publicOrigin}/draupnir/return`,
+        cancelUrl: `${publicOrigin}/draupnir?cancelled=1`,
+      });
+    } catch (err) {
+      billing.end(payment.id, "failed");
+      console.error(`PayPal order for ${cur.user.username} failed:`, err instanceof Error ? err.message : err);
+      return back("!PayPal didn't answer. Nothing was charged. Please try again in a few minutes.");
+    }
+    billing.attachOrder(payment.id, order.id);
+    console.log(`${cur.user.username} is paying ${dollars(payment.cents)} for ${TIER_LABELS[tier]} (${months})`);
+    redirect(ctx.res, order.approveUrl);
+  }
+
+  /** PayPal sends the browser here after the buyer approved: the money is taken now. */
+  async function getDraupnirReturn(ctx: Ctx): Promise<void> {
+    const payment = billing.byOrder(ctx.url.searchParams.get("token") ?? "");
+    if (!payment || !paypal) {
+      return page(
+        ctx,
+        404,
+        messagePage(pageCtx(ctx), "Payment not found", "Open Draupnir to see your payments.", {
+          kind: "error",
+          link: { href: "/draupnir", label: "Open Draupnir" },
+        }),
+      );
+    }
+    const result = await settle(payment);
+    const cur = ctx.current;
+    // Signed out meanwhile, or another account: the payment still counts for whoever made it.
+    if (cur?.user.id !== payment.userId) return redirect(ctx.res, "/?next=/draupnir");
+    const months = payment.months.map(monthName).join(" and ");
+    const messages: Record<Payment["status"], string> = {
+      captured: `Thank you! ${TIER_LABELS[payment.tier]} is paid for ${months}.`,
+      pending: "PayPal is still working on your payment. It shows here as paid once it goes through.",
+      expired: "!The payment wasn't finished. Nothing was charged.",
+      failed: `!The payment didn't go through. If PayPal charged you anyway, write to ${cfg.supportEmail}.`,
+    };
+    setFlash(cur.session, messages[result]);
+    redirect(ctx.res, "/draupnir");
+  }
+
+  /**
+   * Asks PayPal to capture a pending payment and records what happened. Safe to repeat and to run
+   * twice at once: PayPal answers a repeated capture the same way, and a payment counts only once.
+   */
+  async function settle(payment: Payment): Promise<Payment["status"]> {
+    if (payment.status !== "pending" || !payment.paypalOrderId || !paypal) return payment.status;
+    const who = users.byId(payment.userId)?.username ?? payment.userId;
+    let result;
+    try {
+      result = await paypal.capture(payment.paypalOrderId, payment.id);
+    } catch (err) {
+      console.error(`Could not ask PayPal about ${who}'s payment:`, err instanceof Error ? err.message : err);
+      return "pending";
+    }
+    if (result.state === "completed") {
+      if (result.currency !== "USD" || result.cents !== payment.cents) {
+        billing.end(payment.id, "failed");
+        const detail = `PayPal took ${result.cents / 100} ${result.currency}, expected ${dollars(payment.cents)}; order ${payment.paypalOrderId}`;
+        audit(who, "payment not counted", who, detail);
+        console.error(`Payment of ${who} not counted: ${detail}`);
+        return "failed";
+      }
+      if (billing.record(payment.id)) {
+        audit(who, "paid", who, `${TIER_LABELS[payment.tier]}, ${payment.months.join(" ")}, ${dollars(payment.cents)}`);
+      }
+      return billing.byId(payment.id)?.status ?? "captured";
+    }
+    if (result.state === "failed") {
+      if (billing.end(payment.id, "failed")) audit(who, "payment failed", who, result.reason);
+      return "failed";
+    }
+    // Never approved: PayPal drops such orders after a few hours.
+    if (result.for === "approval" && clock() - payment.createdAt > 3 * HOUR) {
+      billing.end(payment.id, "expired");
+      return "expired";
+    }
+    return "pending";
+  }
+
+  let settling: Promise<void> | null = null;
+
+  /** Settles every payment PayPal may still be working on. The sweep runs it. */
+  function settlePending(): Promise<void> {
+    settling ??= (async () => {
+      try {
+        billing.failOrderless(HOUR);
+        for (const p of billing.pending()) await settle(p);
+      } finally {
+        settling = null;
+      }
+    })();
+    return settling;
   }
 
   // ---- Signed in: the account page ----------------------------------------------------------
@@ -822,6 +1034,7 @@ export function createApp(cfg: AppConfig) {
         search,
         audit: recentAudit(),
         registrationOpen: settings.registrationOpen(),
+        paid: billing.latestForAll(),
         ...o,
       }),
     );
@@ -1049,6 +1262,8 @@ export function createApp(cfg: AppConfig) {
     "/email-change": getEmailChange,
     "/bifrost": getApps,
     "/upgrade": getUpgrade,
+    "/draupnir": getDraupnir,
+    "/draupnir/return": getDraupnirReturn,
     "/account": getAccount,
     "/admin": getAdmin,
     "/whoami": getWhoami,
@@ -1064,6 +1279,7 @@ export function createApp(cfg: AppConfig) {
     "/forgot": postForgot,
     "/reset": postReset,
     "/email-change": postEmailChange,
+    "/draupnir/pay": postDraupnirPay,
     "/account/name": postAccountName,
     "/account/email": postAccountEmail,
     "/account/password": postAccountPassword,
@@ -1089,7 +1305,7 @@ export function createApp(cfg: AppConfig) {
       nonce: randomBytes(16).toString("base64"),
       ip: clientIp(req),
       token,
-      current: found && token ? { ...found, token } : null,
+      current: found && token ? { ...found, user: withPaidTier(found.user), token } : null,
     };
     const method = req.method === "HEAD" ? "GET" : req.method;
     try {
@@ -1108,15 +1324,19 @@ export function createApp(cfg: AppConfig) {
     }
   }
 
-  /** Deletes ended sessions, used links, never-confirmed accounts and old counters. Run it now and then. */
+  /**
+   * Deletes ended sessions, used links, never-confirmed accounts and old counters, and asks PayPal
+   * about unfinished payments. Run it now and then.
+   */
   function sweep(): void {
     sessions.sweep();
     tokens.sweep();
     for (const username of users.purgeUnconfirmed()) console.log(`Deleted ${username}: email never confirmed`);
-    for (const limiter of [loginFailures, mailsPerIp, mailsPerAddress]) limiter.sweep();
+    for (const limiter of [loginFailures, mailsPerIp, mailsPerAddress, paymentsPerUser]) limiter.sweep();
     const old = clock() - HOUR;
     for (const [id, f] of flashes) if (f.at < old) flashes.delete(id);
+    if (paypal) settlePending().catch((err: unknown) => console.error("Checking payments failed:", err));
   }
 
-  return { handle, sweep, users, sessions, tokens, settings };
+  return { handle, sweep, settlePending, users, sessions, tokens, settings, billing };
 }

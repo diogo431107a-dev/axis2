@@ -11,7 +11,10 @@ export interface User {
   email: string;
   emailConfirmedAt: number | null;
   passwordHash: string | null;
+  /** The plan in effect: the one given by an admin, or a higher one paid for in Draupnir. */
   tier: Tier;
+  /** On the signed-in user: the plan an admin gave (users.tier), when tier is a paid one above it. */
+  grantedTier?: Tier | undefined;
   createdAt: number;
 }
 
