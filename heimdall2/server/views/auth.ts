@@ -136,7 +136,6 @@ export function registerPage(ctx: PageContext, o: { error?: string; values?: Reg
         <p class="hint">We send a link to confirm it. It's also how you reset a forgotten password.</p>
         <label for="country">Country</label>
         ${countrySelect("country", v.country)}
-        <p class="hint">Sets the currency of paid plans: reais in Brazil, US dollars everywhere else.</p>
         <label for="password">Password</label>
         <input
           id="password"

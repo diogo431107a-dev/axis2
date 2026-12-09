@@ -16,11 +16,10 @@ import {
   type Quote,
 } from "../billing.ts";
 import { html, type Html } from "../html.ts";
-import { countryName } from "../countries.ts";
 import type { ModuleEntry } from "../modules.ts";
 import { TIER_LABELS, canOpen, type Tier } from "../tiers.ts";
 import type { User } from "../users.ts";
-import { alert, countrySelect, layout, time, type PageContext } from "./layout.ts";
+import { alert, countrySelect, currencySelect, layout, time, type PageContext } from "./layout.ts";
 
 type SignedIn = PageContext & { user: User; csrf: string };
 
@@ -42,7 +41,7 @@ export interface DraupnirOptions {
   status: PlanStatus;
   /** The plan an admin gave this user (users.tier). */
   granted: Tier;
-  /** The currency the user pays in, from their country; null until they give it. */
+  /** The currency the user chose to pay in; null until they choose (or while their country is missing). */
   currency: Currency | null;
   /** What paying for each tier would cost now; null without a currency. */
   quotes: Record<(typeof PAID_TIERS)[number], Quote> | null;
@@ -173,23 +172,35 @@ export function draupnirPage(ctx: SignedIn, o: DraupnirOptions): Html {
                   </div>`
             }
               ${
-                o.currency && o.quotes && user.country
-                  ? html`<p class="small muted">
-                        Prices for ${countryName(user.country)}, in ${o.currency === "BRL" ? "reais" : "US dollars"} ·
-                        <a href="/account">change your country</a>
-                      </p>
-                      <div class="grid">${PAID_TIERS.map((t) => card(o.currency!, o.quotes!, t))}</div>`
-                  : html`<form class="card" method="post" action="/account/country">
-                      <h2>Where do you pay from?</h2>
-                      <p class="small muted">
-                        Your country sets the currency: reais in Brazil, US dollars everywhere else. You can change it
-                        later on the Account page.
-                      </p>
+                !user.country
+                  ? html`<form class="card" method="post" action="/account/country">
+                      <h2>Your country</h2>
+                      <p class="small muted">Every account has one. You can change it later on the Account page.</p>
                       <input type="hidden" name="csrf" value="${csrf}" />
                       <input type="hidden" name="back" value="/draupnir" />
                       ${countrySelect("country", null)}
-                      <button type="submit">Save and see the prices</button>
+                      <button type="submit">Save</button>
                     </form>`
+                  : o.currency && o.quotes
+                    ? html`<form method="post" action="/account/currency" class="inline small">
+                          <input type="hidden" name="csrf" value="${csrf}" />
+                          <input type="hidden" name="back" value="/draupnir" />
+                          <span class="muted">Prices in</span>
+                          ${currencySelect("currency", o.currency, "Currency")}
+                          <button type="submit" class="secondary">Change</button>
+                        </form>
+                        <div class="grid">${PAID_TIERS.map((t) => card(o.currency!, o.quotes!, t))}</div>`
+                    : html`<form class="card" method="post" action="/account/currency">
+                        <h2>Which currency do you pay in?</h2>
+                        <p class="small muted">
+                          Choose the currency your PayPal account pays in, wherever you are. A Brazilian PayPal account
+                          pays only in reais. You can change it at any time.
+                        </p>
+                        <input type="hidden" name="csrf" value="${csrf}" />
+                        <input type="hidden" name="back" value="/draupnir" />
+                        ${currencySelect("currency", null)}
+                        <button type="submit">Save and see the prices</button>
+                      </form>`
               }`
       }
       <div class="card gap">
@@ -206,8 +217,8 @@ export function draupnirPage(ctx: SignedIn, o: DraupnirOptions): Html {
             Nothing is deleted when a plan ends: the modules keep your data, and it is there again as soon as you pay.
           </li>
           <li>
-            In Brazil prices are in reais (R$ 30, 60 and 90); everywhere else in US dollars (US$ 5, 10 and 15). They
-            are paid through PayPal, and nothing is ever charged without you pressing Pay.
+            Prices are R$ 30, 60 and 90 in reais, or US$ 5, 10 and 15 in US dollars: choose the currency your PayPal
+            account pays in. They are paid through PayPal, and nothing is ever charged without you pressing Pay.
           </li>
         </ul>
       </div>

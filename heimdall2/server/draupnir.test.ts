@@ -222,62 +222,90 @@ describe("Draupnir", () => {
   });
 });
 
-describe("Draupnir and the user's country", () => {
-  test("a user abroad pays in US dollars", async () => {
+describe("Draupnir and the user's currency, apart from their country", () => {
+  test("someone in China pays in US dollars, someone in Thailand in reais", async () => {
     t.setTime(sp(2026, 12, 10));
-    const id = await t.makeUser("ula", PASSWORD, "free", undefined, "US");
-    const b = await signedIn("ula");
-    const page = (await b.get("/draupnir")).text;
-    assert.match(page, /Prices for United States, in US dollars/);
+    const china = await t.makeUser("chen", PASSWORD, "free", undefined, "CN", "USD");
+    let b = await signedIn("chen");
+    let page = (await b.get("/draupnir")).text;
     assert.match(page, /US\$5\.00/);
     assert.match(page, /Pay US\$10\.00 with PayPal/);
-    const order = await startPaying(b, "2");
+    let order = await startPaying(b, "2");
     t.paypal!.approve(order);
     await b.get(`/draupnir/return?token=${order}`);
-    const payment = t.app.billing.byOrder(order)!;
-    assert.equal(payment.currency, "USD");
-    assert.equal(payment.cents, 1000);
-    assert.equal(payment.status, "captured");
-    assert.equal(t.app.billing.tierFor(id, "2026-12"), "2");
+    assert.equal(t.app.billing.byOrder(order)?.currency, "USD");
+    assert.equal(t.app.billing.byOrder(order)?.cents, 1000);
+    assert.equal(t.app.billing.tierFor(china, "2026-12"), "2");
+
+    await t.makeUser("somchai", PASSWORD, "free", undefined, "TH", "BRL");
+    b = await signedIn("somchai");
+    page = (await b.get("/draupnir")).text;
+    assert.match(page, /Pay R\$\s60,00 with PayPal/);
+    order = await startPaying(b, "2");
+    assert.equal(t.app.billing.byOrder(order)?.currency, "BRL");
   });
 
-  test("without a country there are no prices until one is chosen, and paying is refused", async () => {
+  test("without a currency there are no prices until one is chosen, and paying is refused", async () => {
     t.setTime(sp(2026, 12, 10));
-    await t.makeUser("vera", PASSWORD, "free", undefined, null);
+    await t.makeUser("vera", PASSWORD, "free", undefined, "BR", null);
     const b = await signedIn("vera");
     const page = (await b.get("/draupnir")).text;
-    assert.match(page, /Where do you pay from\?/);
+    assert.match(page, /Which currency do you pay in\?/);
     assert.doesNotMatch(page, /\/draupnir\/pay/);
     const csrf = await b.csrf("/draupnir");
     await b.post("/draupnir/pay", { csrf, tier: "1", cents: "3000", currency: "BRL" });
-    assert.match((await b.get("/draupnir")).text, /Choose your country first\./);
-    assert.equal((await b.post("/account/country", { csrf, back: "/draupnir", country: "BR" })).location, "/draupnir");
+    assert.match((await b.get("/draupnir")).text, /Choose the currency you pay in first\./);
+    const chosen = await b.post("/account/currency", { csrf, back: "/draupnir", currency: "USD" });
+    assert.equal(chosen.location, "/draupnir");
     const after = (await b.get("/draupnir")).text;
-    assert.match(after, /Your country is Brazil\./);
-    assert.match(after, /Pay R\$\s30,00 with PayPal/);
+    assert.match(after, /You pay in US dollars \(US\$\)\./);
+    assert.match(after, /Pay US\$5\.00 with PayPal/);
+    assert.equal(t.app.users.byUsername("vera")?.country, "BR"); // the country stays what it was
   });
 
-  test("a page opened before the country changed can't pay in the old currency", async () => {
+  test("an older account without a country gives it first, and it doesn't choose the currency", async () => {
+    t.setTime(sp(2026, 12, 10));
+    await t.makeUser("ivo", PASSWORD, "free", undefined, null, null);
+    const b = await signedIn("ivo");
+    assert.match((await b.get("/draupnir")).text, /Your country/);
+    const csrf = await b.csrf("/draupnir");
+    await b.post("/account/country", { csrf, back: "/draupnir", country: "BR" });
+    assert.match((await b.get("/draupnir")).text, /Which currency do you pay in\?/);
+    assert.equal(t.app.users.byUsername("ivo")?.currency, null);
+  });
+
+  test("a page opened before the currency changed can't pay in the old one", async () => {
     t.setTime(sp(2026, 12, 10));
     await t.makeUser("wim", PASSWORD);
     const b = await signedIn("wim");
     const csrf = await b.csrf("/draupnir");
-    await b.post("/account/country", { csrf, back: "/draupnir", country: "US" });
+    await b.post("/account/currency", { csrf, back: "/draupnir", currency: "USD" });
     const r = await b.post("/draupnir/pay", { csrf, tier: "1", cents: "3000", currency: "BRL" });
     assert.equal(r.location, "/draupnir");
-    assert.match((await b.get("/draupnir")).text, /your country changed/);
+    assert.match((await b.get("/draupnir")).text, /your currency changed/);
   });
 
-  test("moving up after moving to Brazil costs the difference in reais", async () => {
+  test("moving up after switching currency costs the difference in the new one", async () => {
     t.setTime(sp(2026, 12, 10));
-    await t.makeUser("yuri", PASSWORD, "free", undefined, "US");
+    await t.makeUser("yuri", PASSWORD, "free", undefined, "US", "USD");
     const b = await signedIn("yuri");
     await pay(b, "1");
     const csrf = await b.csrf("/draupnir");
-    await b.post("/account/country", { csrf, back: "/draupnir", country: "BR" });
+    await b.post("/account/currency", { csrf, back: "/draupnir", currency: "BRL" });
     const page = (await b.get("/draupnir")).text;
     assert.match(page, /December 2026: R\$\s30,00 \(the difference from Tier 1\)/);
     assert.match(page, /US\$5\.00/); // the dollar payment, in the history
+  });
+
+  test("the Account page changes the currency, and refuses others", async () => {
+    await t.makeUser("zoe", PASSWORD);
+    const b = await signedIn("zoe");
+    const csrf = await b.csrf("/account");
+    const bad = await b.post("/account/currency", { csrf, back: "/account", currency: "EUR" });
+    assert.equal(bad.status, 400);
+    assert.match(bad.text, /Choose reais or US dollars\./);
+    assert.equal((await b.post("/account/currency", { csrf, back: "/account", currency: "USD" })).location, "/account");
+    assert.equal(t.app.users.byUsername("zoe")?.currency, "USD");
   });
 });
 

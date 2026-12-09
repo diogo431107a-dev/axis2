@@ -1,4 +1,5 @@
 // The frame every page shares: head, header with the menu, footer with the version.
+import { CURRENCIES, CURRENCY_LABELS } from "../billing.ts";
 import { COUNTRIES } from "../countries.ts";
 import { html, raw, type Html } from "../html.ts";
 import { VERSIONS } from "../versions.ts";
@@ -114,6 +115,16 @@ export function countrySelect(id: string, selected: string | null | undefined, a
     <option value="" disabled ${selected ? "" : html`selected`}>Choose your country…</option>
     ${COUNTRIES.map(
       ([code, name]) => html`<option value="${code}" ${code === selected ? html`selected` : ""}>${name}</option>`,
+    )}
+  </select>`;
+}
+
+/** The required currency choice (field "currency"). Nothing is chosen until the user picks. */
+export function currencySelect(id: string, selected: string | null | undefined, ariaLabel?: string): Html {
+  return html`<select id="${id}" name="currency" required ${ariaLabel ? html`aria-label="${ariaLabel}"` : ""}>
+    <option value="" disabled ${selected ? "" : html`selected`}>Choose a currency…</option>
+    ${CURRENCIES.map(
+      (c) => html`<option value="${c}" ${c === selected ? html`selected` : ""}>${CURRENCY_LABELS[c]}</option>`,
     )}
   </select>`;
 }

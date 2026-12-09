@@ -6,8 +6,8 @@ import {
   addMonths,
   billingDay,
   checkTimeZone,
-  currencyFor,
   deadline,
+  isCurrency,
   money,
   monthName,
 } from "./billing.ts";
@@ -130,9 +130,8 @@ test("billing months are counted in São Paulo time, and roll over the year", ()
   assert.equal(deadline("2027-01"), "January 5, 2027");
   assert.equal(money(9000, "BRL"), "R$\u00a090,00");
   assert.equal(money(1000, "USD"), "US$10.00");
-  assert.equal(currencyFor("BR"), "BRL");
-  assert.equal(currencyFor("US"), "USD");
-  assert.equal(currencyFor("PT"), "USD");
+  assert.ok(isCurrency("BRL") && isCurrency("USD"));
+  assert.ok(!isCurrency("EUR"));
   assert.throws(() => checkTimeZone("Mars/Olympus"), RangeError);
 });
 

@@ -124,8 +124,18 @@ export interface TestApp {
   /** PayPal, when the app was started with it. */
   paypal: FakePayPal | null;
   browser(): Browser;
-  /** A confirmed account, made directly in the database. Its country is Brazil unless given (null: none). */
-  makeUser(username: string, password: string, tier?: Tier, email?: string, country?: string | null): Promise<string>;
+  /**
+   * A confirmed account, made directly in the database. It lives in Brazil and pays in reais unless
+   * told otherwise (null: not given).
+   */
+  makeUser(
+    username: string,
+    password: string,
+    tier?: Tier,
+    email?: string,
+    country?: string | null,
+    currency?: string | null,
+  ): Promise<string>;
   close(): Promise<void>;
 }
 
@@ -177,7 +187,14 @@ export async function startApp(
     },
     paypal,
     browser: () => new Browser(url),
-    makeUser: async (username, password, tier = "free", email = `${username}@example.com`, country = "BR") =>
+    makeUser: async (
+      username,
+      password,
+      tier = "free",
+      email = `${username}@example.com`,
+      country = "BR",
+      currency = "BRL",
+    ) =>
       app.users.create({
         username,
         name: username.charAt(0).toUpperCase() + username.slice(1),
@@ -186,6 +203,7 @@ export async function startApp(
         tier,
         confirmed: true,
         country,
+        currency,
       }).id,
     close: () => new Promise((resolve) => server.close(() => resolve())),
   };

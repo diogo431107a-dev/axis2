@@ -6,7 +6,8 @@ import type { DatabaseSync } from "node:sqlite";
 import {
   Billing,
   DEFAULT_TIME_ZONE,
-  currencyFor,
+  isCurrency,
+  CURRENCY_LABELS,
   PAID_TIERS,
   money,
   isPaidTier,
@@ -720,7 +721,7 @@ export function createApp(cfg: AppConfig) {
     }
     const flash = takeFlash(cur.session);
     const isError = flash?.startsWith("!");
-    const currency = cur.user.country ? currencyFor(cur.user.country) : null;
+    const currency = cur.user.country && isCurrency(cur.user.currency) ? cur.user.currency : null;
     const quotes = currency
       ? (Object.fromEntries(PAID_TIERS.map((t) => [t, billing.quote(cur.user.id, t, currency)])) as NonNullable<
           Parameters<typeof draupnirPage>[1]["quotes"]
@@ -758,12 +759,13 @@ export function createApp(cfg: AppConfig) {
     if (granted === "admin") return back("!As an admin you have every module already.");
     if (canOpen(granted, tier))
       return back(`!An admin gave you ${TIER_LABELS[granted]}, which includes ${TIER_LABELS[tier]}.`);
-    if (!cur.user.country) return back("!Choose your country first.");
-    const quote = billing.quote(cur.user.id, tier, currencyFor(cur.user.country));
+    if (!cur.user.country) return back("!Give your country first.");
+    if (!isCurrency(cur.user.currency)) return back("!Choose the currency you pay in first.");
+    const quote = billing.quote(cur.user.id, tier, cur.user.currency);
     if (quote.cents === 0) return back(`!There is nothing to pay for ${TIER_LABELS[tier]} now.`);
     if (form.get("cents") !== String(quote.cents) || form.get("currency") !== quote.currency) {
       return back(
-        "!The price changed since the page was opened (a month began, your country changed, or a payment went through). Check it and try again.",
+        "!The price changed since the page was opened (a month began, your currency changed, or a payment went through). Check it and try again.",
       );
     }
     if (paymentsPerUser.retryAfter(cur.user.id) > 0)
@@ -1011,6 +1013,29 @@ export function createApp(cfg: AppConfig) {
       console.log(`${cur.user.username} set their country to ${country}`);
     }
     setFlash(cur.session, `Your country is ${countryName(country)}.`);
+    redirect(ctx.res, back);
+  }
+
+  async function postAccountCurrency(ctx: Ctx): Promise<void> {
+    const got = await signedInForm(ctx);
+    if (!got) return;
+    const { cur, form } = got;
+    const back = form.get("back") === "/draupnir" ? "/draupnir" : "/account";
+    const currency = form.get("currency");
+    if (!isCurrency(currency)) {
+      if (back === "/account") {
+        return showAccount(ctx, cur, 400, {
+          error: { section: "currency", message: "Choose reais or US dollars." },
+        });
+      }
+      setFlash(cur.session, "!Choose reais or US dollars.");
+      return redirect(ctx.res, back);
+    }
+    if (currency !== cur.user.currency) {
+      users.setCurrency(cur.user.id, currency);
+      console.log(`${cur.user.username} chose to pay in ${currency}`);
+    }
+    setFlash(cur.session, `You pay in ${CURRENCY_LABELS[currency]}.`);
     redirect(ctx.res, back);
   }
 
@@ -1334,6 +1359,7 @@ export function createApp(cfg: AppConfig) {
     "/account/name": postAccountName,
     "/account/email": postAccountEmail,
     "/account/country": postAccountCountry,
+    "/account/currency": postAccountCurrency,
     "/account/password": postAccountPassword,
     "/account/sessions/end": postEndSession,
     "/account/sessions/end-others": postEndOtherSessions,

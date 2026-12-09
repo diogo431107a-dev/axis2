@@ -74,14 +74,16 @@ The command works on the database directly, as the service's own user. It is als
 
 Draupnir (`/draupnir`) is where users pay for Tier 1, Tier 2 or Tier 3 a month, through PayPal. There is no annual plan, and nothing is ever charged automatically.
 
-| Plan   | In Brazil | Everywhere else |
-| ------ | --------- | --------------- |
-| Tier 1 | R$ 30     | US$ 5           |
-| Tier 2 | R$ 60     | US$ 10          |
-| Tier 3 | R$ 90     | US$ 15          |
+| Plan   | In reais | In US dollars |
+| ------ | -------- | ------------- |
+| Tier 1 | R$ 30    | US$ 5         |
+| Tier 2 | R$ 60    | US$ 10        |
+| Tier 3 | R$ 90    | US$ 15        |
 
-- **The user's country picks the currency.** The shop's PayPal account is Brazilian. PayPal refuses a payment in another currency between two Brazilian accounts: in the sandbox, a Brazilian buyer couldn't pay in dollars, while a US buyer could. As far as we know, PayPal takes reais only from Brazilian accounts. So PayPal itself refuses the wrong currency, and a wrong country can't buy a cheaper price. The prices are `PRICES` in `server/billing.ts`.
-- **The country** is asked when registering, and when an admin creates a user. Anyone can change theirs on the Account page. Accounts made before this (and admins made with the server command) have none: Draupnir asks for it before their first payment. It is kept only in Heimdall 2's database and is never given to the modules.
+- **Each user chooses their currency**, on Draupnir or the Account page, and can change it at any time. It is the currency of the PayPal account they pay with, which has nothing to do with where they live: someone in China may pay in dollars, someone in Thailand with a Brazilian account in reais. Draupnir shows only that currency's prices, and asks for it before the first payment.
+- **Why two currencies:** the shop's PayPal account is Brazilian. PayPal refuses a payment in another currency between two Brazilian accounts: in the sandbox, a Brazilian buyer couldn't pay in dollars, while a US buyer could. As far as we know, PayPal takes reais only from Brazilian accounts. So PayPal itself refuses the wrong currency, and choosing one can't buy a cheaper price. The prices are `PRICES` in `server/billing.ts`.
+- **The country** is a separate thing, kept for later (taxes, for example), and decides nothing today. It is asked when registering and when an admin creates a user. Anyone can change theirs on the Account page. Accounts made before this (and admins made with the server command) have none, so Draupnir asks for it before their first payment.
+- Country and currency are kept only in Heimdall 2's database and are never given to the modules.
 
 - **Each payment covers a calendar month**, at the full price. One made after the 20th covers the next month too.
 - **Moving up** costs the difference, for every month already paid. Moving down refunds nothing: the user chooses the lower plan when they pay the next month.
