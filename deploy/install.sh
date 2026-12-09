@@ -181,6 +181,19 @@ if [[ $MODULE == heimdall2 ]]; then
   fi
 fi
 
+# Heimdall 2's PayPal settings for Draupnir (mode, client_id, client_secret): put there by hand,
+# never replaced. An empty one stands in until then, and payments stay off meanwhile.
+PAYPAL_FILE=$CONF_DIR/heimdall2-paypal.secret
+if [[ $MODULE == heimdall2 ]]; then
+  [[ -e $PAYPAL_FILE ]] || (umask 077 && : >"$PAYPAL_FILE")
+  chown root:root "$PAYPAL_FILE"
+  chmod 600 "$PAYPAL_FILE"
+  if [[ ! -s $PAYPAL_FILE ]]; then
+    echo "    Note: $PAYPAL_FILE is empty, so payments in Draupnir are off."
+    echo "    See \"Payments (Draupnir)\" in Heimdall 2's README."
+  fi
+fi
+
 # A module of Bifrost: its entry for Heimdall 2, from modules.conf and its package.json's
 # "axis2" field ({ "name", "what", "about" }). Heimdall 2 reads them when it starts.
 modules_changed=""
