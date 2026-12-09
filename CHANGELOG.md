@@ -2,6 +2,11 @@
 
 Each module has its own changelog in its folder. This file lists the releases of Axis 2 as a whole, with every module's version at the time.
 
+## 0.0.35 — 2026-12-09
+
+- **Angel Saga** joins Axis 2: Habits Saga from Axis 1 (4.2.0), the same habit tracker game, renamed after its Angels. It is in the Tier 1 plan, signs in with Heimdall 2 and starts with no heroes; Habits Saga keeps running in Axis 1. See Angel Saga's changelog.
+- Modules: Heimdall 2 0.0.18, Atman 0.0.10, Angel Saga 0.0.2.
+
 ## 0.0.31 — 2026-12-08
 
 - Atman: your tier is shown next to your name, and clicking **Atman GTD** shows Atman's version and Axis 2's. See Atman's changelog.
