@@ -14,13 +14,23 @@ export const PAID_TIERS = ["1", "2", "3"] as const;
 export type PaidTier = (typeof PAID_TIERS)[number];
 
 /**
- * Plans are charged in Brazilian reais: PayPal refuses a payment in another currency between two
- * Brazilian accounts, and the shop's account is Brazilian.
+ * Users in Brazil pay in reais, everyone else in US dollars. The shop's PayPal account is Brazilian:
+ * PayPal refuses a payment in another currency between two Brazilian accounts, and takes reais only
+ * from Brazilian ones.
  */
-export const CURRENCY = "BRL";
+export const CURRENCIES = ["BRL", "USD"] as const;
+export type Currency = (typeof CURRENCIES)[number];
 
-/** Centavos a month. */
-export const PRICES: Readonly<Record<PaidTier, number>> = { "1": 3000, "2": 6000, "3": 9000 };
+/** Hundredths of the currency a month. */
+export const PRICES: Readonly<Record<Currency, Readonly<Record<PaidTier, number>>>> = {
+  BRL: { "1": 3000, "2": 6000, "3": 9000 },
+  USD: { "1": 500, "2": 1000, "3": 1500 },
+};
+
+/** The currency a user of this country pays in. */
+export function currencyFor(country: string): Currency {
+  return country === "BR" ? "BRL" : "USD";
+}
 
 /** A month's tier lasts until the end of this day of the next month. */
 export const GRACE_DAYS = 5;
@@ -90,9 +100,11 @@ export function deadline(month: Month): string {
   });
 }
 
-/** "R$ 60,00" (or "US$ 10,00" for a payment made in dollars). */
-export function money(cents: number, currency: string = CURRENCY): string {
-  return new Intl.NumberFormat("pt-BR", { style: "currency", currency }).format(cents / 100);
+/** "R$ 60,00" the Brazilian way, "US$10.00" the American way. */
+export function money(cents: number, currency: string): string {
+  if (currency === "BRL") return new Intl.NumberFormat("pt-BR", { style: "currency", currency }).format(cents / 100);
+  const amount = new Intl.NumberFormat("en-US", { style: "currency", currency }).format(cents / 100);
+  return currency === "USD" ? `US${amount}` : amount;
 }
 
 /** How a time zone is named on the pages. */
@@ -110,6 +122,7 @@ export interface QuoteLine {
 /** What paying for `tier` now would cost, month by month. No lines: nothing to pay. */
 export interface Quote {
   tier: PaidTier;
+  currency: Currency;
   lines: QuoteLine[];
   cents: number;
 }
@@ -221,16 +234,17 @@ export class Billing {
     return new Map(rows.map((r) => [r.user_id, { month: r.month, tier: r.tier }]));
   }
 
-  quote(userId: string, tier: PaidTier): Quote {
+  quote(userId: string, tier: PaidTier, currency: Currency): Quote {
+    const prices = PRICES[currency];
     const { month, day } = this.today();
     const months = day > PAY_AHEAD_AFTER_DAY ? [month, addMonths(month, 1)] : [month];
     const lines: QuoteLine[] = [];
     for (const m of months) {
       const from = this.tierFor(userId, m);
       if (rank(from) >= rank(tier)) continue;
-      lines.push({ month: m, from, cents: PRICES[tier] - (from ? PRICES[from] : 0) });
+      lines.push({ month: m, from, cents: prices[tier] - (from ? prices[from] : 0) });
     }
-    return { tier, lines, cents: lines.reduce((sum, l) => sum + l.cents, 0) };
+    return { tier, currency, lines, cents: lines.reduce((sum, l) => sum + l.cents, 0) };
   }
 
   /** Records a payment about to be made, before PayPal hears of it. */
@@ -241,7 +255,7 @@ export class Billing {
       tier: quote.tier,
       months: quote.lines.map((l) => l.month),
       cents: quote.cents,
-      currency: CURRENCY,
+      currency: quote.currency,
       paypalOrderId: null,
       status: "pending",
       createdAt: this.clock(),

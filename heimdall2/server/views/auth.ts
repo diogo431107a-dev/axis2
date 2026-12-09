@@ -1,7 +1,7 @@
 // Pages for signed-out visitors: sign in, register, confirm the email, forgotten password.
 import { html, type Html } from "../html.ts";
 import { PASSWORD_MIN, type User } from "../users.ts";
-import { alert, layout, signOutButton, type PageContext } from "./layout.ts";
+import { alert, countrySelect, layout, signOutButton, type PageContext } from "./layout.ts";
 
 const nextField = (next: string | undefined) => (next ? html`<input type="hidden" name="next" value="${next}" />` : "");
 
@@ -93,6 +93,7 @@ export interface RegisterValues {
   username?: string;
   name?: string;
   email?: string;
+  country?: string;
 }
 
 export function registerPage(ctx: PageContext, o: { error?: string; values?: RegisterValues; next?: string }): Html {
@@ -133,6 +134,9 @@ export function registerPage(ctx: PageContext, o: { error?: string; values?: Reg
           value="${v.email ?? ""}"
         />
         <p class="hint">We send a link to confirm it. It's also how you reset a forgotten password.</p>
+        <label for="country">Country</label>
+        ${countrySelect("country", v.country)}
+        <p class="hint">Sets the currency of paid plans: reais in Brazil, US dollars everywhere else.</p>
         <label for="password">Password</label>
         <input
           id="password"

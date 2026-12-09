@@ -1,7 +1,17 @@
 // The small parts on their own: escaping, passwords, limits, tiers, module entries, billing dates, PayPal.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DEFAULT_TIME_ZONE, addMonths, billingDay, checkTimeZone, deadline, money, monthName } from "./billing.ts";
+import {
+  DEFAULT_TIME_ZONE,
+  addMonths,
+  billingDay,
+  checkTimeZone,
+  currencyFor,
+  deadline,
+  money,
+  monthName,
+} from "./billing.ts";
+import { COUNTRIES, COUNTRY_CODES, countryName, isCountry } from "./countries.ts";
 import { html, raw } from "./html.ts";
 import { smtpSettingsFromEnv } from "./mail.ts";
 import { parseModule } from "./modules.ts";
@@ -118,8 +128,11 @@ test("billing months are counted in São Paulo time, and roll over the year", ()
   assert.equal(addMonths("2027-01", -1), "2026-12");
   assert.equal(monthName("2027-01"), "January 2027");
   assert.equal(deadline("2027-01"), "January 5, 2027");
-  assert.equal(money(9000), "R$\u00a090,00");
-  assert.equal(money(1000, "USD"), "US$\u00a010,00");
+  assert.equal(money(9000, "BRL"), "R$\u00a090,00");
+  assert.equal(money(1000, "USD"), "US$10.00");
+  assert.equal(currencyFor("BR"), "BRL");
+  assert.equal(currencyFor("US"), "USD");
+  assert.equal(currencyFor("PT"), "USD");
   assert.throws(() => checkTimeZone("Mars/Olympus"), RangeError);
 });
 
@@ -209,4 +222,15 @@ test("what an order says about the money", () => {
   });
   assert.deepEqual(readOrder(withCapture("PENDING")), { state: "waiting", for: "clearing" });
   assert.deepEqual(readOrder(withCapture("DECLINED")), { state: "failed", reason: "capture DECLINED" });
+});
+
+test("the country list: every code named, none twice, Brazil first", () => {
+  assert.equal(new Set(COUNTRY_CODES).size, COUNTRY_CODES.length);
+  for (const code of COUNTRY_CODES) assert.notEqual(countryName(code), code, code);
+  assert.equal(countryName("BR"), "Brazil");
+  assert.deepEqual(COUNTRIES[0], ["BR", "Brazil"]);
+  assert.equal(COUNTRIES.length, COUNTRY_CODES.length);
+  assert.ok(isCountry("US"));
+  assert.ok(!isCountry("ZZ"));
+  assert.ok(!isCountry("br"));
 });

@@ -72,9 +72,16 @@ The command works on the database directly, as the service's own user. It is als
 
 ## Payments (Draupnir)
 
-Draupnir (`/draupnir`) is where users pay for Tier 1 (R$ 30), Tier 2 (R$ 60) or Tier 3 (R$ 90) a month, through PayPal. There is no annual plan, and nothing is ever charged automatically.
+Draupnir (`/draupnir`) is where users pay for Tier 1, Tier 2 or Tier 3 a month, through PayPal. There is no annual plan, and nothing is ever charged automatically.
 
-- **Prices are in Brazilian reais.** PayPal refuses a payment in another currency between two Brazilian accounts (a sandbox test in US dollars from a Brazilian buyer was refused, from a US buyer accepted), and the shop's PayPal account is Brazilian. As far as we know, PayPal takes reais only from Brazilian accounts, so buyers abroad can't pay yet; that would need a second price list in dollars. The prices are `PRICES` in `server/billing.ts`.
+| Plan   | In Brazil | Everywhere else |
+| ------ | --------- | --------------- |
+| Tier 1 | R$ 30     | US$ 5           |
+| Tier 2 | R$ 60     | US$ 10          |
+| Tier 3 | R$ 90     | US$ 15          |
+
+- **The user's country picks the currency.** The shop's PayPal account is Brazilian. PayPal refuses a payment in another currency between two Brazilian accounts: in the sandbox, a Brazilian buyer couldn't pay in dollars, while a US buyer could. As far as we know, PayPal takes reais only from Brazilian accounts. So PayPal itself refuses the wrong currency, and a wrong country can't buy a cheaper price. The prices are `PRICES` in `server/billing.ts`.
+- **The country** is asked when registering, and when an admin creates a user. Anyone can change theirs on the Account page. Accounts made before this (and admins made with the server command) have none: Draupnir asks for it before their first payment. It is kept only in Heimdall 2's database and is never given to the modules.
 
 - **Each payment covers a calendar month**, at the full price. One made after the 20th covers the next month too.
 - **Moving up** costs the difference, for every month already paid. Moving down refunds nothing: the user chooses the lower plan when they pay the next month.
