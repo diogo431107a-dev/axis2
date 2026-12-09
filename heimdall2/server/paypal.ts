@@ -21,6 +21,8 @@ export interface OrderRequest {
   /** Our payment's id, kept by PayPal as the order's custom_id. */
   paymentId: string;
   cents: number;
+  /** ISO code, e.g. BRL. */
+  currency: string;
   description: string;
   returnUrl: string;
   cancelUrl: string;
@@ -152,7 +154,7 @@ export function payPalClient(settings: PayPalSettings, fetchImpl: typeof fetch =
             {
               custom_id: o.paymentId,
               description: o.description.slice(0, 127),
-              amount: { currency_code: "USD", value: (o.cents / 100).toFixed(2) },
+              amount: { currency_code: o.currency, value: (o.cents / 100).toFixed(2) },
             },
           ],
           payment_source: {

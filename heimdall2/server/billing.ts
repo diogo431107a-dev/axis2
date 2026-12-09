@@ -13,8 +13,14 @@ import { transaction } from "./db.ts";
 export const PAID_TIERS = ["1", "2", "3"] as const;
 export type PaidTier = (typeof PAID_TIERS)[number];
 
-/** US cents a month. */
-export const PRICES: Readonly<Record<PaidTier, number>> = { "1": 500, "2": 1000, "3": 1500 };
+/**
+ * Plans are charged in Brazilian reais: PayPal refuses a payment in another currency between two
+ * Brazilian accounts, and the shop's account is Brazilian.
+ */
+export const CURRENCY = "BRL";
+
+/** Centavos a month. */
+export const PRICES: Readonly<Record<PaidTier, number>> = { "1": 3000, "2": 6000, "3": 9000 };
 
 /** A month's tier lasts until the end of this day of the next month. */
 export const GRACE_DAYS = 5;
@@ -84,9 +90,9 @@ export function deadline(month: Month): string {
   });
 }
 
-/** "$10.00". */
-export function dollars(cents: number): string {
-  return `$${(cents / 100).toFixed(2)}`;
+/** "R$ 60,00" (or "US$ 10,00" for a payment made in dollars). */
+export function money(cents: number, currency: string = CURRENCY): string {
+  return new Intl.NumberFormat("pt-BR", { style: "currency", currency }).format(cents / 100);
 }
 
 /** How a time zone is named on the pages. */
@@ -127,6 +133,7 @@ export interface Payment {
   tier: PaidTier;
   months: Month[];
   cents: number;
+  currency: string;
   paypalOrderId: string | null;
   status: PaymentStatus;
   createdAt: number;
@@ -139,6 +146,7 @@ interface PaymentRow {
   tier: PaidTier;
   months: string;
   amount_cents: number;
+  currency: string;
   paypal_order_id: string | null;
   status: PaymentStatus;
   created_at: number;
@@ -151,6 +159,7 @@ const toPayment = (r: PaymentRow): Payment => ({
   tier: r.tier,
   months: JSON.parse(r.months) as Month[],
   cents: r.amount_cents,
+  currency: r.currency,
   paypalOrderId: r.paypal_order_id,
   status: r.status,
   createdAt: r.created_at,
@@ -232,6 +241,7 @@ export class Billing {
       tier: quote.tier,
       months: quote.lines.map((l) => l.month),
       cents: quote.cents,
+      currency: CURRENCY,
       paypalOrderId: null,
       status: "pending",
       createdAt: this.clock(),
@@ -239,10 +249,18 @@ export class Billing {
     };
     this.db
       .prepare(
-        `INSERT INTO payments (id, user_id, tier, months, amount_cents, status, created_at)
-         VALUES (?, ?, ?, ?, ?, 'pending', ?)`,
+        `INSERT INTO payments (id, user_id, tier, months, amount_cents, currency, status, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)`,
       )
-      .run(payment.id, userId, payment.tier, JSON.stringify(payment.months), payment.cents, payment.createdAt);
+      .run(
+        payment.id,
+        userId,
+        payment.tier,
+        JSON.stringify(payment.months),
+        payment.cents,
+        payment.currency,
+        payment.createdAt,
+      );
     return payment;
   }
 

@@ -48,7 +48,7 @@ export class FakePayPal implements PayPal {
     if (!o) return { state: "failed", reason: "RESOURCE_NOT_FOUND" };
     if (!o.approved) return { state: "waiting", for: "approval" };
     o.captured = true;
-    return { state: "completed", cents: o.takeCents ?? o.cents, currency: "USD" };
+    return { state: "completed", cents: o.takeCents ?? o.cents, currency: o.currency };
   }
 }
 

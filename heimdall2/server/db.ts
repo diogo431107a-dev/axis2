@@ -101,7 +101,7 @@ const migrations: ((db: DatabaseSync) => void)[] = [
         user_id         TEXT NOT NULL,
         tier            TEXT NOT NULL CHECK (tier IN ('1', '2', '3')),
         months          TEXT NOT NULL,              -- JSON list of 'YYYY-MM' it pays for
-        amount_cents    INTEGER NOT NULL,           -- in US cents
+        amount_cents    INTEGER NOT NULL,           -- hundredths of the currency (column added in v4)
         paypal_order_id TEXT UNIQUE,                -- NULL until PayPal made the order
         status          TEXT NOT NULL CHECK (status IN ('pending', 'captured', 'expired', 'failed')),
         created_at      INTEGER NOT NULL,
@@ -118,6 +118,10 @@ const migrations: ((db: DatabaseSync) => void)[] = [
         PRIMARY KEY (user_id, month)
       );
     `);
+  },
+  // v4: plans are charged in reais. Payments made before this were in US dollars.
+  (db) => {
+    db.exec(`ALTER TABLE payments ADD COLUMN currency TEXT NOT NULL DEFAULT 'USD';`);
   },
 ];
 

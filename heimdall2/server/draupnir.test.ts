@@ -57,8 +57,8 @@ describe("Draupnir", () => {
     let b = await signedIn("pia");
     assert.equal(await studio(b), 403);
     const page = (await b.get("/draupnir")).text;
-    assert.match(page, /Pay \$10\.00 with PayPal/);
-    assert.match(page, /December 2026: \$10\.00/);
+    assert.match(page, /Pay R\$\s60,00 with PayPal/);
+    assert.match(page, /December 2026: R\$\s60,00/);
     assert.match((await b.get("/upgrade")).text, /Pay for a plan in Draupnir/);
 
     const after = await pay(b, "2");
@@ -96,15 +96,15 @@ describe("Draupnir", () => {
     t.setTime(sp(2026, 12, 22));
     const id = await t.makeUser("quin", PASSWORD);
     const b = await signedIn("quin");
-    assert.match((await b.get("/draupnir")).text, /Pay \$10\.00 with PayPal/); // Tier 1: two months of $5
+    assert.match((await b.get("/draupnir")).text, /Pay R\$\s60,00 with PayPal/); // Tier 1: two months of R$ 30
     await pay(b, "1");
     assert.equal(t.app.billing.tierFor(id, "2026-12"), "1");
     assert.equal(t.app.billing.tierFor(id, "2027-01"), "1");
 
     const page = (await b.get("/draupnir")).text;
-    assert.match(page, /December 2026: \$5\.00 \(the difference from Tier 1\)/);
-    assert.match(page, /January 2027: \$5\.00 \(the difference from Tier 1\)/);
-    assert.match(page, /Pay \$20\.00 with PayPal/); // Tier 3: $10 more for each month
+    assert.match(page, /December 2026: R\$\s30,00 \(the difference from Tier 1\)/);
+    assert.match(page, /January 2027: R\$\s30,00 \(the difference from Tier 1\)/);
+    assert.match(page, /Pay R\$\s120,00 with PayPal/); // Tier 3: R$ 60 more for each month
     await pay(b, "2");
     assert.equal(t.app.billing.tierFor(id, "2027-01"), "2");
     assert.equal(await studio(b), 200);
@@ -187,7 +187,7 @@ describe("Draupnir", () => {
 
     t.paypal!.down = true;
     try {
-      const r = await b.post("/draupnir/pay", { csrf, tier: "1", cents: "500" });
+      const r = await b.post("/draupnir/pay", { csrf, tier: "1", cents: "3000" });
       assert.equal(r.location, "/draupnir");
       assert.match((await b.get("/draupnir")).text, /PayPal didn(’|'|&#39;)t answer\. Nothing was charged/);
     } finally {
@@ -238,7 +238,7 @@ describe("Draupnir without PayPal", () => {
     assert.doesNotMatch(page, /\/draupnir\/pay/);
     assert.match((await b.get("/upgrade")).text, /Plans are changed by an admin for now/);
     const csrf = await b.csrf("/draupnir");
-    await b.post("/draupnir/pay", { csrf, tier: "1", cents: "500" });
+    await b.post("/draupnir/pay", { csrf, tier: "1", cents: "3000" });
     assert.match((await b.get("/draupnir")).text, /Payments aren(’|'|&#39;)t open yet/);
   });
 });
