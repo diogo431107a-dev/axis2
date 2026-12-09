@@ -212,6 +212,14 @@ header {
   letter-spacing: -0.02em;
   white-space: nowrap;
   margin-right: 6px;
+  border: 0;
+  border-radius: 8px;
+  padding: 0;
+  background: none;
+  line-height: inherit;
+}
+.brand:hover {
+  opacity: 0.8;
 }
 .brand span {
   font-weight: 500;
@@ -1001,6 +1009,63 @@ kbd {
 }
 .who:hover {
   background: rgba(255, 255, 255, 0.3);
+}
+/* The user's plan, from Heimdall 2, next to their name. */
+.who .tier {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.95);
+  color: var(--ws);
+  font-size: 12px;
+  font-weight: 700;
+  vertical-align: 1px;
+  transition: color 0.25s;
+}
+/* The About box, opened by the app name as in every Axis module. */
+.about {
+  width: min(360px, calc(100vw - 32px));
+  padding: 16px 22px 22px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+}
+.about::backdrop {
+  background: rgba(0, 0, 0, 0.35);
+}
+.about-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.about h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.about p {
+  margin: 4px 0 0;
+  color: var(--mute);
+  font-size: 14px;
+}
+.about dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 24px;
+  margin: 14px 0 0;
+}
+.about dt {
+  color: var(--mute);
+}
+.about dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.about .small {
+  margin-top: 12px;
+  font-size: 12px;
 }
 .banner {
   display: none;

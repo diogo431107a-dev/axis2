@@ -17,7 +17,7 @@
     "public"
   ],
   "scripts": {
-    "build": "tsc -b",
+    "build": "tsc -b && node server/write-versions.ts",
     "typecheck": "tsc -b",
     "test": "node --conditions=development --test \"server/**/*.test.ts\"",
     "start": "node dist/server/index.js",

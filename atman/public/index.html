@@ -10,7 +10,7 @@
   <body>
     <header>
       <div class="top">
-        <span class="brand">Atman <span>GTD</span></span>
+        <button type="button" class="brand" popovertarget="about" title="About Atman">Atman <span>GTD</span></button>
         <form class="cap" id="cap">
           <input
             id="capIn"
@@ -30,7 +30,9 @@
           ></textarea>
         </form>
         <span class="hint">Switch workspace: Alt + 1, 2, 3</span>
-        <a class="who" id="who" href="#" title="Your account and the other Axis apps" hidden></a>
+        <a class="who" id="who" href="#" title="Your account and the other Axis apps" hidden
+          ><span id="whoName"></span><span class="tier" id="whoTier" hidden></span
+        ></a>
       </div>
       <div class="tabs" id="tabs"></div>
     </header>
@@ -38,6 +40,20 @@
     <div class="app">
       <nav id="nav" aria-label="Lists"></nav>
       <main id="main"><p class="loading">Loading your system…</p></main>
+    </div>
+    <div id="about" class="about" popover>
+      <div class="about-head">
+        <h2>About Atman</h2>
+        <button type="button" class="x" popovertarget="about" popovertargetaction="hide" aria-label="Close">×</button>
+      </div>
+      <p>Getting Things Done: capture, clarify, organize, reflect and engage, in one trusted system.</p>
+      <dl>
+        <dt>Version</dt>
+        <dd id="verModule">…</dd>
+        <dt>Axis 2</dt>
+        <dd id="verSuite">…</dd>
+      </dl>
+      <p class="small" id="verDev" hidden>Development: these are the numbers of the last release.</p>
     </div>
     <div class="toast" id="toast"><span id="toastMsg"></span><button id="undo">Undo</button></div>
   </body>

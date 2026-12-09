@@ -1895,7 +1895,12 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
     try {
       me = await fetchMe();
       const who = $("#who");
-      who.textContent = me.name;
+      $("#whoName").textContent = me.name;
+      // The plan Heimdall 2 has the user on, for showing only (an older Heimdall 2 doesn't say).
+      if (me.tierLabel) {
+        $("#whoTier").textContent = me.tierLabel;
+        $("#whoTier").hidden = false;
+      }
       who.href = me.accountUrl;
       who.hidden = false;
       const cur = await apiFetch("/api/state");
@@ -1913,4 +1918,15 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
     }
   };
   start();
+  // The About box, opened by the app name as in every Axis module: Atman's version and Axis 2's.
+  fetch("/versions.json")
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+    .then((v) => {
+      $("#verModule").textContent = v.module;
+      $("#verSuite").textContent = v.suite;
+      $("#verDev").hidden = !v.dev;
+    })
+    .catch(() => {
+      $("#verModule").textContent = $("#verSuite").textContent = "unknown";
+    });
 }
