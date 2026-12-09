@@ -556,6 +556,28 @@ describe("Bifrost and plans", () => {
     assert.equal((await b.get("/bifrost/go/secret")).status, 404);
   });
 
+  test("Bifrost and the plans have the snowy plains look, Christmassy in December", async () => {
+    const local = await startApp();
+    try {
+      await local.makeUser("yul", PASSWORD, "free");
+      const b = local.browser();
+      await b.signIn("yul", PASSWORD);
+      assert.match(
+        (await b.get("/bifrost")).text,
+        /<body class="bifrost christmas">/,
+        "the test clock starts on 5 December",
+      );
+      assert.match((await b.get("/upgrade")).text, /<body class="bifrost christmas">/);
+      assert.doesNotMatch((await b.get("/")).text, /class="bifrost/);
+      local.advance(40 * 24 * HOUR);
+      const later = local.browser();
+      await later.signIn("yul", PASSWORD);
+      assert.match((await later.get("/bifrost")).text, /<body class="bifrost">/, "14 January");
+    } finally {
+      await local.close();
+    }
+  });
+
   test("next= sends a signed-in user to a module, or to the plans if their tier doesn't open it", async () => {
     await t.makeUser("wes", PASSWORD, "free");
     const b = t.browser();

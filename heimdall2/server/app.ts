@@ -28,6 +28,7 @@ import {
   type RegisterValues,
 } from "./views/auth.ts";
 import * as mails from "./views/emails.ts";
+import { christmasSeason } from "./views/bifrost-look.ts";
 import { appsPage, homePage, upgradePage } from "./views/home.ts";
 import type { PageContext } from "./views/layout.ts";
 
@@ -621,7 +622,7 @@ export function createApp(cfg: AppConfig) {
   function getApps(ctx: Ctx): void {
     const cur = requireUser(ctx);
     if (!cur) return;
-    page(ctx, 200, appsPage(signedInCtx(ctx, cur), cfg.modules, visitCounts(cur.user.id)));
+    page(ctx, 200, appsPage(signedInCtx(ctx, cur), cfg.modules, visitCounts(cur.user.id), christmasSeason(clock())));
   }
 
   function getAppGo(ctx: Ctx, key: string): void {
@@ -640,7 +641,7 @@ export function createApp(cfg: AppConfig) {
     const asked = cfg.modules.get(ctx.url.searchParams.get("module") ?? "");
     // Only a module this user may see is named on the page.
     const wanted = asked && isVisible(cur.user.tier, asked.tier) ? asked : undefined;
-    page(ctx, 200, upgradePage(signedInCtx(ctx, cur), cfg.modules, cfg.supportEmail, wanted));
+    page(ctx, 200, upgradePage(signedInCtx(ctx, cur), cfg.modules, cfg.supportEmail, christmasSeason(clock()), wanted));
   }
 
   // ---- Signed in: the account page ----------------------------------------------------------

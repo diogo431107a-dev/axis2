@@ -1,5 +1,9 @@
 # Heimdall 2 changelog
 
+## Unreleased
+
+- **Bifrost** and the plans page have a look of their own: the rainbow bridge over snowy plains, with snow falling (it stays still if your device is set to reduce motion). From 1 December to 6 January they turn Christmassy, with lit pines, a star on the tallest one, and red and green buttons. Nothing to do by hand.
+
 ## 0.0.9 — 2026-12-06
 
 - **Registration can be opened and closed** with a switch at the top of the admin panel. While it is closed, visitors see "currently not accepting new users" and the sign-in page has no "Create an account" link. Admins can still create users.
