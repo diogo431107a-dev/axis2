@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { LONG_MAX_MS, SHORT_IDLE_MS, SUDO_MS } from "./sessions.ts";
 import { UNCONFIRMED_KEEP_MS } from "./users.ts";
+import { VERSIONS } from "./versions.ts";
 import { linkIn, startApp, type TestApp } from "./test-helpers.ts";
 
 const PASSWORD = "a long test password";
@@ -13,6 +14,17 @@ before(async () => {
   t = await startApp();
 });
 after(() => t.close());
+
+describe("every page", () => {
+  test("the app name opens the About box with both versions, as in every Axis module", async () => {
+    const page = (await t.browser().get("/")).text;
+    assert.match(page, /<button type="button" class="brand" popovertarget="about"/);
+    assert.match(page, /<div id="about" class="about-box" popover>/);
+    assert.match(page, new RegExp(String.raw`<dt>Version</dt>\s*<dd>${VERSIONS.module}</dd>`));
+    assert.match(page, new RegExp(String.raw`<dt>Axis 2</dt>\s*<dd>${VERSIONS.suite}</dd>`));
+    assert.doesNotMatch(page, /<footer>/);
+  });
+});
 
 describe("signing in and out", () => {
   test("a right password signs in; a wrong one doesn't, and says how many tries are left", async () => {

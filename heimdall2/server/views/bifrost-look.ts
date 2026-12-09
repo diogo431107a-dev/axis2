@@ -88,7 +88,7 @@ body.bifrost::before{content:"";position:fixed;inset:0;pointer-events:none;backg
 background-size:240px 240px,300px 300px,280px 280px,200px 200px,320px 320px;
 filter:drop-shadow(0 0 1.5px rgba(70,100,135,.45));animation:snowfall 24s linear infinite}
 @keyframes snowfall{to{background-position:0 240px,0 300px,0 280px,0 200px,0 320px}}
-.bifrost header,.bifrost main,.bifrost footer{position:relative;z-index:1}
+.bifrost header,.bifrost main{position:relative;z-index:1}
 .bifrost header{background:var(--card);border-bottom-color:rgba(255,255,255,.9);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
 box-shadow:0 6px 24px rgba(40,70,100,.1)}
 .bifrost header::after{content:"";position:absolute;inset:0 0 auto 0;height:3px;background:var(--bridge)}
@@ -96,7 +96,8 @@ box-shadow:0 6px 24px rgba(40,70,100,.1)}
 .bifrost .app.locked{border-color:#b9cadb;background:rgba(255,255,255,.5)}
 .bifrost a.app:hover{border-color:var(--accent)}
 .bifrost nav a:hover,.bifrost button.link:hover,.bifrost button.secondary:hover,.bifrost .button.secondary:hover{background:rgba(255,255,255,.7)}
-.bifrost footer{color:var(--muted)}
+.bifrost .about-box{background:#fff;box-shadow:0 20px 60px rgba(40,70,100,.25)}
+.bifrost .about-box::backdrop{background:rgba(40,60,80,.25)}
 /* Christmas: lit pines, a star, red and green. */
 body.bifrost.christmas{--accent:#b3261e;--accent-soft:#e6f2e9;--link:#1f6e3a;
 --bridge:repeating-linear-gradient(135deg,#b3261e 0 12px,#fff 12px 18px,#1f7a3a 18px 30px,#fff 30px 36px);
@@ -104,7 +105,7 @@ background:url("${HILLS_CHRISTMAS}") bottom/100% 42vh no-repeat fixed,linear-gra
 .christmas header::after{height:5px}
 .christmas main a:not(.button):not(.app){color:var(--link)}
 .christmas a.app:hover{border-color:var(--link)}
-.christmas button:not(.secondary):not(.link):hover,.christmas .button:not(.secondary):hover{background:#1f7a3a;filter:none}
+.christmas button:not(.secondary):not(.link):not(.brand):not(.close):hover,.christmas .button:not(.secondary):hover{background:#1f7a3a;filter:none}
 .christmas .badge{color:#1b4d2c}
 body.bifrost.christmas::after{content:"";position:fixed;inset:0;pointer-events:none;
 background-image:radial-gradient(3px 3px at 60px 90px,#fff 60%,transparent 70%),radial-gradient(2px 2px at 170px 30px,#fff 60%,transparent 70%),
