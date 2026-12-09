@@ -2,6 +2,12 @@
 
 Each module has its own changelog in its folder. This file lists the releases of Axis 2 as a whole, with every module's version at the time.
 
+## 0.0.27 — 2026-12-08
+
+- Heimdall 2: Draupnir, where people pay for their plan with PayPal, R$ 30, 60 or 90 a month in reais or US$ 5, 10 or 15 in US dollars, in the currency they choose. A month's plan lasts until the end of the 5th of the next month; after that it ends on its own and nothing is deleted. Everyone now has a country too. See Heimdall 2's changelog.
+- Installer: makes Heimdall 2's PayPal settings file, `/etc/axis2/heimdall2-paypal.secret`, which stays empty (payments off) until it is filled by hand.
+- Modules: Heimdall 2 0.0.15, Atman 0.0.8.
+
 ## 0.0.21 — 2026-12-08
 
 - Heimdall 2: Bifrost and the plans page have a look of their own, the rainbow bridge over snowy plains, turning Christmassy from 1 December to 6 January. See Heimdall 2's changelog.
