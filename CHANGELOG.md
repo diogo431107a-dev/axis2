@@ -2,6 +2,11 @@
 
 Each module has its own changelog in its folder. This file lists the releases of Axis 2 as a whole, with every module's version at the time.
 
+## 0.0.21 — 2026-12-08
+
+- Heimdall 2: Bifrost and the plans page have a look of their own, the rainbow bridge over snowy plains, turning Christmassy from 1 December to 6 January. See Heimdall 2's changelog.
+- Modules: Heimdall 2 0.0.10, Atman 0.0.8.
+
 ## 0.0.19 — 2026-12-08
 
 - Atman: a Trash for deleted items, reference notes and projects; Clarify first asks which workspace an item belongs in; lock a workspace with a PIN; Export / import on a page of its own. See Atman's changelog.

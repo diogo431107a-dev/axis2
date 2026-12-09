@@ -1,6 +1,6 @@
 # Heimdall 2 changelog
 
-## Unreleased
+## 0.0.10 — 2026-12-08
 
 - **Bifrost** and the plans page have a look of their own: the rainbow bridge over snowy plains, with snow falling (it stays still if your device is set to reduce motion). From 1 December to 6 January they turn Christmassy, with lit pines, a star on the tallest one, and red and green buttons. Nothing to do by hand.
 

@@ -1,6 +1,6 @@
 {
   "name": "heimdall2",
-  "version": "0.0.9",
+  "version": "0.0.10",
   "private": true,
   "description": "Heimdall 2, the Axis 2 sign-in service: registration, tiers and the admin panel",
   "type": "module",
