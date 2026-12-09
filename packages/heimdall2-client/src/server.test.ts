@@ -25,7 +25,10 @@ before(async () => {
       whoamiModule = url.searchParams.get("module");
       const cookie = req.headers.cookie ?? "";
       if (cookie.includes("heimdall2_sid=ok"))
-        return json(200, { id: "u-9", username: "ana", name: "Ana", expiresAt: 1 });
+        return json(200, { id: "u-9", username: "ana", name: "Ana", tier: "2", tierLabel: "Tier 2", expiresAt: 1 });
+      // An older Heimdall 2, which doesn't send the tier.
+      if (cookie.includes("heimdall2_sid=old"))
+        return json(200, { id: "u-8", username: "bo", name: "Bo", expiresAt: 1 });
       if (cookie.includes("heimdall2_sid=free")) return json(403, { error: "No access", noAccess: true });
       return json(401, { error: "Not signed in" });
     }
@@ -69,7 +72,14 @@ test("requireUser lets a signed-in user through and names the module", async () 
   });
   assert.equal(passed, true);
   assert.equal(whoamiModule, "calendar");
-  assert.deepEqual(auth.user(req), { id: "u-9", username: "ana", name: "Ana" });
+  assert.deepEqual(auth.user(req), { id: "u-9", username: "ana", name: "Ana", tier: "2", tierLabel: "Tier 2" });
+});
+
+test("requireUser still works with a Heimdall 2 that doesn't send the tier", async () => {
+  const auth = heimdall2Auth({ internalUrl: fakeUrl, module: "calendar" });
+  const req = { headers: { cookie: "heimdall2_sid=old" }, method: "GET" } as unknown as IncomingMessage;
+  await auth.requireUser(req, {} as ServerResponse, () => {});
+  assert.deepEqual(auth.user(req), { id: "u-8", username: "bo", name: "Bo" });
 });
 
 test("requireUser answers 401 with where to sign in, and marks a plan without the module", async () => {

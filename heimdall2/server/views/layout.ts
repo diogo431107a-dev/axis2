@@ -1,4 +1,4 @@
-// The frame every page shares: head, header with the menu, footer with the version.
+// The frame every page shares: head, and the header with the menu and the About box.
 import { CURRENCIES, CURRENCY_LABELS } from "../billing.ts";
 import { COUNTRIES } from "../countries.ts";
 import { html, raw, type Html } from "../html.ts";
@@ -30,6 +30,8 @@ font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 a{color:var(--accent)}
 header{display:flex;align-items:center;gap:20px;padding:12px 24px;background:var(--card);border-bottom:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:10px;color:var(--text);font-weight:650;font-size:17px;text-decoration:none}
+button.brand{padding:2px 6px 2px 2px;margin:-2px -6px -2px -2px;background:none;border:0;border-radius:8px;color:var(--text);font-weight:650}
+button.brand:hover{background:none;filter:none;opacity:.75}
 .logo{width:28px;height:28px}
 nav{display:flex;align-items:center;gap:4px;margin-left:auto;flex-wrap:wrap}
 nav a{padding:6px 10px;border-radius:8px;color:var(--muted);text-decoration:none}
@@ -95,7 +97,16 @@ form.row-actions{flex-wrap:nowrap}
 @media (max-width:600px){.two{grid-template-columns:1fr}header{padding:12px 16px}}
 .scroll{overflow-x:auto}
 details summary{cursor:pointer;color:var(--muted)}
-footer{padding:16px 24px;color:var(--muted);font-size:12px;text-align:center}
+.about-box{width:min(340px,calc(100vw - 32px));padding:18px 22px 22px;background:var(--card);color:var(--text);
+border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.about-box::backdrop{background:rgba(0,0,0,.4)}
+.about-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
+.about-head h2{margin:0}
+.about-box .close{padding:2px 8px;background:none;color:var(--muted);font-size:20px;font-weight:400;line-height:1}
+.about-box .close:hover{background:var(--bg);color:var(--text);filter:none}
+.about-box p{margin:0}
+.about-box .facts{margin-top:14px;font-variant-numeric:tabular-nums}
+.about-box .small{margin-top:12px}
 `;
 
 // Shows every <time datetime> in the reader's own time zone and language.
@@ -136,6 +147,23 @@ export function signOutButton(csrf: string): Html {
   </form>`;
 }
 
+// The app name opens the About box with the versions, as in every module of Axis. A popover needs
+// no script.
+const ABOUT = html`<div id="about" class="about-box" popover>
+  <div class="about-head">
+    <h2>About Heimdall 2</h2>
+    <button type="button" class="close" popovertarget="about" popovertargetaction="hide" aria-label="Close">×</button>
+  </div>
+  <p class="muted">Sign-in, plans and accounts for every Axis 2 app.</p>
+  <dl class="facts">
+    <dt>Version</dt>
+    <dd>${VERSIONS.module}</dd>
+    <dt>Axis 2</dt>
+    <dd>${VERSIONS.suite}</dd>
+  </dl>
+  ${VERSIONS.dev ? html`<p class="muted small">Development: these are the numbers of the last release.</p>` : ""}
+</div>`;
+
 export function layout(
   ctx: PageContext,
   title: string,
@@ -167,7 +195,9 @@ export function layout(
       </head>
       <body ${look ? raw(look === "christmas" ? 'class="bifrost christmas"' : 'class="bifrost"') : ""}>
         <header>
-          <a class="brand" href="/">${raw(LOGO)}<span>Heimdall 2</span></a>
+          <button type="button" class="brand" popovertarget="about" title="About Heimdall 2">
+            ${raw(LOGO)}<span>Heimdall 2</span>
+          </button>
           ${
             user && csrf
               ? html`<nav aria-label="Main">
@@ -178,8 +208,8 @@ export function layout(
               : ""
           }
         </header>
+        ${ABOUT}
         <main class="${narrow ? "narrow" : ""}">${body}</main>
-        <footer>Axis 2 ${VERSIONS.suite} · Heimdall 2 ${VERSIONS.module}${VERSIONS.dev ? " (development)" : ""}</footer>
         <script nonce="${nonce}">
           ${raw(LOCAL_TIMES + script)};
         </script>

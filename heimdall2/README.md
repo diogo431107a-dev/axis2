@@ -150,7 +150,7 @@ sudo systemctl restart axis2-heimdall2
 Modules use [`@axis2/heimdall2-client`](../packages/heimdall2-client/README.md) rather than calling these themselves.
 
 - **`GET /whoami?module=<module>`**, with the browser's `Cookie` header forwarded:
-  - `200 {"id","username","name","expiresAt"}` when someone is signed in and their plan includes the module. Only this answer counts as use of the session.
+  - `200 {"id","username","name","tier","tierLabel","expiresAt"}` when someone is signed in and their plan includes the module. Only this answer counts as use of the session. `tier` is `free`, `1`, `2`, `3` or `admin`, and `tierLabel` how to show it ("Tier 2"). They are for showing: Heimdall 2 alone decides who may open a module.
   - `401` when nobody is signed in.
   - `403 {"error","noAccess":true,"module"}` when their plan doesn't include it, or the module isn't installed.
   - `400` without `module`.

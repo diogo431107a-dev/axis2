@@ -7,6 +7,10 @@ export interface Me {
   id: string;
   username: string;
   name: string;
+  /** The user's plan, for showing: "free", "1", "2", "3" or "admin". Missing with an older Heimdall 2. */
+  tier?: string;
+  /** How to show it: "Free", "Tier 2", "Admin". Missing with an older Heimdall 2. */
+  tierLabel?: string;
   /** Heimdall 2, where the user manages their account and sessions. */
   accountUrl: string;
 }

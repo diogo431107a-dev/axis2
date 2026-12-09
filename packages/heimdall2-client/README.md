@@ -22,13 +22,13 @@ watchDeletedUsers({
 });
 ```
 
-| Export                       | What it does                                                                                                                                                                                                                               |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `requireUser`                | Asks Heimdall 2's `/whoami` about the request's cookie. Answers `401 { error, loginUrl }` if nobody is signed in, `503` if Heimdall 2 can't be reached. If the user's plan doesn't include this module, also `401`, with `noAccess: true`. |
-| `user(req)`                  | The signed-in `{ id, username, name }`, in any handler after `requireUser`. **Store `id`**: the username and name can change.                                                                                                              |
-| `sameOriginWrites`           | Refuses writes from another origin (`403`) and write bodies that aren't JSON (`415`). The cookie reaches every subdomain, so every module needs this.                                                                                      |
-| `me`                         | Handler for `GET /api/me`: `{ id, username, name, accountUrl }`.                                                                                                                                                                           |
-| `watchDeletedUsers(options)` | Asks Heimdall 2 for users deleted since `lastSeq()`, at start and every hour, and calls `onDeleted(ids, seq)`. The only reason a module ever deletes a user's data.                                                                        |
+| Export                       | What it does                                                                                                                                                                                                                                 |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `requireUser`                | Asks Heimdall 2's `/whoami` about the request's cookie. Answers `401 { error, loginUrl }` if nobody is signed in, `503` if Heimdall 2 can't be reached. If the user's plan doesn't include this module, also `401`, with `noAccess: true`.   |
+| `user(req)`                  | The signed-in `{ id, username, name, tier, tierLabel }`, in any handler after `requireUser`. **Store `id`**: the username and name can change. `tier` and `tierLabel` ("Tier 2") are for showing only, and missing with an older Heimdall 2. |
+| `sameOriginWrites`           | Refuses writes from another origin (`403`) and write bodies that aren't JSON (`415`). The cookie reaches every subdomain, so every module needs this.                                                                                        |
+| `me`                         | Handler for `GET /api/me`: `{ id, username, name, tier, tierLabel, accountUrl }`.                                                                                                                                                            |
+| `watchDeletedUsers(options)` | Asks Heimdall 2 for users deleted since `lastSeq()`, at start and every hour, and calls `onDeleted(ids, seq)`. The only reason a module ever deletes a user's data.                                                                          |
 
 The middleware takes Node's own request and response, so it works with Express, Connect or plain `node:http`.
 

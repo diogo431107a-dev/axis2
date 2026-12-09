@@ -10,6 +10,13 @@ export interface Heimdall2User {
   username: string;
   /** Display name. It can change at any time. */
   name: string;
+  /**
+   * The user's plan, for showing: "free", "1", "2", "3" or "admin". Heimdall 2 alone decides what
+   * it opens. Missing when Heimdall 2 is older than this client.
+   */
+  tier?: string;
+  /** How to show the tier: "Free", "Tier 2", "Admin". Missing when Heimdall 2 is older than this client. */
+  tierLabel?: string;
 }
 
 export interface Heimdall2Options {
@@ -80,7 +87,10 @@ export function heimdall2Auth(options: Heimdall2Options = {}) {
       console.error(`Heimdall 2 /whoami answered ${r.status} without a user`);
       return sendJson(res, 503, { error: "Sign-in service unavailable" });
     }
-    users.set(req, { id: body.id, username: body.username, name: body.name });
+    const found: Heimdall2User = { id: body.id, username: body.username, name: body.name };
+    if (typeof body.tier === "string") found.tier = body.tier;
+    if (typeof body.tierLabel === "string") found.tierLabel = body.tierLabel;
+    users.set(req, found);
     next();
   };
 

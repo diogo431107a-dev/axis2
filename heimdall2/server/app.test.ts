@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { LONG_MAX_MS, SHORT_IDLE_MS, SUDO_MS } from "./sessions.ts";
 import { UNCONFIRMED_KEEP_MS } from "./users.ts";
+import { VERSIONS } from "./versions.ts";
 import { linkIn, startApp, type TestApp } from "./test-helpers.ts";
 
 const PASSWORD = "a long test password";
@@ -13,6 +14,17 @@ before(async () => {
   t = await startApp();
 });
 after(() => t.close());
+
+describe("every page", () => {
+  test("the app name opens the About box with both versions, as in every Axis module", async () => {
+    const page = (await t.browser().get("/")).text;
+    assert.match(page, /<button type="button" class="brand" popovertarget="about"/);
+    assert.match(page, /<div id="about" class="about-box" popover>/);
+    assert.match(page, new RegExp(String.raw`<dt>Version</dt>\s*<dd>${VERSIONS.module}</dd>`));
+    assert.match(page, new RegExp(String.raw`<dt>Axis 2</dt>\s*<dd>${VERSIONS.suite}</dd>`));
+    assert.doesNotMatch(page, /<footer>/);
+  });
+});
 
 describe("signing in and out", () => {
   test("a right password signs in; a wrong one doesn't, and says how many tries are left", async () => {
@@ -758,9 +770,18 @@ describe("for the modules", () => {
     await b.signIn("deb", PASSWORD);
     const ok = await b.get("/whoami?module=editor");
     assert.equal(ok.status, 200);
-    const body = JSON.parse(ok.text) as { id: string; username: string; name: string; expiresAt: number };
+    const body = JSON.parse(ok.text) as {
+      id: string;
+      username: string;
+      name: string;
+      tier: string;
+      tierLabel: string;
+      expiresAt: number;
+    };
     assert.equal(body.id, id);
     assert.equal(body.username, "deb");
+    assert.equal(body.tier, "free");
+    assert.equal(body.tierLabel, "Free");
     assert.equal(typeof body.expiresAt, "number");
     const no = await b.get("/whoami?module=studio");
     assert.equal(no.status, 403);

@@ -1,5 +1,10 @@
 # Heimdall 2 changelog
 
+## Unreleased
+
+- **Modules can show your plan.** Heimdall 2 now tells the Axis 2 apps which tier you are on (Free, Tier 1, 2, 3 or Admin), so they can show it next to your name. It still decides alone which apps you may open. Atman is the first to show it.
+- **The version moved.** Click **Heimdall 2** at the top left to see its version and Axis 2's, as in every Axis app. The footer that showed them is gone.
+
 ## 0.0.15 — 2026-12-08
 
 - **Draupnir**, a new page in the menu, is where people pay for their plan with PayPal: Tier 1, 2 and 3 at R$ 30, 60 and 90 a month in reais, or US$ 5, 10 and 15 in US dollars. Each person chooses the currency their PayPal account pays in, on Draupnir or the Account page, wherever they live (a Brazilian PayPal account pays only in reais). Each payment buys the current month, and after the 20th the next one too. Moving up costs only the difference. A month's plan lasts until the end of the 5th of the next month (Brasília time). After that, anyone who hasn't paid is back on Free automatically. Nothing of theirs is deleted, and it all comes back when they pay. The plans page and Home point to Draupnir. The admin panel shows what each user paid for, and payments appear in its list of recent actions. A plan you give in the admin panel still works as before. If someone also pays for a higher one, they get the higher one.

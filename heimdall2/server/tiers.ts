@@ -1,5 +1,5 @@
-// Tiers decide which modules a user may open. Heimdall 2 alone decides it: a module never learns a
-// user's tier, only whether that user may use it (GET /whoami).
+// Tiers decide which modules a user may open. Heimdall 2 alone decides it: GET /whoami tells a
+// module whether the user may use it, and their tier only for showing, never for deciding.
 //
 // Tiers are cumulative: a higher tier opens everything a lower one does. Admin opens every module
 // and is never named to anyone who isn't an admin.
