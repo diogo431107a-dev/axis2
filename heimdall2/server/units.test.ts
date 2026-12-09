@@ -1,9 +1,11 @@
-// The small parts on their own: escaping, passwords, limits, tiers, module entries.
+// The small parts on their own: escaping, passwords, limits, tiers, module entries, billing dates, PayPal.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { DEFAULT_TIME_ZONE, addMonths, billingDay, checkTimeZone, deadline, dollars, monthName } from "./billing.ts";
 import { html, raw } from "./html.ts";
 import { smtpSettingsFromEnv } from "./mail.ts";
 import { parseModule } from "./modules.ts";
+import { parsePayPalSettings, payPalClient, readOrder } from "./paypal.ts";
 import { hashPassword, needsRehash, setPasswordCostForTests, verifyPassword } from "./password.ts";
 import { Limiter } from "./throttle.ts";
 import { canOpen, isVisible, tiersAbove } from "./tiers.ts";
@@ -106,4 +108,103 @@ test("Bifrost's Christmas look runs from 1 December to 6 January", () => {
   assert.equal(christmasSeason(noon(2027, 1, 6)), true);
   assert.equal(christmasSeason(noon(2027, 1, 7)), false);
   assert.equal(christmasSeason(noon(2027, 7, 15)), false);
+});
+
+test("billing months are counted in São Paulo time, and roll over the year", () => {
+  // 23:30 on 31 December in São Paulo is already 1 January in UTC.
+  assert.deepEqual(billingDay(Date.UTC(2027, 0, 1, 2, 30), DEFAULT_TIME_ZONE), { month: "2026-12", day: 31 });
+  assert.deepEqual(billingDay(Date.UTC(2027, 0, 1, 3, 0), DEFAULT_TIME_ZONE), { month: "2027-01", day: 1 });
+  assert.equal(addMonths("2026-12", 1), "2027-01");
+  assert.equal(addMonths("2027-01", -1), "2026-12");
+  assert.equal(monthName("2027-01"), "January 2027");
+  assert.equal(deadline("2027-01"), "January 5, 2027");
+  assert.equal(dollars(1500), "$15.00");
+  assert.throws(() => checkTimeZone("Mars/Olympus"), RangeError);
+});
+
+test("the PayPal settings file: empty is off, wrong is reported, right is read", () => {
+  assert.equal(parsePayPalSettings(""), null);
+  assert.equal(parsePayPalSettings("\n# nothing yet\n"), null);
+  assert.deepEqual(parsePayPalSettings("mode=test\nclient_id=a\nclient_secret=b"), {
+    error: "mode must be sandbox or live",
+  });
+  assert.deepEqual(parsePayPalSettings("mode=live\nclient_id=a"), {
+    error: "client_id and client_secret are both needed",
+  });
+  assert.deepEqual(parsePayPalSettings("mode = sandbox\r\nclient_id = abc\r\nclient_secret = x=y\r\n"), {
+    mode: "sandbox",
+    clientId: "abc",
+    clientSecret: "x=y",
+  });
+});
+
+test("the PayPal client makes an order, sends the buyer to PayPal, and reads a capture made before", async () => {
+  const calls: { url: string; init: RequestInit }[] = [];
+  const answers: Record<string, () => Response> = {
+    "POST /v1/oauth2/token": () => Response.json({ access_token: "TOKEN", expires_in: 3600 }),
+    "POST /v2/checkout/orders": () =>
+      Response.json(
+        {
+          id: "O1",
+          status: "PAYER_ACTION_REQUIRED",
+          links: [
+            { rel: "self", href: "https://api-m.sandbox.paypal.com/v2/checkout/orders/O1" },
+            { rel: "payer-action", href: "https://www.sandbox.paypal.com/checkoutnow?token=O1" },
+          ],
+        },
+        { status: 200 },
+      ),
+    "POST /v2/checkout/orders/O1/capture": () =>
+      Response.json({ name: "UNPROCESSABLE_ENTITY", details: [{ issue: "ORDER_ALREADY_CAPTURED" }] }, { status: 422 }),
+    "GET /v2/checkout/orders/O1": () =>
+      Response.json({
+        id: "O1",
+        status: "COMPLETED",
+        purchase_units: [
+          { payments: { captures: [{ status: "COMPLETED", amount: { currency_code: "USD", value: "10.00" } }] } },
+        ],
+      }),
+  };
+  const fakeFetch = (async (url: string, init: RequestInit) => {
+    calls.push({ url, init });
+    const key = `${init.method} ${new URL(url).pathname}`;
+    const answer = answers[key];
+    if (!answer) throw new Error(`Unexpected ${key}`);
+    return answer();
+  }) as unknown as typeof fetch;
+  const pp = payPalClient({ mode: "sandbox", clientId: "id", clientSecret: "secret" }, fakeFetch);
+  assert.equal(pp.webOrigin, "https://www.sandbox.paypal.com");
+
+  const order = await pp.createOrder({
+    paymentId: "P1",
+    cents: 1000,
+    description: "Axis Tier 2: December 2026",
+    returnUrl: "https://heimdall2.test/draupnir/return",
+    cancelUrl: "https://heimdall2.test/draupnir?cancelled=1",
+  });
+  assert.deepEqual(order, { id: "O1", approveUrl: "https://www.sandbox.paypal.com/checkoutnow?token=O1" });
+  const body = JSON.parse(String(calls[1]!.init.body)) as {
+    intent: string;
+    purchase_units: { custom_id: string; amount: { currency_code: string; value: string } }[];
+  };
+  assert.equal(body.intent, "CAPTURE");
+  assert.deepEqual(body.purchase_units[0]!.amount, { currency_code: "USD", value: "10.00" });
+  assert.equal(body.purchase_units[0]!.custom_id, "P1");
+
+  assert.deepEqual(await pp.capture("O1", "P1"), { state: "completed", cents: 1000, currency: "USD" });
+  // The token was asked for once and used for every call after it.
+  assert.equal(calls.filter((c) => c.url.endsWith("/v1/oauth2/token")).length, 1);
+  const captureHeaders = calls[2]!.init.headers as Record<string, string>;
+  assert.equal(captureHeaders["PayPal-Request-Id"], "capture-P1");
+  assert.equal(captureHeaders.Authorization, "Bearer TOKEN");
+});
+
+test("what an order says about the money", () => {
+  assert.deepEqual(readOrder({ status: "PAYER_ACTION_REQUIRED" }), { state: "waiting", for: "approval" });
+  assert.deepEqual(readOrder({ status: "VOIDED" }), { state: "failed", reason: "order VOIDED" });
+  const withCapture = (status: string) => ({
+    purchase_units: [{ payments: { captures: [{ status, amount: { currency_code: "USD", value: "5.00" } }] } }],
+  });
+  assert.deepEqual(readOrder(withCapture("PENDING")), { state: "waiting", for: "clearing" });
+  assert.deepEqual(readOrder(withCapture("DECLINED")), { state: "failed", reason: "capture DECLINED" });
 });

@@ -1,15 +1,24 @@
 // The main screen, Bifrost and the upgrade page.
+import type { PlanStatus } from "../billing.ts";
 import { html, type Html } from "../html.ts";
 import type { ModuleEntry } from "../modules.ts";
 import { endsAt, type Session } from "../sessions.ts";
 import { TIER_LABELS, canOpen, isVisible, tiersAbove, type Tier } from "../tiers.ts";
 import type { User } from "../users.ts";
+import { paidLine } from "./draupnir.ts";
 import { alert, layout, time, type PageContext } from "./layout.ts";
 
 type SignedIn = PageContext & { user: User; csrf: string };
 
-export function homePage(ctx: SignedIn, session: Session, notice?: string): Html {
+export function homePage(
+  ctx: SignedIn,
+  session: Session,
+  plan: PlanStatus,
+  paymentsOpen: boolean,
+  notice?: string,
+): Html {
   const { user } = ctx;
+  const paid = paidLine(plan);
   return layout(
     { ...ctx, current: "home" },
     "Home",
@@ -22,6 +31,8 @@ export function homePage(ctx: SignedIn, session: Session, notice?: string): Html
           <dd>
             <span class="badge">${TIER_LABELS[user.tier]}</span>
             ${user.tier !== "admin" && tiersAbove(user.tier).length > 0 ? html` · <a href="/upgrade">See other plans</a>` : ""}
+            ${user.tier !== "admin" && (paymentsOpen || plan.latest) ? html` · <a href="/draupnir">Draupnir</a>` : ""}
+            ${paid.value ? html`<br /><span class="small muted">${paid}</span>` : ""}
           </dd>
           <dt>Session</dt>
           <dd>
@@ -95,6 +106,7 @@ export function upgradePage(
   modules: ReadonlyMap<string, ModuleEntry>,
   supportEmail: string,
   christmas: boolean,
+  paymentsOpen: boolean,
   wanted?: ModuleEntry,
 ): Html {
   const tier: Tier = ctx.user.tier;
@@ -124,11 +136,15 @@ export function upgradePage(
                   }
                 </div>`;
             })}
-              <p>
-                Plans are changed by an admin for now. Write to
-                <a href="mailto:${supportEmail}">${supportEmail}</a> from your account's email address and say which
-                plan you'd like.
-              </p>`
+              ${
+                paymentsOpen
+                  ? html`<p><a class="button" href="/draupnir">Pay for a plan in Draupnir</a></p>`
+                  : html`<p>
+                      Plans are changed by an admin for now. Write to
+                      <a href="mailto:${supportEmail}">${supportEmail}</a> from your account's email address and say
+                      which plan you'd like.
+                    </p>`
+              }`
       }
       <p><a href="/bifrost">Back to Bifrost</a></p>`,
     { look: christmas ? "christmas" : "bifrost" },

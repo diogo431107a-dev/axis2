@@ -26,6 +26,10 @@ Environment=COOKIE_SECURE=1
 # one line, root-only. systemd hands a copy to the service as $CREDENTIALS_DIRECTORY/smtp-password.
 # The installer makes it empty if it is missing; while it is empty, mail goes to the journal.
 LoadCredential=smtp-password:/etc/axis2/heimdall2-smtp.password
+# Draupnir's PayPal settings (mode, client_id, client_secret), put there by hand: root-only, handed
+# to the service as $CREDENTIALS_DIRECTORY/paypal. The installer makes it empty if it is missing;
+# while it is empty, payments are off.
+LoadCredential=paypal:/etc/axis2/heimdall2-paypal.secret
 ExecStart=/usr/bin/node /opt/axis2/heimdall2/dist/server/index.js
 Restart=on-failure
 RestartSec=2

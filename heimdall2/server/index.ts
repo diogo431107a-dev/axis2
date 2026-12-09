@@ -4,6 +4,7 @@ import { createApp } from "./app.ts";
 import { openDb } from "./db.ts";
 import { mailerFromEnv } from "./mail.ts";
 import { loadModules } from "./modules.ts";
+import { payPalFromEnv } from "./paypal.ts";
 
 const HOST = process.env.HOST ?? "127.0.0.1";
 const PORT = Number(process.env.PORT ?? 4000);
@@ -19,6 +20,8 @@ const app = createApp({
   modules,
   mailer: mailerFromEnv(),
   supportEmail: process.env.SUPPORT_EMAIL ?? "axis@gansoazul.com.br",
+  paypal: payPalFromEnv(),
+  billingTimeZone: process.env.BILLING_TIME_ZONE?.trim() || undefined,
 });
 
 const server = createServer((req, res) => {

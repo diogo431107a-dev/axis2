@@ -1,5 +1,5 @@
 // Heimdall 2's database: users, their sessions, the links sent by email, the feed of deleted
-// users for the modules, Bifrost's counts and the record of admin actions.
+// users for the modules, Bifrost's counts, the record of admin actions, and Draupnir's payments.
 //
 // One SQLite file in the default rollback-journal mode (no WAL), so a backup is that one file.
 // Every time is a Unix time in milliseconds (INTEGER), compared as numbers.
@@ -90,6 +90,33 @@ const migrations: ((db: DatabaseSync) => void)[] = [
         value TEXT NOT NULL
       );
       INSERT INTO settings (key, value) VALUES ('registration', 'closed');
+    `);
+  },
+  // v3: Draupnir. Payments through PayPal, and the months they paid for.
+  (db) => {
+    db.exec(`
+      -- Every payment started, kept after the account is deleted: it is a record of money received.
+      CREATE TABLE payments (
+        id              TEXT PRIMARY KEY,           -- random; PayPal's custom_id
+        user_id         TEXT NOT NULL,
+        tier            TEXT NOT NULL CHECK (tier IN ('1', '2', '3')),
+        months          TEXT NOT NULL,              -- JSON list of 'YYYY-MM' it pays for
+        amount_cents    INTEGER NOT NULL,           -- in US cents
+        paypal_order_id TEXT UNIQUE,                -- NULL until PayPal made the order
+        status          TEXT NOT NULL CHECK (status IN ('pending', 'captured', 'expired', 'failed')),
+        created_at      INTEGER NOT NULL,
+        captured_at     INTEGER
+      );
+      CREATE INDEX payments_user ON payments (user_id, created_at);
+      CREATE INDEX payments_status ON payments (status);
+
+      -- The tier each user paid for, per calendar month ('YYYY-MM' in the billing time zone).
+      CREATE TABLE paid_months (
+        user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        month   TEXT NOT NULL,
+        tier    TEXT NOT NULL CHECK (tier IN ('1', '2', '3')),
+        PRIMARY KEY (user_id, month)
+      );
     `);
   },
 ];

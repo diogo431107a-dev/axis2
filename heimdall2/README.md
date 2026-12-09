@@ -68,6 +68,36 @@ The command works on the database directly, as the service's own user. It is als
 
 - A module's tier is the `tier` column of its line in `deploy/modules.conf`. Changing it means reinstalling that module; Heimdall 2's code never changes for it.
 - Everyone who registers starts on Free. An admin changes a user's plan in the admin panel. It applies on the user's next request, without signing them out. Lowering a plan deletes nothing: the modules keep the data, and it is there again if the plan is raised.
+- Users can also pay for a plan themselves in **Draupnir** (below). The plan in effect is the higher of the one an admin gave and the one paid for.
+
+## Payments (Draupnir)
+
+Draupnir (`/draupnir`) is where users pay for Tier 1 (5 USD), Tier 2 (10 USD) or Tier 3 (15 USD) a month, through PayPal. There is no annual plan, and nothing is ever charged automatically.
+
+- **Each payment covers a calendar month**, at the full price. One made after the 20th covers the next month too.
+- **Moving up** costs the difference, for every month already paid. Moving down refunds nothing: the user chooses the lower plan when they pay the next month.
+- **A month's plan lasts until the end of the 5th of the next month.** If the next month isn't paid by then, the user is back on the plan an admin gave them (Free for most) on their next request. Nothing is deleted: the modules keep their data, and it is there again once they pay.
+- **Days are counted in Brasília time** (`America/Sao_Paulo`). `BILLING_TIME_ZONE` in `/etc/axis2/heimdall2.env` would change it.
+- **How it works:** Heimdall 2 makes a PayPal order and sends the browser to PayPal. When PayPal sends it back, Heimdall 2 takes the money and records the months. If the browser never comes back, Heimdall 2 asks PayPal every 10 minutes and records it anyway, and gives up on orders not approved within 3 hours. No webhook is needed, so it works on WSL too. Payments that went through, and those that didn't, appear in the admin panel's list of recent actions.
+- **Settings** are in `/etc/axis2/heimdall2-paypal.secret` (root only, 0600), which systemd hands to the service. The installer makes it empty if it is missing; while it is empty, Draupnir says payments aren't open yet and the plans page still says to write to support. In development, `PAYPAL_MODE`, `PAYPAL_CLIENT_ID` and `PAYPAL_CLIENT_SECRET` do the same.
+- **Refunds** are made by hand in PayPal. They don't change the months recorded; change the user's plan in the admin panel if needed.
+
+### Turning on payments (server)
+
+1. Make a PayPal **Business** account, then a REST app in the PayPal developer dashboard (developer.paypal.com → Apps & Credentials). It shows a client ID and a secret, one pair for **Sandbox** (test money) and one for **Live**.
+2. Put them in the settings file:
+
+   ```bash
+   sudo vim /etc/axis2/heimdall2-paypal.secret
+   ```
+
+   ```ini
+   mode=sandbox
+   client_id=<the client ID>
+   client_secret=<the secret>
+   ```
+
+3. `sudo systemctl restart axis2-heimdall2`. The journal says "Payments in Draupnir are on". Try a payment with a sandbox buyer account from the developer dashboard. Then switch to `mode=live` with the live pair, and restart again.
 
 ## Sessions
 

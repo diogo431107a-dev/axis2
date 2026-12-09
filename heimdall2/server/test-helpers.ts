@@ -8,6 +8,7 @@ import { Settings } from "./settings.ts";
 import { MemoryMailer } from "./mail.ts";
 import type { ModuleEntry } from "./modules.ts";
 import { hashPassword, setPasswordCostForTests } from "./password.ts";
+import type { CaptureResult, OrderRequest, PayPal } from "./paypal.ts";
 import type { Tier } from "./tiers.ts";
 
 setPasswordCostForTests(1024);
@@ -17,6 +18,39 @@ export const MODULES: ModuleEntry[] = [
   { key: "studio", name: "Studio", what: "Tier 2 thing", about: "", url: "http://studio.test", tier: "2" },
   { key: "secret", name: "Secret", what: "Admin thing", about: "", url: "http://secret.test", tier: "admin" },
 ];
+
+/** PayPal in memory: orders are approved by the test, the way a buyer would on PayPal's site. */
+export class FakePayPal implements PayPal {
+  readonly webOrigin = "https://www.sandbox.paypal.com";
+  readonly orders = new Map<string, OrderRequest & { approved: boolean; captured: boolean; takeCents?: number }>();
+  /** PayPal can't be reached. */
+  down = false;
+  private next = 1;
+
+  async createOrder(o: OrderRequest): Promise<{ id: string; approveUrl: string }> {
+    if (this.down) throw new Error("PayPal is down");
+    const id = `ORDER${this.next++}`;
+    this.orders.set(id, { ...o, approved: false, captured: false });
+    return { id, approveUrl: `${this.webOrigin}/checkoutnow?token=${id}` };
+  }
+
+  /** The buyer approves on PayPal's site; `takeCents` makes PayPal take another amount. */
+  approve(id: string, takeCents?: number): void {
+    const o = this.orders.get(id);
+    if (!o) throw new Error(`No order ${id}`);
+    o.approved = true;
+    if (takeCents !== undefined) o.takeCents = takeCents;
+  }
+
+  async capture(orderId: string): Promise<CaptureResult> {
+    if (this.down) throw new Error("PayPal is down");
+    const o = this.orders.get(orderId);
+    if (!o) return { state: "failed", reason: "RESOURCE_NOT_FOUND" };
+    if (!o.approved) return { state: "waiting", for: "approval" };
+    o.captured = true;
+    return { state: "completed", cents: o.takeCents ?? o.cents, currency: "USD" };
+  }
+}
 
 export interface Reply {
   status: number;
@@ -85,6 +119,10 @@ export interface TestApp {
   db: ReturnType<typeof openDb>;
   /** Moves the fake clock forward. */
   advance(ms: number): void;
+  /** Sets the fake clock. */
+  setTime(ms: number): void;
+  /** PayPal, when the app was started with it. */
+  paypal: FakePayPal | null;
   browser(): Browser;
   /** A confirmed account, made directly in the database. */
   makeUser(username: string, password: string, tier?: Tier, email?: string): Promise<string>;
@@ -97,8 +135,9 @@ export interface TestApp {
  */
 export async function startApp(
   modules: ModuleEntry[] = MODULES,
-  o: { registration?: "open" | "closed" } = {},
+  o: { registration?: "open" | "closed"; paypal?: boolean } = {},
 ): Promise<TestApp> {
+  const paypal = o.paypal ? new FakePayPal() : null;
   let now = Date.UTC(2026, 11, 5, 12);
   const clock = () => now;
   const db = openDb(":memory:");
@@ -122,6 +161,7 @@ export async function startApp(
     modules: new Map(modules.map((m) => [m.key, m])),
     mailer,
     supportEmail: "axis@example.com",
+    paypal,
     clock,
   });
   return {
@@ -132,6 +172,10 @@ export async function startApp(
     advance: (ms) => {
       now += ms;
     },
+    setTime: (ms) => {
+      now = ms;
+    },
+    paypal,
     browser: () => new Browser(url),
     makeUser: async (username, password, tier = "free", email = `${username}@example.com`) =>
       app.users.create({

@@ -1,4 +1,5 @@
 // The admin panel: every user, and what an admin may change about them.
+import { monthName, type Month, type PaidTier } from "../billing.ts";
 import { html, type Html } from "../html.ts";
 import { PUBLIC_TIERS, TIER_LABELS } from "../tiers.ts";
 import type { User, UserListEntry } from "../users.ts";
@@ -47,6 +48,8 @@ export function adminPage(
     search: string;
     audit: readonly AuditEntry[];
     registrationOpen: boolean;
+    /** The last month each user paid for in Draupnir. */
+    paid: ReadonlyMap<string, { month: Month; tier: PaidTier }>;
     notice?: string | undefined;
     error?: string | undefined;
     values?: NewUserValues | undefined;
@@ -59,6 +62,13 @@ export function adminPage(
     PUBLIC_TIERS.map(
       (t) => html`<option value="${t}" ${t === selected ? html`selected` : ""}>${TIER_LABELS[t]}</option>`,
     );
+
+  const paidNote = (id: string) => {
+    const p = o.paid.get(id);
+    return p
+      ? html`<br /><span class="muted small">Paid ${TIER_LABELS[p.tier]} through ${monthName(p.month)}</span>`
+      : "";
+  };
 
   const row = (u: UserListEntry) => {
     const isAdmin = u.tier === "admin";
@@ -80,6 +90,7 @@ export function adminPage(
                 <button type="submit" class="secondary">Set</button>
               </form>`
         }
+        ${paidNote(u.id)}
       </td>
       <td>${time(u.createdAt)}</td>
       <td>${time(u.lastSeenAt)}</td>
@@ -213,7 +224,7 @@ export function adminPage(
       </section>
 
       <section class="card scroll">
-        <h2>Recent admin actions</h2>
+        <h2>Recent actions and payments</h2>
         ${
           o.audit.length === 0
             ? html`<p class="muted">None yet.</p>`

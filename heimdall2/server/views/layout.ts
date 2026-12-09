@@ -11,7 +11,7 @@ export interface PageContext {
   /** The session's CSRF token, for the sign-out button. */
   csrf?: string | undefined;
   /** Which menu entry is current. */
-  current?: "home" | "bifrost" | "account" | "admin" | undefined;
+  current?: "home" | "bifrost" | "draupnir" | "account" | "admin" | undefined;
 }
 
 const LOGO = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" aria-hidden="true" class="logo"><rect width="32" height="32" rx="8" fill="#0f766e"/><path d="M9 23 16 8l7 15M11.8 17.5h8.4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -150,7 +150,7 @@ export function layout(
             user && csrf
               ? html`<nav aria-label="Main">
                   ${item("home", "/", "Home")} ${item("bifrost", "/bifrost", "Bifrost")}
-                  ${item("account", "/account", "Account")}
+                  ${item("draupnir", "/draupnir", "Draupnir")} ${item("account", "/account", "Account")}
                   ${user.tier === "admin" ? item("admin", "/admin", "Admin panel") : ""} ${signOutButton(csrf)}
                 </nav>`
               : ""
