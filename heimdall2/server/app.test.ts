@@ -758,9 +758,18 @@ describe("for the modules", () => {
     await b.signIn("deb", PASSWORD);
     const ok = await b.get("/whoami?module=editor");
     assert.equal(ok.status, 200);
-    const body = JSON.parse(ok.text) as { id: string; username: string; name: string; expiresAt: number };
+    const body = JSON.parse(ok.text) as {
+      id: string;
+      username: string;
+      name: string;
+      tier: string;
+      tierLabel: string;
+      expiresAt: number;
+    };
     assert.equal(body.id, id);
     assert.equal(body.username, "deb");
+    assert.equal(body.tier, "free");
+    assert.equal(body.tierLabel, "Free");
     assert.equal(typeof body.expiresAt, "number");
     const no = await b.get("/whoami?module=studio");
     assert.equal(no.status, 403);

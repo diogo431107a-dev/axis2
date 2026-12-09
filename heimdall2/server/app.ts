@@ -1301,6 +1301,8 @@ export function createApp(cfg: AppConfig) {
       id: cur.user.id,
       username: cur.user.username,
       name: cur.user.name,
+      tier: cur.user.tier,
+      tierLabel: TIER_LABELS[cur.user.tier],
       expiresAt: endsAt(cur.session),
     });
   }
