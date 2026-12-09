@@ -1,0 +1,29 @@
+# Angel Saga's Caddy site. deploy/install.sh fills in the @PLACEHOLDERS@ and writes it to
+# /etc/caddy/sites.d/axis2-angelsaga.caddy.
+@SITE@ {
+	@TLS@
+	encode zstd gzip
+	header ?X-Content-Type-Options nosniff
+
+	# The API checks every request with Heimdall 2 itself, so Caddy only forwards it. The
+	# installer's /healthz check goes to the service too.
+	handle /api/* {
+		reverse_proxy 127.0.0.1:@PORT@
+	}
+	handle /healthz {
+		reverse_proxy 127.0.0.1:@PORT@
+	}
+
+	# The built game. Unknown paths fall back to index.html.
+	handle {
+		root * @APP_DIR@/dist/web
+		# The game sets colours with style="--c:…" attributes, so styles may be inline; scripts may not.
+		header Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+		header X-Frame-Options DENY
+		header Referrer-Policy same-origin
+		# Vite puts a content hash in every file name under /assets, so they never change.
+		header /assets/* Cache-Control "public, max-age=31536000, immutable"
+		try_files {path} /index.html
+		file_server
+	}
+}

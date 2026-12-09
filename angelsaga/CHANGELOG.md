@@ -1,0 +1,8 @@
+# Angel Saga changelog
+
+## Unreleased
+
+- **Angel Saga joins Axis 2.** It is Habits Saga from Axis 1 (4.2.0), the same game, renamed after its Angels. Players sign in with their Heimdall 2 account, and it is in the **Tier 1** plan: Bifrost, the plans page and Draupnir's Tier 1 card list it. It starts with no heroes; Habits Saga keeps running in Axis 1 as it is.
+- **Your account and plan on the Account page:** your name, your plan, and a link to your Heimdall 2 account.
+- **Deleted users** are forgotten within the hour: their game goes, and their heroes past the first boss stay in the Hall of Fame with no owner, as in Habits Saga.
+- **By hand**, before the first install on the server: a DNS record for `angelsaga.gansoazul.com.br`.
