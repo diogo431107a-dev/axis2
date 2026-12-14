@@ -1,0 +1,8 @@
+{
+  "key": "valkyrie",
+  "name": "Valkyrie",
+  "what": "Kanban boards",
+  "about": "Valkyrie's dev server (pnpm dev): the app on port 5179, its API on 4009.",
+  "url": "http://127.0.0.1:5179",
+  "tier": "1"
+}
