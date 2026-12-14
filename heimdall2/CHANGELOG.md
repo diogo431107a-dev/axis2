@@ -4,6 +4,7 @@
 
 - **Angel Saga in development.** The development server lists Angel Saga (Tier 1) beside Atman, so it can be tried with `pnpm dev`. Nothing changes on a server: the installer tells Heimdall 2 about each module.
 - **The README's plans table** now says the Free plan is for notes, the calendar and contacts (Loggbok, Chronos and Vinr, once they join Axis 2), instead of a text editor, the calendar and email. Only the documentation changes.
+- **Create an account** now tells newcomers the Free plan is for notes, the calendar and contacts, instead of a text editor, the calendar and email.
 
 ## 0.0.18 — 2026-12-08
 
