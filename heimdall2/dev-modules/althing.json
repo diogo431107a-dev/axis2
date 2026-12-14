@@ -1,0 +1,8 @@
+{
+  "key": "althing",
+  "name": "Althing",
+  "what": "Chat",
+  "about": "Althing's dev server (pnpm dev): the app on port 5180, its API on 4015.",
+  "url": "http://127.0.0.1:5180",
+  "tier": "1"
+}
