@@ -1,0 +1,8 @@
+{
+  "key": "valhalla2",
+  "name": "Valhalla 2",
+  "what": "AI companions",
+  "about": "Valhalla 2's dev server (pnpm dev): the app on port 5188, its API on 4016.",
+  "url": "http://127.0.0.1:5188",
+  "tier": "3"
+}
