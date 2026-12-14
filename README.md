@@ -11,6 +11,7 @@ A suite of web modules behind one sign-in. It starts with **Heimdall 2**, the lo
 | [Vinr](vinr/README.md)                                  | Contacts: phones, emails, addresses, birthdays, groups, vCard (Free)                |
 | [Chronos](chronos/README.md)                            | Calendars and events, with .ics import and export (Free)                            |
 | [Yggdrasil](yggdrasil/README.md)                        | An outliner, with files and images (Tier 1)                                         |
+| [Janus](janus/README.md)                                | Passwords and two-factor codes, encrypted on the server (Tier 1)                    |
 | [heimdall2-client](packages/heimdall2-client/README.md) | How a module learns who is signed in (a package, not a service)                     |
 
 Axis 2 is separate from Axis 1 (`../axis-suite`, Heimdall and its modules). Both can run on the same machine: Axis 2 uses its own ports, cookie, folders and service names, all prefixed `axis2-`.
