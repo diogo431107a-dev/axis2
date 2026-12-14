@@ -1,0 +1,11 @@
+# Changelog
+
+What changed in Tyr, newest first. Each version is tagged in git as `tyr-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
+
+## Unreleased
+
+- **Tyr joins Axis 2.** It is Tyr from Axis 1 (0.0.10), the same dossier of people. Users sign in with their Heimdall 2 account, and it is in the **Tier 1** plan. It starts with an empty drawer, and Tyr has no import. Tyr in Axis 1 is switched off when this one is installed.
+- **Your plan** is shown next to your name, which links to your Heimdall 2 account.
+- **Deleted users** are forgotten within the hour: their files, entries, places and incidents are deleted.
+- In development, `pnpm --filter tyr seed` now needs your Heimdall 2 user id (the `id` in `/api/me`), since drawers belong to ids.
+- **By hand**, before the first install: switch off Tyr in Axis 1, because both answer at `tyr.gansoazul.com.br`: `sudo systemctl disable --now tyr`, then rename `/etc/caddy/sites.d/tyr.caddy` to `tyr.caddy.disabled`.

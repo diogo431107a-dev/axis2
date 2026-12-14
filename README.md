@@ -18,6 +18,7 @@ A suite of web modules behind one sign-in. It starts with **Heimdall 2**, the lo
 | [Urd](urd/README.md)                                    | A time tracker: one clock, one Play/Stop button, projects and interruptions (Tier 1) |
 | [Every Man is a Star](star/README.md)                   | The people you know and their families, charted as a night sky (Tier 1)              |
 | [Fafnir Personal Finances](fafnir/README.md)            | What you have, what you owe and where your money goes, in US dollars (Tier 1)        |
+| [Tyr](tyr/README.md)                                    | A dossier of people: what they said, when and where, and how you know it (Tier 1)    |
 | [heimdall2-client](packages/heimdall2-client/README.md) | How a module learns who is signed in (a package, not a service)                      |
 
 Axis 2 is separate from Axis 1 (`../axis-suite`, Heimdall and its modules). Both can run on the same machine: Axis 2 uses its own ports, cookie, folders and service names, all prefixed `axis2-`.
