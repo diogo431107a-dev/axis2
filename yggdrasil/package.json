@@ -1,6 +1,6 @@
 {
   "name": "yggdrasil",
-  "version": "0.0.0",
+  "version": "0.0.3",
   "private": true,
   "description": "Yggdrasil — an outliner, one tree per signed-in user",
   "type": "module",

@@ -2,7 +2,7 @@
 
 What changed in Tyr, newest first. Each version is tagged in git as `tyr-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
-## Unreleased
+## 0.0.2 — 2026-12-14
 
 - **Tyr joins Axis 2.** It is Tyr from Axis 1 (0.0.10), the same dossier of people. Users sign in with their Heimdall 2 account, and it is in the **Tier 1** plan. It starts with an empty drawer, and Tyr has no import. Tyr in Axis 1 is switched off when this one is installed.
 - **Your plan** is shown next to your name, which links to your Heimdall 2 account.
