@@ -1,0 +1,8 @@
+{
+  "key": "tyr",
+  "name": "Tyr",
+  "what": "Dossier of people",
+  "about": "Tyr's dev server (pnpm dev): the app on port 5186, its API on 4014.",
+  "url": "http://127.0.0.1:5186",
+  "tier": "1"
+}
