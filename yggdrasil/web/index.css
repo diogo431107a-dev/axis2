@@ -1,0 +1,48 @@
+@import "tailwindcss";
+/* No classes are used there. */
+@source not "../server";
+@source not "../shared";
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* The rendered text of a bullet and the textarea that replaces it while editing look the same,
+   so the line doesn't move when editing starts. In a layer, so utilities (a note's size and
+   colour) still win over it. */
+@layer components {
+  .ygg-text {
+    font: inherit;
+    letter-spacing: inherit;
+    line-height: inherit;
+    color: inherit;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* The vertical lines that join a bullet's children: one per ancestor, under each ancestor's dot
+   (dots are 22px wide, children 24px further right). Drawn per row, so the rows can be flat. */
+.ygg-guides {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  pointer-events: none;
+  background-image: linear-gradient(
+    to right,
+    transparent 10px,
+    var(--color-gray-200, #e5e7eb) 10px,
+    var(--color-gray-200, #e5e7eb) 11px,
+    transparent 11px
+  );
+  background-size: 24px 100%;
+  background-repeat: repeat-x;
+}

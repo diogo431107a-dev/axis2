@@ -1,0 +1,49 @@
+{
+  "name": "yggdrasil",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Yggdrasil — an outliner, one tree per signed-in user",
+  "type": "module",
+  "engines": {
+    "node": ">=24.11"
+  },
+  "axis2": {
+    "name": "Yggdrasil",
+    "what": "Outliner",
+    "about": "One tree of bullets for everything, in the style of Workflowy and Dynalist. Zoom into any bullet to work on just that part."
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b && vite build",
+    "typecheck": "tsc -b",
+    "test": "vitest run",
+    "start": "node dist/server/index.js",
+    "dev": "concurrently -k -n web,server -c blue,green \"pnpm dev:web\" \"pnpm dev:server\"",
+    "dev:web": "vite",
+    "dev:server": "node --env-file=dev.env --conditions=development --watch server/index.ts"
+  },
+  "dependencies": {
+    "@axis2/heimdall2-client": "workspace:*",
+    "express": "^5.1.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.11",
+    "@types/express": "^5.0.6",
+    "@types/node": "catalog:",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.2",
+    "concurrently": "^9.1.2",
+    "fractional-indexing": "^4.0.0",
+    "happy-dom": "^20.14.0",
+    "lucide-react": "^0.525.0",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7",
+    "tailwindcss": "^4.1.11",
+    "typescript": "catalog:",
+    "vite": "^8.1.0",
+    "vitest": "^4.1.11"
+  }
+}

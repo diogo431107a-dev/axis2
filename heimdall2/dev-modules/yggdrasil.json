@@ -1,0 +1,8 @@
+{
+  "key": "yggdrasil",
+  "name": "Yggdrasil",
+  "what": "Outliner",
+  "about": "Yggdrasil's dev server (pnpm dev): the app on port 5174, its API on 4006.",
+  "url": "http://127.0.0.1:5174",
+  "tier": "1"
+}
