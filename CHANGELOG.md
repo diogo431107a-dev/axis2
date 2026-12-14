@@ -2,6 +2,11 @@
 
 Each module has its own changelog in its folder. This file lists the releases of Axis 2 as a whole, with every module's version at the time.
 
+## 0.0.47 — 2026-12-14
+
+- **Loggbok, Vinr and Chronos** join Axis 2 from Axis 1, in the Free plan: the same notes, contacts and calendar apps, signing in with Heimdall 2. They start empty, and sharing is gone for now. Their Axis 1 versions are switched off and their addresses open the new ones. See each module's changelog.
+- Modules: Heimdall 2 0.0.18, Atman 0.0.10, Angel Saga 0.0.2, Loggbok 0.0.2, Vinr 0.0.2, Chronos 0.0.2.
+
 ## 0.0.35 — 2026-12-09
 
 - **Angel Saga** joins Axis 2: Habits Saga from Axis 1 (4.2.0), the same habit tracker game, renamed after its Angels. It is in the Tier 1 plan, signs in with Heimdall 2 and starts with no heroes; Habits Saga keeps running in Axis 1. See Angel Saga's changelog.
