@@ -100,7 +100,7 @@ In Axis 1, the owner of a bullet could share it, with everything under it, with 
 
 ## Local development
 
-From the suite's root, `pnpm dev` starts every module. Open **http://127.0.0.1:5174** (not `localhost`; see the [suite README](../README.md#development)).
+From Axis 2's root, `pnpm dev` starts every module. Open **http://127.0.0.1:5174**, not `localhost`: the cookie is set for the address Heimdall 2 is on. Heimdall 2 learns of Yggdrasil from `heimdall2/dev-modules/yggdrasil.json`.
 
 `pnpm --filter yggdrasil dev` starts only Yggdrasil: the frontend on 127.0.0.1:5174 and the API on 127.0.0.1:4006. It still needs Heimdall 2 on 127.0.0.1:4000.
 

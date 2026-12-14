@@ -81,7 +81,7 @@ KeePass uses Ctrl+N, Ctrl+E and Ctrl+T, but browsers keep those for their own wi
 
 ## Local development
 
-From the suite's root, `pnpm dev` starts every module. Open **http://127.0.0.1:5175** (not `localhost`; see the [suite README](../README.md#development)).
+From Axis 2's root, `pnpm dev` starts every module. Open **http://127.0.0.1:5175**, not `localhost`: the cookie is set for the address Heimdall 2 is on. Heimdall 2 learns of Janus from `heimdall2/dev-modules/janus.json`.
 
 `pnpm --filter janus dev` starts only Janus: the frontend on 127.0.0.1:5175 and the API on 127.0.0.1:4007. It still needs Heimdall 2 on 127.0.0.1:4000.
 
