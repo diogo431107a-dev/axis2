@@ -1,0 +1,8 @@
+{
+  "key": "loggbok",
+  "name": "Loggbok",
+  "what": "Notes",
+  "about": "Loggbok's dev server (pnpm dev): the app on port 5173, its API on 4003.",
+  "url": "http://127.0.0.1:5173",
+  "tier": "free"
+}
