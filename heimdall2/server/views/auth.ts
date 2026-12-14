@@ -102,7 +102,7 @@ export function registerPage(ctx: PageContext, o: { error?: string; values?: Reg
     ctx,
     "Create an account",
     html`<h1>Create an account</h1>
-      <p class="sub">Free, for good: the text editor, the calendar and email. Ask an admin for more.</p>
+      <p class="sub">Free, for good: notes, the calendar and contacts. Ask an admin for more.</p>
       ${alert(o.error)}
       <form class="card" method="post" action="/register">
         ${nextField(o.next)}
