@@ -2,6 +2,12 @@
 
 Each module has its own changelog in its folder. This file lists the releases of Axis 2 as a whole, with every module's version at the time.
 
+## 0.0.85 — 2026-12-14
+
+- **Valhalla 2** joins Axis 2 from Axis 1 (0.0.71), in the Tier 3 plan: the same companions, signing in with Heimdall 2. It starts with no companions; its Axis 1 version is switched off and its address opens the new one. Its API keys move to `/etc/axis2`. See Valhalla 2's changelog.
+- Every module of Axis 1 is now in Axis 2.
+- Modules: Heimdall 2 0.0.18, Atman 0.0.10, Angel Saga 0.0.2, Loggbok 0.0.2, Vinr 0.0.2, Chronos 0.0.2, Yggdrasil 0.0.3, Janus 0.0.3, Papyrus 0.0.2, Valkyrie 0.0.2, Mimir 0.0.2, Urd 0.0.2, Every Man is a Star 0.0.2, Fafnir Personal Finances 0.0.2, Tyr 0.0.2, Althing 0.0.2, Valhalla 2 0.0.2.
+
 ## 0.0.81 — 2026-12-14
 
 - **Tier 1 joins Axis 2:** Yggdrasil, Janus, Papyrus, Valkyrie, Mimir, Urd, Every Man is a Star, Fafnir, Tyr and Althing, from Axis 1. They sign in with Heimdall 2, are in the Tier 1 plan, and start empty; their Axis 1 versions are switched off and their addresses open the new ones. Yggdrasil's sharing is off for now, and Althing's "online" now means having Althing open. See each module's changelog for what can be brought over from Axis 1 and what to do by hand.

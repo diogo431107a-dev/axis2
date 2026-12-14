@@ -1,6 +1,6 @@
 {
   "name": "valhalla2",
-  "version": "0.0.0",
+  "version": "0.0.2",
   "private": true,
   "description": "Valhalla 2 — companions you define, on Claude, Grok or GPT",
   "type": "module",

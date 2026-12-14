@@ -2,7 +2,7 @@
 
 What changed in Valhalla 2, newest first. Each version is tagged in git as `valhalla2-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
-## Unreleased
+## 0.0.2 — 2026-12-14
 
 - **Valhalla 2 joins Axis 2.** It is Valhalla 2 from Axis 1 (0.0.71), the same companions. Users sign in with their Heimdall 2 account, and it is in the **Tier 3** plan, the only module there: every message costs the server's API keys. It starts with no companions. Valhalla 2 in Axis 1 is switched off when this one is installed.
 - **Your plan** is shown next to your name, under the list of companions.
