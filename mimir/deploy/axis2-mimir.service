@@ -1,0 +1,39 @@
+[Unit]
+Description=Mimir, the Axis 2 mind map API
+After=network.target
+
+[Service]
+Type=simple
+User=axis2-mimir
+Group=axis2-mimir
+WorkingDirectory=/opt/axis2/mimir
+# Every user's maps live in /var/lib/axis2-mimir (passed to the app as STATE_DIRECTORY).
+StateDirectory=axis2-mimir
+StateDirectoryMode=0700
+UMask=0077
+# Written by deploy/install.sh: Axis 2's domain and Heimdall 2's addresses, then this module's
+# HOST, PORT, PUBLIC_URL and AXIS_MODULE.
+EnvironmentFile=/etc/axis2/suite.env
+EnvironmentFile=/etc/axis2/mimir.env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node /opt/axis2/mimir/dist/server/index.js
+Restart=on-failure
+RestartSec=2
+
+# Hardening. Keep this block the same in every module's unit.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

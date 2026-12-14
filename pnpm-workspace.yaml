@@ -11,6 +11,7 @@ packages:
   - janus
   - papyrus
   - valkyrie
+  - mimir
   - packages/*
 
 # One version of each shared tool for all of Axis 2. Packages ask for these with "catalog:".
