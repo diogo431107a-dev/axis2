@@ -20,6 +20,7 @@ A suite of web modules behind one sign-in. It starts with **Heimdall 2**, the lo
 | [Fafnir Personal Finances](fafnir/README.md)            | What you have, what you owe and where your money goes, in US dollars (Tier 1)        |
 | [Tyr](tyr/README.md)                                    | A dossier of people: what they said, when and where, and how you know it (Tier 1)    |
 | [Althing](althing/README.md)                            | Real-time chat: a lobby, rooms and direct messages, under nicknames (Tier 1)         |
+| [Valhalla 2](valhalla2/README.md)                       | Companions you define, on Claude, Grok or GPT, who remember (Tier 3)                 |
 | [heimdall2-client](packages/heimdall2-client/README.md) | How a module learns who is signed in (a package, not a service)                      |
 
 Axis 2 is separate from Axis 1 (`../axis-suite`, Heimdall and its modules). Both can run on the same machine: Axis 2 uses its own ports, cookie, folders and service names, all prefixed `axis2-`.
