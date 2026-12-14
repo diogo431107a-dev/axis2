@@ -83,7 +83,7 @@ importers:
         version: 8.4.1(@types/node@24.19.4)(jiti@2.7.0)
       vitest:
         specifier: ^4.1.11
-        version: 4.1.12(@types/node@24.19.4)(happy-dom@20.14.6)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+        version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(happy-dom@20.14.6)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
 
   angelsaga:
     dependencies:
@@ -120,7 +120,7 @@ importers:
         version: 8.4.1(@types/node@24.19.4)(jiti@2.7.0)
       vitest:
         specifier: ^4.1.11
-        version: 4.1.12(@types/node@24.19.4)(happy-dom@20.14.6)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+        version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(happy-dom@20.14.6)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
 
   atman:
     dependencies:
@@ -194,7 +194,7 @@ importers:
         version: 8.4.1(@types/node@24.19.4)(jiti@2.7.0)
       vitest:
         specifier: ^4.1.11
-        version: 4.1.12(@types/node@24.19.4)(happy-dom@20.14.6)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+        version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(happy-dom@20.14.6)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
 
   fafnir:
     dependencies:
@@ -246,7 +246,7 @@ importers:
         version: 8.4.1(@types/node@24.19.4)(jiti@2.7.0)
       vitest:
         specifier: ^4.1.11
-        version: 4.1.12(@types/node@24.19.4)(happy-dom@20.14.6)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+        version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(happy-dom@20.14.6)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
 
   heimdall2:
     dependencies:
@@ -320,7 +320,7 @@ importers:
         version: 8.4.1(@types/node@24.19.4)(jiti@2.7.0)
       vitest:
         specifier: ^4.1.11
-        version: 4.1.12(@types/node@24.19.4)(happy-dom@20.14.6)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+        version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(happy-dom@20.14.6)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
 
   loggbok:
     dependencies:
@@ -427,7 +427,7 @@ importers:
         version: 8.4.1(@types/node@24.19.4)(jiti@2.7.0)
       vitest:
         specifier: ^4.1.11
-        version: 4.1.12(@types/node@24.19.4)(happy-dom@20.14.6)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+        version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(happy-dom@20.14.6)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
 
   packages/heimdall2-client:
     devDependencies:
@@ -491,7 +491,7 @@ importers:
         version: 8.4.1(@types/node@24.19.4)(jiti@2.7.0)
       vitest:
         specifier: ^4.1.11
-        version: 4.1.12(@types/node@24.19.4)(happy-dom@20.14.6)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+        version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(happy-dom@20.14.6)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
 
   star:
     dependencies:
@@ -543,7 +543,7 @@ importers:
         version: 8.4.1(@types/node@24.19.4)(jiti@2.7.0)
       vitest:
         specifier: ^4.1.11
-        version: 4.1.12(@types/node@24.19.4)(happy-dom@20.14.6)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+        version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(happy-dom@20.14.6)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
 
   tyr:
     dependencies:
@@ -595,7 +595,7 @@ importers:
         version: 8.4.1(@types/node@24.19.4)(jiti@2.7.0)
       vitest:
         specifier: ^4.1.11
-        version: 4.1.12(@types/node@24.19.4)(happy-dom@20.14.6)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+        version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(happy-dom@20.14.6)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
 
   urd:
     dependencies:
@@ -650,7 +650,71 @@ importers:
         version: 8.4.1(@types/node@24.19.4)(jiti@2.7.0)
       vitest:
         specifier: ^4.1.11
-        version: 4.1.12(@types/node@24.19.4)(happy-dom@20.14.6)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+        version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(happy-dom@20.14.6)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+
+  valhalla2:
+    dependencies:
+      '@anthropic-ai/sdk':
+        specifier: ~1.8.0
+        version: 1.8.0
+      '@axis2/heimdall2-client':
+        specifier: workspace:*
+        version: link:../packages/heimdall2-client
+      express:
+        specifier: ^5.1.0
+        version: 5.3.0(supports-color@8.1.1)
+      openai:
+        specifier: ~7.64.0
+        version: 7.64.0(ws@8.23.1)
+    devDependencies:
+      '@fontsource/public-sans':
+        specifier: ^5.3.0
+        version: 5.3.1
+      '@fontsource/spectral':
+        specifier: ^5.3.0
+        version: 5.3.1
+      '@tailwindcss/vite':
+        specifier: ^4.1.11
+        version: 4.3.5(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+      '@types/express':
+        specifier: ^5.0.6
+        version: 5.0.6
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.4
+      '@types/react':
+        specifier: ^19.2.17
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: ^19.2.3
+        version: 19.3.0(@types/react@19.3.3)
+      '@vitejs/plugin-react':
+        specifier: ^6.0.2
+        version: 6.3.1(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+      concurrently:
+        specifier: ^9.1.2
+        version: 9.2.5
+      lucide-react:
+        specifier: ^0.525.0
+        version: 0.525.0(react@19.3.1)
+      react:
+        specifier: ^19.2.7
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.2.7
+        version: 19.3.1(react@19.3.1)
+      tailwindcss:
+        specifier: ^4.1.11
+        version: 4.3.5
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vite:
+        specifier: ^8.1.0
+        version: 8.4.1(@types/node@24.19.4)(jiti@2.7.0)
+      vitest:
+        specifier: ^4.1.11
+        version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(happy-dom@20.14.6)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
 
   valkyrie:
     dependencies:
@@ -708,7 +772,7 @@ importers:
         version: 8.4.1(@types/node@24.19.4)(jiti@2.7.0)
       vitest:
         specifier: ^4.1.11
-        version: 4.1.12(@types/node@24.19.4)(happy-dom@20.14.6)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+        version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(happy-dom@20.14.6)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
 
   vinr:
     dependencies:
@@ -763,7 +827,7 @@ importers:
         version: 8.4.1(@types/node@24.19.4)(jiti@2.7.0)
       vitest:
         specifier: ^4.1.11
-        version: 4.1.12(@types/node@24.19.4)(happy-dom@20.14.6)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+        version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(happy-dom@20.14.6)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
 
   yggdrasil:
     dependencies:
@@ -821,9 +885,22 @@ importers:
         version: 8.4.1(@types/node@24.19.4)(jiti@2.7.0)
       vitest:
         specifier: ^4.1.11
-        version: 4.1.12(@types/node@24.19.4)(happy-dom@20.14.6)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+        version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(happy-dom@20.14.6)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
 
 packages:
+
+  '@anthropic-ai/sdk@1.8.0':
+    resolution: {integrity: sha512-yDOArk2+Qpd/djEKmZjrv7JZ+pn5iBHARJ9PAdvfhGf4H5wNqTgY/2K0/yDKdQdm8G8hrNQchMlBAHpPK7yBfg==}
+    hasBin: true
+    peerDependencies:
+      zod: ^3.25.0 || ^4.0.0
+    peerDependenciesMeta:
+      zod:
+        optional: true
+
+  '@babel/runtime@7.29.19':
+    resolution: {integrity: sha512-+JezpAGYSxs8/Yd+4fNxF/LkLzqd/YXn6RGpTsU4peX1EhXkUUYJ/A4fgEDh74BRCaznV/1jaN7ovUS+xN/Hbg==}
+    engines: {node: '>=6.9.0'}
 
   '@fontsource/archivo@5.3.0':
     resolution: {integrity: sha512-5DIMgPVJRi62OqdOVoogCFxP73EkNM/E0YVTSDIQlDEJfDbxqZduwM/YoNZwC9Sx1CDgpKinqf8ckRY1QNIecw==}
@@ -867,6 +944,10 @@ packages:
 
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
+
+  '@opentelemetry/api@1.10.0':
+    resolution: {integrity: sha512-lMkyes8iHrG+mk6WH7X70MdCLI2RS0FwNBY1PyQ8UemaijE2m5mv5A0Niy3HtbYTFrgkUEQjFMXmSAk2hQDuPQ==}
+    engines: {node: '>=8.0.0'}
 
   '@oxc-project/types@0.160.0':
     resolution: {integrity: sha512-gw4k9syEmnckbOgw2A2FU1TBDdX9hfwV9jEn/uio65pguPzwWiXQS3OIJDMEhv9m06tj9XiEe6RoD0YA+LgreA==}
@@ -1096,6 +1177,9 @@ packages:
 
   '@rolldown/pluginutils@1.1.1':
     resolution: {integrity: sha512-glFIJDvLNDtJhT9qrMFWLPbvS+skxgt4L0K8Ei2YtnhPysAJnsI7nyxSJxKj4ADeKX0OLjC4ntRkwpLOoS3rwA==}
+
+  '@stablelib/base64@1.0.1':
+    resolution: {integrity: sha512-1bnPQqSxSuc3Ii6MhBysoWCg58j97aUjuCSZrGSmDxNqtytIi0k8utUenAwTZN4V5mXXYGsVUI9zeBqy+jBOSQ==}
 
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
@@ -1452,6 +1536,9 @@ packages:
     resolution: {integrity: sha512-qCqy1xSoaugxOD4IVHb1ZWdkvCF2W3aE2okKouWj8VwJ+ztskSiXoBnCSJqfKT+cVPJhuJqe9YLbY425+Zh00g==}
     engines: {node: '>= 18'}
 
+  fast-sha256@1.3.0:
+    resolution: {integrity: sha512-n11RGP/lrWEFI/bWdygLxhI+pVeo1ZYIVwvvPkW7azl/rOy+F3HYRZ2K5zeE9mmkhQppyv9sQFx0JM9UabnpPQ==}
+
   fdir@6.5.0:
     resolution: {integrity: sha512-tIbYtZbucOs0BRGqPJkshJUYdL+SDH7dVM8gjy+ERp3WAUjLEFJE+02kanyHtwjWOnwrKYBiwAmM0p4kLJAnXg==}
     engines: {node: '>=12.0.0'}
@@ -1545,6 +1632,10 @@ packages:
   jiti@2.7.0:
     resolution: {integrity: sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ==}
     hasBin: true
+
+  json-schema-to-ts@3.1.1:
+    resolution: {integrity: sha512-+DWg8jCJG2TEnpy7kOm/7/AxaYoaRbjVB4LFZLySZlWn8exGs3A4OLJR966cVvU26N7X9TWxl+Jsw7dzAqKT6g==}
+    engines: {node: '>=16'}
 
   jsqr@1.4.0:
     resolution: {integrity: sha512-dxLob7q65Xg2DvstYkRpkYtmKm2sPJ9oFhrhmudT1dZvNFFTlroai3AWSpLey/w5vMcLBXRgOJsbXpdN9HzU/A==}
@@ -1691,6 +1782,33 @@ packages:
   once@1.4.0:
     resolution: {integrity: sha512-lNaJgI+2Q5URQBkccEKHTQOPaXdUxnZZElQTZY0MFUAuaEqe1E+Nyvgdz/aIyNi6Z9MzO5dv1H8n58/GELp3+w==}
 
+  openai@7.64.0:
+    resolution: {integrity: sha512-2CpWvKic4bayEcX1uHhYc1KWauVIlV9e/8K8VVnvbosqL4En0OtesbY2qFCZHFF9X4dT1BKW4Dr+ncep9bh3Dw==}
+    engines: {node: '>=22.0.0'}
+    peerDependencies:
+      '@aws-sdk/credential-provider-node': '>=3.972.0 <4'
+      '@smithy/hash-node': '>=4.3.0 <5'
+      '@smithy/signature-v4': '>=5.4.0 <6'
+      google-auth-library: '>=9.15.1 <12'
+      undici: '>=5 <9'
+      ws: ^8.21.0
+      zod: ^3.25 || ^4.0
+    peerDependenciesMeta:
+      '@aws-sdk/credential-provider-node':
+        optional: true
+      '@smithy/hash-node':
+        optional: true
+      '@smithy/signature-v4':
+        optional: true
+      google-auth-library:
+        optional: true
+      undici:
+        optional: true
+      ws:
+        optional: true
+      zod:
+        optional: true
+
   oxlint@1.96.0:
     resolution: {integrity: sha512-jyiSvUjzM6GPHNbNQSk9ov63KDusn7FJaIX4LqxJYN/VnRrEgwMplyZaoAfmVclfzxCmVhaIXLixnRJ2IAa0Hw==}
     engines: {node: ^20.19.0 || >=22.12.0}
@@ -1821,6 +1939,9 @@ packages:
   stackback@0.0.2:
     resolution: {integrity: sha512-1XMJE5fQo1jGH6Y/7ebnwPOBEkIEnT4QF32d5R1+VXdXveM0IBMJt8zfaxX1P3QhVwrYe+576+jkANtSS2mBbw==}
 
+  standardwebhooks@1.3.0:
+    resolution: {integrity: sha512-5W9skHjqAm2dlA9wWvglTP+oX47JX4lFXVk1aJV7+TG1snvTR4QXaVgPscEzvOw9GRreeavMwbqEeL+MGhZHCg==}
+
   statuses@2.0.2:
     resolution: {integrity: sha512-DvEy55V3DB7uknRo+4iOGT5fP1slR8wQohVdknigZPMpMstaKJQWhwiYBACJE3Ul2pTnATihhBYnRhZQHGBiRw==}
     engines: {node: '>= 0.8'}
@@ -1873,6 +1994,9 @@ packages:
   tree-kill@1.2.2:
     resolution: {integrity: sha512-L0Orpi8qGpRG//Nd+H90vFB+3iHnue1zSSGmNOOCh1GLJ7rUKVwV2HvijphGQS2UmhUZewS9VgvxYIdgr+fG1A==}
     hasBin: true
+
+  ts-algebra@2.0.0:
+    resolution: {integrity: sha512-FPAhNPFMrkwz76P7cdjdmiShwMynZYN6SgOujD1urY4oNm80Ou9oMdmbR45LotcKOXoy7wSmHkRFE6Mxbrhefw==}
 
   tslib@2.9.1:
     resolution: {integrity: sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA==}
@@ -2023,6 +2147,14 @@ packages:
 
 snapshots:
 
+  '@anthropic-ai/sdk@1.8.0':
+    dependencies:
+      '@opentelemetry/api': 1.10.0
+      json-schema-to-ts: 3.1.1
+      standardwebhooks: 1.3.0
+
+  '@babel/runtime@7.29.19': {}
+
   '@fontsource/archivo@5.3.0': {}
 
   '@fontsource/cinzel@5.3.1': {}
@@ -2059,6 +2191,8 @@ snapshots:
     dependencies:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
+
+  '@opentelemetry/api@1.10.0': {}
 
   '@oxc-project/types@0.160.0': {}
 
@@ -2170,6 +2304,8 @@ snapshots:
     optional: true
 
   '@rolldown/pluginutils@1.1.1': {}
+
+  '@stablelib/base64@1.0.1': {}
 
   '@standard-schema/spec@1.1.0': {}
 
@@ -2522,6 +2658,8 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  fast-sha256@1.3.0: {}
+
   fdir@6.5.0(picomatch@4.0.7):
     optionalDependencies:
       picomatch: 4.0.7
@@ -2614,6 +2752,11 @@ snapshots:
   is-promise@4.0.0: {}
 
   jiti@2.7.0: {}
+
+  json-schema-to-ts@3.1.1:
+    dependencies:
+      '@babel/runtime': 7.29.19
+      ts-algebra: 2.0.0
 
   jsqr@1.4.0: {}
 
@@ -2714,6 +2857,10 @@ snapshots:
   once@1.4.0:
     dependencies:
       wrappy: 1.0.2
+
+  openai@7.64.0(ws@8.23.1):
+    optionalDependencies:
+      ws: 8.23.1
 
   oxlint@1.96.0:
     optionalDependencies:
@@ -2890,6 +3037,11 @@ snapshots:
 
   stackback@0.0.2: {}
 
+  standardwebhooks@1.3.0:
+    dependencies:
+      '@stablelib/base64': 1.0.1
+      fast-sha256: 1.3.0
+
   statuses@2.0.2: {}
 
   std-env@4.3.0: {}
@@ -2931,6 +3083,8 @@ snapshots:
 
   tree-kill@1.2.2: {}
 
+  ts-algebra@2.0.0: {}
+
   tslib@2.9.1: {}
 
   type-is@2.1.0:
@@ -2960,7 +3114,7 @@ snapshots:
       jiti: 2.7.0
       napi-windows-process-start-time: 0.1.0
 
-  vitest@4.1.12(@types/node@24.19.4)(happy-dom@20.14.6)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0)):
+  vitest@4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(happy-dom@20.14.6)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0)):
     dependencies:
       '@vitest/expect': 4.1.12
       '@vitest/mocker': 4.1.12(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
@@ -2983,6 +3137,7 @@ snapshots:
       vite: 8.4.1(@types/node@24.19.4)(jiti@2.7.0)
       why-is-node-running: 2.3.0
     optionalDependencies:
+      '@opentelemetry/api': 1.10.0
       '@types/node': 24.19.4
       happy-dom: 20.14.6
     transitivePeerDependencies:
