@@ -1,0 +1,8 @@
+{
+  "key": "vinr",
+  "name": "Vinr",
+  "what": "Contacts",
+  "about": "Vinr's dev server (pnpm dev): the app on port 5177, its API on 4004.",
+  "url": "http://127.0.0.1:5177",
+  "tier": "free"
+}
