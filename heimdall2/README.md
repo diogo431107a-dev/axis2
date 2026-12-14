@@ -60,7 +60,7 @@ The command works on the database directly, as the service's own user. It is als
 
 | Plan   | Opens                                                                 |
 | ------ | --------------------------------------------------------------------- |
-| Free   | The modules of tier `free`: the text editor, the calendar and email   |
+| Free   | The modules of tier `free`: notes, the calendar and contacts          |
 | Tier 1 | Free's, and the modules of tier `1`                                   |
 | Tier 2 | Tier 1's, and the modules of tier `2`                                 |
 | Tier 3 | Tier 2's, and the modules of tier `3`                                 |
