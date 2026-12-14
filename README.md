@@ -2,20 +2,21 @@
 
 A suite of web modules behind one sign-in. It starts with **Heimdall 2**, the login manager: everyone registers and signs in there, and every other module asks it who is signed in and whether their tier lets them in.
 
-| Module                                                  | What it is                                                                          |
-| ------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| [Heimdall 2](heimdall2/README.md)                       | Sign-in, registration, tiers, Bifrost (the list of modules) and the admin panel     |
-| [Atman](atman/README.md)                                | Getting Things Done: workspaces, Inbox clarifying, projects, weekly review (Tier 2) |
-| [Angel Saga](angelsaga/README.md)                       | A habit tracker played as a pixel-art fantasy game, with a Hall of Fame (Tier 1)    |
-| [Loggbok](loggbok/README.md)                            | Notes, private to each user, with search (Free)                                     |
-| [Vinr](vinr/README.md)                                  | Contacts: phones, emails, addresses, birthdays, groups, vCard (Free)                |
-| [Chronos](chronos/README.md)                            | Calendars and events, with .ics import and export (Free)                            |
-| [Yggdrasil](yggdrasil/README.md)                        | An outliner, with files and images (Tier 1)                                         |
-| [Janus](janus/README.md)                                | Passwords and two-factor codes, encrypted on the server (Tier 1)                    |
-| [Papyrus](papyrus/README.md)                            | A journal, one page a day, with moods and #tags (Tier 1)                            |
-| [Valkyrie](valkyrie/README.md)                          | Kanban boards: lists, cards, labels, checklists and due dates (Tier 1)              |
-| [Mimir](mimir/README.md)                                | Mind maps that lay themselves out, with arrows and OPML (Tier 1)                    |
-| [heimdall2-client](packages/heimdall2-client/README.md) | How a module learns who is signed in (a package, not a service)                     |
+| Module                                                  | What it is                                                                           |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| [Heimdall 2](heimdall2/README.md)                       | Sign-in, registration, tiers, Bifrost (the list of modules) and the admin panel      |
+| [Atman](atman/README.md)                                | Getting Things Done: workspaces, Inbox clarifying, projects, weekly review (Tier 2)  |
+| [Angel Saga](angelsaga/README.md)                       | A habit tracker played as a pixel-art fantasy game, with a Hall of Fame (Tier 1)     |
+| [Loggbok](loggbok/README.md)                            | Notes, private to each user, with search (Free)                                      |
+| [Vinr](vinr/README.md)                                  | Contacts: phones, emails, addresses, birthdays, groups, vCard (Free)                 |
+| [Chronos](chronos/README.md)                            | Calendars and events, with .ics import and export (Free)                             |
+| [Yggdrasil](yggdrasil/README.md)                        | An outliner, with files and images (Tier 1)                                          |
+| [Janus](janus/README.md)                                | Passwords and two-factor codes, encrypted on the server (Tier 1)                     |
+| [Papyrus](papyrus/README.md)                            | A journal, one page a day, with moods and #tags (Tier 1)                             |
+| [Valkyrie](valkyrie/README.md)                          | Kanban boards: lists, cards, labels, checklists and due dates (Tier 1)               |
+| [Mimir](mimir/README.md)                                | Mind maps that lay themselves out, with arrows and OPML (Tier 1)                     |
+| [Urd](urd/README.md)                                    | A time tracker: one clock, one Play/Stop button, projects and interruptions (Tier 1) |
+| [heimdall2-client](packages/heimdall2-client/README.md) | How a module learns who is signed in (a package, not a service)                      |
 
 Axis 2 is separate from Axis 1 (`../axis-suite`, Heimdall and its modules). Both can run on the same machine: Axis 2 uses its own ports, cookie, folders and service names, all prefixed `axis2-`.
 
