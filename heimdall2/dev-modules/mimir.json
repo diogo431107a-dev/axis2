@@ -1,0 +1,8 @@
+{
+  "key": "mimir",
+  "name": "Mimir",
+  "what": "Mind maps",
+  "about": "Mimir's dev server (pnpm dev): the app on port 5181, its API on 4010.",
+  "url": "http://127.0.0.1:5181",
+  "tier": "1"
+}
