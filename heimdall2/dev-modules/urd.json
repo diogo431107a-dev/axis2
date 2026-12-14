@@ -1,0 +1,8 @@
+{
+  "key": "urd",
+  "name": "Urd",
+  "what": "Time tracker",
+  "about": "Urd's dev server (pnpm dev): the app on port 5182, its API on 4011.",
+  "url": "http://127.0.0.1:5182",
+  "tier": "1"
+}
