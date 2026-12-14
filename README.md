@@ -29,6 +29,8 @@ The installer builds the module into `/opt/axis2/<module>`, runs it as the servi
 
 With a real domain, each module is at `https://<host>.<domain>`, `host` being its column in [deploy/modules.conf](deploy/modules.conf), which needs a DNS record. On `localhost` or an IP address, each module has its own port instead.
 
+A module that encrypts its data with a key of the server's (its unit has `LoadCredential=…:/etc/axis2/<module>.key`, as Janus's does) gets that key on its first install: random, readable by root only, and never replaced. Back it up apart from the server: without it, that module's data can't be read.
+
 ## Adding a module
 
 1. Give it a line in `deploy/modules.conf` (the next free `port` and `local_port`, its `host` and its `tier`) and in `pnpm-workspace.yaml`.

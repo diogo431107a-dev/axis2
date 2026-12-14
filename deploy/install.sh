@@ -194,6 +194,17 @@ if [[ $MODULE == heimdall2 ]]; then
   fi
 fi
 
+# A module whose unit loads $CONF_DIR/<module>.key (LoadCredential=) gets that key on its first
+# install: 32 random bytes, readable by root only; systemd hands it to the service. An existing
+# key is never replaced, since what was encrypted with it can't be read with another one.
+KEY_FILE="$CONF_DIR/$MODULE.key"
+if grep -q "^LoadCredential=.*:$KEY_FILE$" "$MODULE_DIR/deploy/$SERVICE.service" && [[ ! -e $KEY_FILE ]]; then
+  echo "==> Making $MODULE's key: $KEY_FILE"
+  echo "    Back it up now, somewhere safe and apart from the server: without it, $MODULE's data can't be read."
+  (umask 077 && head -c 32 /dev/urandom | base64 >"$KEY_FILE.new")
+  mv "$KEY_FILE.new" "$KEY_FILE"
+fi
+
 # A module of Bifrost: its entry for Heimdall 2, from modules.conf and its package.json's
 # "axis2" field ({ "name", "what", "about" }). Heimdall 2 reads them when it starts.
 modules_changed=""
