@@ -1,0 +1,8 @@
+{
+  "key": "papyrus",
+  "name": "Papyrus",
+  "what": "Journal",
+  "about": "Papyrus's dev server (pnpm dev): the app on port 5176, its API on 4008.",
+  "url": "http://127.0.0.1:5176",
+  "tier": "1"
+}
