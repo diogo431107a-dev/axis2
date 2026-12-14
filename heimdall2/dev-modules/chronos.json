@@ -1,0 +1,8 @@
+{
+  "key": "chronos",
+  "name": "Chronos",
+  "what": "Calendar",
+  "about": "Chronos's dev server (pnpm dev): the app on port 5178, its API on 4005.",
+  "url": "http://127.0.0.1:5178",
+  "tier": "free"
+}
