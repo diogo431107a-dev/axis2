@@ -1,0 +1,8 @@
+{
+  "key": "fafnir",
+  "name": "Fafnir Personal Finances",
+  "what": "Personal finances",
+  "about": "Fafnir's dev server (pnpm dev): the app on port 5189, its API on 4013.",
+  "url": "http://127.0.0.1:5189",
+  "tier": "1"
+}

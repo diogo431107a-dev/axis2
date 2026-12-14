@@ -1,0 +1,47 @@
+{
+  "name": "fafnir",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Fafnir Personal Finances — what you have, what you owe and where your money goes, in US dollars",
+  "type": "module",
+  "engines": {
+    "node": ">=24.11"
+  },
+  "axis2": {
+    "name": "Fafnir Personal Finances",
+    "what": "Personal finances",
+    "about": "What you have, what you owe and where your money goes, with crypto, loans and budgets, added up in US dollars."
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b && vite build",
+    "typecheck": "tsc -b",
+    "test": "vitest run",
+    "start": "node dist/server/index.js",
+    "dev": "concurrently -k -n web,server -c blue,green \"pnpm dev:web\" \"pnpm dev:server\"",
+    "dev:web": "vite",
+    "dev:server": "node --env-file=dev.env --conditions=development --watch server/index.ts"
+  },
+  "dependencies": {
+    "@axis2/heimdall2-client": "workspace:*",
+    "express": "^5.1.0"
+  },
+  "devDependencies": {
+    "@fontsource/cinzel": "^5.2.0",
+    "@fontsource/inter": "^5.2.0",
+    "@types/express": "^5.0.6",
+    "@types/node": "catalog:",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.2",
+    "concurrently": "^9.1.2",
+    "lucide-react": "^0.525.0",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7",
+    "typescript": "catalog:",
+    "vite": "^8.1.0",
+    "vitest": "^4.1.11"
+  }
+}

@@ -141,6 +141,58 @@ importers:
         specifier: ^4.1.11
         version: 4.1.12(@types/node@24.19.4)(happy-dom@20.14.6)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
 
+  fafnir:
+    dependencies:
+      '@axis2/heimdall2-client':
+        specifier: workspace:*
+        version: link:../packages/heimdall2-client
+      express:
+        specifier: ^5.1.0
+        version: 5.3.0(supports-color@8.1.1)
+    devDependencies:
+      '@fontsource/cinzel':
+        specifier: ^5.2.0
+        version: 5.3.1
+      '@fontsource/inter':
+        specifier: ^5.2.0
+        version: 5.3.2
+      '@types/express':
+        specifier: ^5.0.6
+        version: 5.0.6
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.4
+      '@types/react':
+        specifier: ^19.2.17
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: ^19.2.3
+        version: 19.3.0(@types/react@19.3.3)
+      '@vitejs/plugin-react':
+        specifier: ^6.0.2
+        version: 6.3.1(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+      concurrently:
+        specifier: ^9.1.2
+        version: 9.2.5
+      lucide-react:
+        specifier: ^0.525.0
+        version: 0.525.0(react@19.3.1)
+      react:
+        specifier: ^19.2.7
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.2.7
+        version: 19.3.1(react@19.3.1)
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vite:
+        specifier: ^8.1.0
+        version: 8.4.1(@types/node@24.19.4)(jiti@2.7.0)
+      vitest:
+        specifier: ^4.1.11
+        version: 4.1.12(@types/node@24.19.4)(happy-dom@20.14.6)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+
   heimdall2:
     dependencies:
       nodemailer:
@@ -671,6 +723,9 @@ packages:
 
   '@fontsource/cinzel@5.3.1':
     resolution: {integrity: sha512-ufbWVewK5gDCQ2PFu4JX2jQ6IQxXyyLfcLBTHew8DXnF20/sXwewVK/mE1awA4/c03zKSJk5L/YxwEwcBRXmzg==}
+
+  '@fontsource/inter@5.3.2':
+    resolution: {integrity: sha512-I+pXQo1WKffhFiryhbijhnUhoTYAy5WXaAXrRWe7VzMFEKUyQEnSrbNB3IogsYpw1rD0RUNm5SzrV5CCuBMQ7w==}
 
   '@fontsource/jost@5.3.1':
     resolution: {integrity: sha512-6UPWMmnf1toSJKwYy/h1bVrUo+ORtkOwlJWwfxQHGpdPc1306UKajSAEAEVU0OKVila82QMdj2Am5ckzkhW+Bw==}
@@ -1855,6 +1910,8 @@ snapshots:
   '@fontsource/archivo@5.3.0': {}
 
   '@fontsource/cinzel@5.3.1': {}
+
+  '@fontsource/inter@5.3.2': {}
 
   '@fontsource/jost@5.3.1': {}
 
