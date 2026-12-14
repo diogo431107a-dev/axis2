@@ -1,0 +1,47 @@
+{
+  "name": "star",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Every Man is a Star — the people you know and their families, as a night sky",
+  "type": "module",
+  "engines": {
+    "node": ">=24.11"
+  },
+  "axis2": {
+    "name": "Every Man is a Star",
+    "what": "People and their families",
+    "about": "The people you know and their families, charted as a night sky. Each bright star is someone you know, with their family around them."
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b && vite build",
+    "typecheck": "tsc -b",
+    "test": "vitest run",
+    "start": "node dist/server/index.js",
+    "dev": "concurrently -k -n web,server -c blue,green \"pnpm dev:web\" \"pnpm dev:server\"",
+    "dev:web": "vite",
+    "dev:server": "node --env-file=dev.env --conditions=development --watch server/index.ts"
+  },
+  "dependencies": {
+    "@axis2/heimdall2-client": "workspace:*",
+    "express": "^5.1.0"
+  },
+  "devDependencies": {
+    "@fontsource/cinzel": "^5.2.0",
+    "@fontsource/jost": "^5.2.0",
+    "@types/express": "^5.0.6",
+    "@types/node": "catalog:",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.2",
+    "concurrently": "^9.1.2",
+    "lucide-react": "^0.525.0",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7",
+    "typescript": "catalog:",
+    "vite": "^8.1.0",
+    "vitest": "^4.1.11"
+  }
+}

@@ -16,6 +16,7 @@ A suite of web modules behind one sign-in. It starts with **Heimdall 2**, the lo
 | [Valkyrie](valkyrie/README.md)                          | Kanban boards: lists, cards, labels, checklists and due dates (Tier 1)               |
 | [Mimir](mimir/README.md)                                | Mind maps that lay themselves out, with arrows and OPML (Tier 1)                     |
 | [Urd](urd/README.md)                                    | A time tracker: one clock, one Play/Stop button, projects and interruptions (Tier 1) |
+| [Every Man is a Star](star/README.md)                   | The people you know and their families, charted as a night sky (Tier 1)              |
 | [heimdall2-client](packages/heimdall2-client/README.md) | How a module learns who is signed in (a package, not a service)                      |
 
 Axis 2 is separate from Axis 1 (`../axis-suite`, Heimdall and its modules). Both can run on the same machine: Axis 2 uses its own ports, cookie, folders and service names, all prefixed `axis2-`.

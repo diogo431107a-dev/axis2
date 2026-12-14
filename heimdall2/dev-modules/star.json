@@ -1,0 +1,8 @@
+{
+  "key": "star",
+  "name": "Every Man is a Star",
+  "what": "People and their families",
+  "about": "Every Man is a Star's dev server (pnpm dev): the app on port 5184, its API on 4012.",
+  "url": "http://127.0.0.1:5184",
+  "tier": "1"
+}

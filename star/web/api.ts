@@ -1,0 +1,64 @@
+// fetch() for Star's API. Like apiFetch from heimdall-client, but it names the page's user in
+// every request (USER_HEADER) and keeps the status of a refusal, so saving can tell "try again
+// later" from "this will never be accepted".
+import { SignedOutError } from "@axis2/heimdall2-client/browser";
+import { USER_HEADER, type ApiError } from "../shared/protocol.ts";
+
+/** The API refused a request, or couldn't be reached (status 0). */
+export class ApiFailure extends Error {
+  readonly status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+let pageUser: string | null = null;
+
+/** From now on, requests say they come from this user's page. */
+export function setPageUser(userId: string): void {
+  pageUser = userId;
+}
+
+export interface ApiOptions {
+  method?: string;
+  body?: unknown;
+  /** Lets a small request finish even if the page is closing. */
+  keepalive?: boolean;
+}
+
+export async function api<T>(path: string, options: ApiOptions = {}): Promise<T> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (pageUser) headers[USER_HEADER] = pageUser;
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      method: options.method ?? "GET",
+      headers,
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      keepalive: options.keepalive ?? false,
+    });
+  } catch {
+    throw new ApiFailure(0, "Star can't be reached. Check your connection.");
+  }
+  if (res.status === 401) {
+    const { loginUrl } = (await res.json().catch(() => ({}))) as { loginUrl?: string };
+    if (!loginUrl) throw new ApiFailure(401, "Not signed in");
+    throw new SignedOutError(loginUrl);
+  }
+  if (!res.ok) {
+    const err = (await res.json().catch(() => ({ error: res.statusText }))) as ApiError;
+    // Someone else signed in (in another tab): this page must not show or change their sky.
+    if (err.code === "other-user") location.reload();
+    throw new ApiFailure(res.status, err.error || `Error ${res.status}`);
+  }
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
+/** A sentence for an error from api(), for a notice on the page. */
+export function describeError(err: unknown): string {
+  if (err instanceof ApiFailure) return err.message;
+  console.error(err);
+  return "Something went wrong. Try again in a moment.";
+}
