@@ -19,6 +19,7 @@ import {
   type ImportResult,
 } from "@axis2/data-exchange/browser";
 import { Button, Dialog, Notice } from "../ui/bits.tsx";
+import { stamp } from "../ui/dates.ts";
 
 /** What each kind in the import's counts is called here. */
 const KINDS: Record<string, string> = {
@@ -31,7 +32,6 @@ const KINDS: Record<string, string> = {
   pictures: "Pictures",
 };
 
-const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 const linkButton =
   "inline-flex items-center gap-2 rounded px-3 py-1.5 text-sm transition-colors border border-rule bg-sheet hover:border-accent";
 
@@ -182,7 +182,7 @@ export function YourDataDialog({ onClose }: { onClose: () => void }) {
               <Button disabled={busy} onClick={() => void run(async () => setZip(await deleteAttachments()))}>
                 {WORDS.deleteZipButton}
               </Button>
-              {zip.expiresAt && <span className="text-faint">Available until {when(zip.expiresAt)}.</span>}
+              {zip.expiresAt && <span className="text-faint">Available until {stamp(zip.expiresAt)}.</span>}
             </div>
           ) : (
             <>

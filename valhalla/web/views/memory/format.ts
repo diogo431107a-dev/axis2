@@ -1,7 +1,8 @@
 // How the memory page writes sizes, times, costs and what each change was.
+import { stamp } from "../../ui/dates.ts";
 
 export const size = (bytes: number): string => (bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`);
-export const when = (at: string): string => new Date(at).toLocaleString();
+export const when = (at: string): string => stamp(at);
 export const money = (dollars: number | null): string =>
   dollars === null ? "" : dollars < 0.01 ? `${(dollars * 100).toFixed(2)}¢` : `$${dollars.toFixed(3)}`;
 
