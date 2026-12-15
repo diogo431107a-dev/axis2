@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Node } from "../../shared/protocol.ts";
 import { Store, newNode } from "../model/store.ts";
-import { dateLabel, localDate, nextDay } from "../text/dates.ts";
+import { addMonths, dateLabel, isoWeek, localDate, monthWeeks, nextDay } from "../text/dates.ts";
 import { matches } from "./match.ts";
 import { normalize, parseQuery } from "./query.ts";
 import { tagCounts } from "./run.ts";
@@ -99,10 +99,21 @@ describe("dates", () => {
     expect(dateLabel("2026-10-11", TODAY)).toBe("Today");
     expect(dateLabel("2026-10-12", TODAY)).toBe("Tomorrow");
     expect(dateLabel("2026-10-10", TODAY)).toBe("Yesterday");
-    expect(dateLabel("2026-10-14", TODAY)).toBe(
-      new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(new Date(2026, 9, 14)),
-    );
-    expect(dateLabel("2027-03-01", TODAY)).toContain("2027");
+    expect(dateLabel("2026-10-14", TODAY)).toBe("Wed");
+    expect(dateLabel("2026-10-30", TODAY)).toBe("2026-10-30");
+    expect(dateLabel("2027-03-01", TODAY)).toBe("2027-03-01");
+  });
+
+  it("lays out a month Monday first, with ISO weeks", () => {
+    const weeks = monthWeeks("2026-10");
+    expect(weeks).toHaveLength(5);
+    expect(weeks[0]![0]).toBe("2026-09-28");
+    expect(weeks[4]![6]).toBe("2026-11-01");
+    expect(monthWeeks("2027-02")).toHaveLength(4);
+    expect(isoWeek("2026-10-13")).toBe(42);
+    expect(isoWeek("2027-01-01")).toBe(53);
+    expect(addMonths("2026-12", 1)).toBe("2027-01");
+    expect(addMonths("2026-01", -1)).toBe("2025-12");
   });
 });
 

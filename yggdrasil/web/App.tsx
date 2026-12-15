@@ -347,7 +347,7 @@ function SaveProgress() {
     >
       <div className="mb-1.5">
         {sync.kind === "offline" ? "Offline — " : "Saving "}
-        {done.toLocaleString()} of {total.current.toLocaleString()} changes
+        {done.toLocaleString("en-US")} of {total.current.toLocaleString("en-US")} changes
       </div>
       <div className="h-1.5 overflow-hidden rounded bg-gray-100">
         <div className="h-full bg-green-600 transition-all" style={{ width: `${(100 * done) / total.current}%` }} />

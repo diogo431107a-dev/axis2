@@ -71,7 +71,7 @@ Click any text to edit it; the caret lands on the character you clicked. A bulle
 | Alt+Shift+M                         | Move to…, with everything under it (also on bullets selected with Esc)              |
 | Ctrl+/                              | Show these keys (also the ? at the top right)                                       |
 
-**Text.** The syntax is Dynalist's: `**bold**`, `__italic__`, `~~strike~~`, `` `code` ``, `[text](url)` and bare URLs, `#tags`, `@mentions`, and dates as `!(2026-10-11)` or `!(2026-10-11 14:30)`. Dates show as chips (Today, Tomorrow, a weekday; red when overdue) and open a date picker when clicked. Links only ever point to `http(s):` or `mailto:` addresses, or to a file uploaded to Yggdrasil.
+**Text.** The syntax is Dynalist's: `**bold**`, `__italic__`, `~~strike~~`, `` `code` ``, `[text](url)` and bare URLs, `#tags`, `@mentions`, and dates as `!(2026-10-11)` or `!(2026-10-11 14:30)`. Dates show as chips (Today, Tomorrow, Yesterday, an English weekday within the coming week, else `2026-10-11`; red when overdue). A click opens a small month, Monday first with ISO week numbers, to pick another date. Links only ever point to `http(s):` or `mailto:` addresses, or to a file uploaded to Yggdrasil.
 
 **Search** (Ctrl+F) looks inside the zoomed-in bullet and combines: words (all must match, ignoring case and accents), `"exact phrases"`, `-word` to exclude, `#tag`, `@who`, `is:completed`, `has:note`, `has:date`, `has:image`, `has:file`, `date:today`, `date:tomorrow`, `date:overdue`, `before:YYYY-MM-DD` and `after:YYYY-MM-DD`.
 

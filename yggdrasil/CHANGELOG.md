@@ -2,6 +2,10 @@
 
 What changed in Yggdrasil, newest first. Each version is tagged in git as `yggdrasil-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
+## Unreleased
+
+- **Dates the suite's way.** A date chip further away than a week reads `2026-10-30`, and the coming week's days are always in English (Mon, Tue…), whatever language your browser is set to. Clicking a chip opens a small month, Monday first with ISO week numbers, instead of the browser's own date picker. When a download stays available reads like `2026-12-15 14:30`.
+
 ## 0.0.8 — 2026-12-15
 
 - **Heimdall 2 is now called Heimdall.** Links to your account and to sign in go to `heimdall.gansoazul.com.br`.

@@ -2,11 +2,13 @@
 // (never innerHTML). Every piece of text sits in an element with data-offset, where it starts in
 // the source, so a click can put the caret on the character that was clicked; chips that show
 // something else (a date as "Today") have data-end instead.
-import { memo, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Paperclip } from "lucide-react";
 import type { Field } from "../model/ui.ts";
 import { useOutliner } from "../outline/hooks.ts";
-import { dateLabel, localDate } from "./dates.ts";
+import { dateLabel, localDate, monthOf } from "./dates.ts";
+import { MiniMonth } from "./MiniMonth.tsx";
 import { tokenize, type Token } from "./inline.ts";
 
 interface Props {
@@ -162,10 +164,12 @@ function FileImage({ token }: { token: Extract<Token, { type: "image" }> }) {
   );
 }
 
-/** A date as a chip. A click opens the browser's date picker, and the choice goes into the text. */
+/** A date as a chip. A click opens a small month to pick another date, and the choice goes into the text. */
 function DateChip({ token, ctx }: { token: Extract<Token, { type: "date" }>; ctx: RenderCtx }) {
   const o = useOutliner();
-  const input = useRef<HTMLInputElement>(null);
+  const chip = useRef<HTMLSpanElement>(null);
+  const [at, setAt] = useState<{ left: number; top: number } | null>(null);
+  const [month, setMonth] = useState(monthOf(token.date));
   const today = localDate();
   const overdue = token.date < today;
   const look = overdue
@@ -174,6 +178,7 @@ function DateChip({ token, ctx }: { token: Extract<Token, { type: "date" }>; ctx
       ? "bg-green-50 text-green-800"
       : "bg-gray-100 text-gray-700";
   const choose = (date: string) => {
+    setAt(null);
     if (!ctx.id || !date || date === token.date) return;
     const source = ctx.text;
     const next = `${source.slice(0, token.start)}!(${date}${token.time ? ` ${token.time}` : ""})${source.slice(token.end)}`;
@@ -185,31 +190,63 @@ function DateChip({ token, ctx }: { token: Extract<Token, { type: "date" }>; ctx
       ],
     });
   };
+
+  // A click anywhere else, Escape, or scrolling closes the month.
+  useEffect(() => {
+    if (!at) return;
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent) {
+        if (e.key !== "Escape") return;
+        e.stopPropagation();
+      }
+      if (e.type === "mousedown" && (e.target as Element).closest?.("[data-date-picker]")) return;
+      setAt(null);
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close, true);
+    window.addEventListener("scroll", close, true);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", close, true);
+      window.removeEventListener("scroll", close, true);
+    };
+  }, [at]);
+
   return (
     <span
+      ref={chip}
       data-end={token.end}
       title={token.date}
       onClick={(e) => {
         if (!ctx.id) return;
         e.stopPropagation();
-        const el = input.current;
-        if (el && "showPicker" in el) el.showPicker();
+        if (at) return setAt(null);
+        const r = chip.current!.getBoundingClientRect();
+        setMonth(monthOf(token.date));
+        // The month is 240 px wide and about 220 px tall: keep it on the screen.
+        setAt({
+          left: Math.max(8, Math.min(r.left, window.innerWidth - 248)),
+          top: r.bottom + 228 > window.innerHeight ? Math.max(8, r.top - 228) : r.bottom + 4,
+        });
       }}
-      className={`relative cursor-pointer rounded px-1 text-[0.9em] ${look}`}
+      className={`cursor-pointer rounded px-1 text-[0.9em] ${look}`}
     >
       {dateLabel(token.date, today)}
       {token.time ? ` ${token.time}` : ""}
-      {ctx.id && (
-        <input
-          ref={input}
-          type="date"
-          tabIndex={-1}
-          aria-label="Change the date"
-          defaultValue={token.date}
-          onChange={(e) => choose(e.currentTarget.value)}
-          className="pointer-events-none absolute inset-0 h-full w-full opacity-0"
-        />
-      )}
+      {at &&
+        createPortal(
+          <div
+            data-date-picker
+            role="dialog"
+            aria-label="Change the date"
+            style={{ left: at.left, top: at.top }}
+            onClick={(e) => e.stopPropagation()}
+            className="fixed z-50 w-60 cursor-default rounded-lg border border-gray-200 bg-white p-2 text-gray-700 shadow-lg"
+          >
+            <MiniMonth month={month} onMonth={setMonth} today={today} selected={token.date} onPick={choose} />
+          </div>,
+          document.body,
+        )}
     </span>
   );
 }

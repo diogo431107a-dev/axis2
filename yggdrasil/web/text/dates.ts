@@ -1,29 +1,68 @@
-// Dates as bullets write them (YYYY-MM-DD, in the browser's time zone) and as chips show them.
+// Dates as bullets write them (YYYY-MM-DD, in the browser's time zone) and as chips show them: the
+// suite's way, ISO dates and English words, never the browser's language.
+
+const pad = (n: number, width = 2) => String(n).padStart(width, "0");
 
 /** Today in the browser's time zone, as YYYY-MM-DD. */
 export function localDate(date = new Date()): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 /** The day after an ISO date. */
 export function nextDay(iso: string): string {
-  const [y, m, d] = iso.split("-").map(Number);
-  return localDate(new Date(y!, m! - 1, d! + 1));
+  return addDays(iso, 1);
 }
 
-const WEEKDAY = new Intl.DateTimeFormat(undefined, { weekday: "short" });
-const SHORT_DATE = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
-const LONG_DATE = new Intl.DateTimeFormat(undefined, { year: "numeric", month: "short", day: "numeric" });
+const utc = (date: string) => new Date(`${date}T00:00:00Z`);
 
-/** "Today", "Tomorrow", a weekday within the next week, or the date itself. */
+/** The date n days after (or before) a YYYY-MM-DD date. */
+export function addDays(date: string, n: number): string {
+  const d = utc(date);
+  d.setUTCDate(d.getUTCDate() + n);
+  return `${pad(d.getUTCFullYear(), 4)}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+}
+
+const daysBetween = (a: string, b: string) => Math.round((utc(b).getTime() - utc(a).getTime()) / 86_400_000);
+
+export const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
+
+/** Monday 0 … Sunday 6. */
+const weekdayIndex = (date: string) => (utc(date).getUTCDay() + 6) % 7;
+
+/** "Mon" … "Sun". */
+export const weekdayName = (date: string) => WEEKDAYS[weekdayIndex(date)]!;
+
+/** "Today", "Tomorrow", "Yesterday", a weekday within the next week, or the date itself. */
 export function dateLabel(date: string, today: string): string {
-  const [y, m, d] = date.split("-").map(Number);
-  const day = new Date(y!, m! - 1, d!);
   if (date === today) return "Today";
   if (date === nextDay(today)) return "Tomorrow";
   if (nextDay(date) === today) return "Yesterday";
-  const days = Math.round((day.getTime() - new Date(`${today}T00:00`).getTime()) / 86_400_000);
-  if (days > 1 && days < 7) return WEEKDAY.format(day);
-  return (y === Number(today.slice(0, 4)) ? SHORT_DATE : LONG_DATE).format(day);
+  const days = daysBetween(today, date);
+  if (days > 1 && days < 7) return weekdayName(date);
+  return date;
+}
+
+/** The month a date is in, YYYY-MM. */
+export const monthOf = (date: string) => date.slice(0, 7);
+
+/** The month n months after (or before) a YYYY-MM month. */
+export function addMonths(month: string, n: number): string {
+  const total = Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1 + n;
+  return `${pad(Math.floor(total / 12), 4)}-${pad((total % 12) + 1)}`;
+}
+
+/** A date's ISO week number (week 1 holds the year's first Thursday). */
+export function isoWeek(date: string): number {
+  const thursday = addDays(date, 3 - weekdayIndex(date));
+  return Math.floor(daysBetween(`${thursday.slice(0, 4)}-01-01`, thursday) / 7) + 1;
+}
+
+/** The weeks a month shows, each 7 dates, Monday first. */
+export function monthWeeks(month: string): string[][] {
+  const first = `${month}-01`;
+  const weeks: string[][] = [];
+  for (let monday = addDays(first, -weekdayIndex(first)); monthOf(monday) <= month; monday = addDays(monday, 7)) {
+    weeks.push(Array.from({ length: 7 }, (_, i) => addDays(monday, i)));
+  }
+  return weeks;
 }
