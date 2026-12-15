@@ -28,7 +28,7 @@ export interface PassphraseOptions {
 }
 
 export const PASSWORD_LENGTH = { min: 8, max: 128 } as const;
-export const PASSPHRASE_WORDS = { min: 3, max: 10 } as const;
+export const PASSPHRASE_WORDS = { min: 3, max: 20 } as const;
 
 export const DEFAULT_PASSWORD: PasswordOptions = {
   length: 20,
