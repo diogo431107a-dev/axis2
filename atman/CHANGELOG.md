@@ -1,5 +1,10 @@
 # Atman changelog
 
+## Unreleased
+
+- **Capture by email.** Send a mail to `gtd@gansoazul.com.br` from your account's email address and it lands in your Inbox within a minute: the subject is the item, the body its note (attachments aren't kept). It goes to your first workspace, or to the one a tag in the subject names: `#work`, `#personal`, or any workspace you made (`#side-project` for "Side project"). The page you have open picks it up by itself and says "1 item arrived by email". Only genuine mail from an Atman user's own address counts; anything else is deleted without a reply.
+- **By hand**, once, after installing: put the `gtd` mailbox password in `/etc/axis2/atman-imap.password` (`sudo vim` it, one line), then `sudo systemctl restart axis2-atman`. Until then mail to `gtd@` waits in its mailbox. Install Heimdall first.
+
 ## 0.0.15 — 2026-12-15
 
 - **Dates the suite's way.** The date fields (scheduling an item, adding to Scheduled) are plain fields written `2026-10-13` (`20261013` works too) instead of the browser's own date picker, which showed dates in your browser's language. A date that isn't a real day is refused with a message.

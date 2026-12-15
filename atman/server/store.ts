@@ -1,6 +1,7 @@
 // Atman's database: one document per user, holding their whole GTD system (workspaces, lists,
 // projects, agendas, reference, horizons and reviews) as JSON, with a revision number so two tabs
-// never overwrite each other's changes unseen.
+// never overwrite each other's changes unseen. Mail sent to gtd@ waits in its own table until the
+// user's page has put it in their Inbox.
 //
 // One SQLite file in the default rollback-journal mode (no WAL), so a backup is that one file.
 // Every time is a Unix time in milliseconds (INTEGER).
@@ -33,6 +34,19 @@ const migrations: ((db: DatabaseSync) => void)[] = [
       );
     `);
   },
+  // v2: mail sent to gtd@, waiting for the user's page to put it in their Inbox.
+  (db) => {
+    db.exec(`
+      CREATE TABLE mail (
+        id          TEXT PRIMARY KEY,  -- the Inbox item's id once the page adds it ("m-…")
+        user_id     TEXT NOT NULL,     -- Heimdall's id for the sender
+        title       TEXT NOT NULL,     -- the subject, #tags still in it: the page picks the workspace
+        note        TEXT NOT NULL,     -- the body as plain text
+        received_at INTEGER NOT NULL
+      );
+      CREATE INDEX mail_user ON mail (user_id, received_at);
+    `);
+  },
 ];
 
 /** Opens (and creates or upgrades) the database. ":memory:" gives a throwaway one, for tests. */
@@ -63,6 +77,17 @@ export interface Doc {
 }
 
 export type PutResult = { ok: true; rev: number } | { ok: false; current: Doc };
+
+/** The most mails waiting for one user's page; more are dropped until the page takes some. */
+export const MAX_PENDING_MAIL = 200;
+
+/** A mail sent to gtd@, waiting to become an Inbox item. */
+export interface PendingMail {
+  id: string;
+  title: string;
+  note: string;
+  receivedAt: number;
+}
 
 export class Store {
   readonly db: DatabaseSync;
@@ -124,6 +149,43 @@ export class Store {
     });
   }
 
+  /**
+   * Keeps a mail for the user's page. Returns "added", "known" when that id is already waiting (the
+   * same mail read twice), or "full" when MAX_PENDING_MAIL are waiting already.
+   */
+  addMail(userId: string, mail: { id: string; title: string; note: string }): "added" | "known" | "full" {
+    return this.transaction(() => {
+      if (this.db.prepare("SELECT 1 FROM mail WHERE id = ?").get(mail.id)) return "known";
+      const { n } = this.db.prepare("SELECT count(*) AS n FROM mail WHERE user_id = ?").get(userId) as { n: number };
+      if (n >= MAX_PENDING_MAIL) return "full";
+      this.db
+        .prepare("INSERT INTO mail (id, user_id, title, note, received_at) VALUES (?, ?, ?, ?, ?)")
+        .run(mail.id, userId, mail.title, mail.note, this.now());
+      return "added";
+    });
+  }
+
+  /** The user's waiting mail, oldest first. */
+  pendingMail(userId: string): PendingMail[] {
+    return (
+      this.db
+        .prepare("SELECT id, title, note, received_at FROM mail WHERE user_id = ? ORDER BY received_at, id")
+        .all(userId) as { id: string; title: string; note: string; received_at: number }[]
+    ).map((r) => ({ id: r.id, title: r.title, note: r.note, receivedAt: r.received_at }));
+  }
+
+  /** Forgets the user's waiting mail whose ids are among `itemIds`: their system holds them now. */
+  ackMail(userId: string, itemIds: Iterable<string>): void {
+    const ids = new Set(itemIds);
+    const waiting = this.db.prepare("SELECT id FROM mail WHERE user_id = ?").all(userId) as { id: string }[];
+    const done = waiting.filter((r) => ids.has(r.id));
+    if (!done.length) return;
+    this.transaction(() => {
+      const del = this.db.prepare("DELETE FROM mail WHERE id = ? AND user_id = ?");
+      for (const r of done) del.run(r.id, userId);
+    });
+  }
+
   /** The last seq of Heimdall's deleted-users feed that was handled (0 at first). */
   lastDeletedSeq(): number {
     const row = this.db.prepare("SELECT value FROM meta WHERE key = 'deleted_seq'").get() as
@@ -138,7 +200,11 @@ export class Store {
   deleteOwners(ids: string[], seq: number): void {
     this.transaction(() => {
       const del = this.db.prepare("DELETE FROM docs WHERE user_id = ?");
-      for (const id of ids) del.run(id);
+      const delMail = this.db.prepare("DELETE FROM mail WHERE user_id = ?");
+      for (const id of ids) {
+        del.run(id);
+        delMail.run(id);
+      }
       this.db
         .prepare(
           "INSERT INTO meta (key, value) VALUES ('deleted_seq', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",

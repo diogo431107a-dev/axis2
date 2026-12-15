@@ -387,8 +387,75 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
       if (cur && cur.rev !== rev && !dirty && !inflight) adopt(cur, "Updated with changes from another tab or device.");
     } catch (e) {
       if (e instanceof SignedOutError) signOut(e);
+      return;
+    }
+    pullMail();
+  };
+  // ---- Capture by email ----------------------------------------------------------------------
+  // Mail sent to gtd@ waits on the server (GET /api/mail) until this page puts it in an Inbox and
+  // saves: a save holding an item's id ends that mail's wait. A #tag in the subject that names a
+  // workspace ("#work", "#side-project" for Side project) sends it there and leaves the title;
+  // otherwise it goes to the first workspace. The same mail never becomes two items: its id is fixed.
+  const wsKey = (s) =>
+    String(s)
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]/gu, "");
+  const mailItem = (m) => {
+    let ws = S.ws[0].id;
+    let title = m.title;
+    for (const t of m.title.matchAll(/(^|\s)#([\p{L}\p{N}_-]+)(?=\s|$)/gu)) {
+      const w = S.ws.find((x) => wsKey(x.name) === wsKey(t[2]));
+      if (!w) continue;
+      ws = w.id;
+      title = (m.title.slice(0, t.index) + t[1] + m.title.slice(t.index + t[0].length)).replace(/\s+/g, " ").trim();
+      break;
+    }
+    return {
+      id: m.id,
+      ws,
+      list: "inbox",
+      // A subject that was only the tag: the body's first line instead.
+      title: title || (m.note || "").split("\n").find((l) => l.trim()) || "(No subject)",
+      note: m.note || "",
+      ctx: "",
+      proj: "",
+      who: "",
+      date: "",
+      done: "",
+    };
+  };
+  let mailBusy = false;
+  const pullMail = async () => {
+    if (!S || signedOut || mailBusy) return;
+    mailBusy = true;
+    try {
+      const { mail } = await apiFetch("/api/mail");
+      if (!S || !Array.isArray(mail)) return;
+      const have = new Set(S.items.map((i) => i.id));
+      const fresh = mail.filter((m) => m && typeof m.id === "string" && !have.has(m.id)).map(mailItem);
+      if (!fresh.length) return;
+      S.items.push(...fresh);
+      // Undo must not take them out again: the server already counts them as delivered.
+      hist = hist.map((h) => {
+        const o = JSON.parse(h);
+        const known = new Set(o.items.map((i) => i.id));
+        o.items.push(...fresh.filter((i) => !known.has(i.id)).map((i) => ({ ...i })));
+        return JSON.stringify(o);
+      });
+      save();
+      render();
+      const where = [...new Set(fresh.map((i) => S.ws.find((w) => w.id === i.ws)?.name))].join(" and ");
+      toast(`${fresh.length === 1 ? "1 item" : fresh.length + " items"} arrived by email in ${where} Inbox`, false);
+    } catch (e) {
+      if (e instanceof SignedOutError) signOut(e);
+    } finally {
+      mailBusy = false;
     }
   };
+  setInterval(() => {
+    if (document.visibilityState === "visible") pullMail();
+  }, 60000);
+
   const signOut = (e) => {
     signedOut = true;
     if (!dirty || !me) return goToSignIn(e);
@@ -1984,6 +2051,7 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
         save();
       }
       render(1);
+      pullMail();
     } catch (e) {
       if (e instanceof SignedOutError) return goToSignIn(e);
       $("#main").innerHTML =

@@ -16,6 +16,11 @@ UMask=0077
 EnvironmentFile=/etc/axis2/suite.env
 EnvironmentFile=/etc/axis2/atman.env
 Environment=NODE_ENV=production
+# The password of the mailbox gtd@gansoazul.com.br, put there by hand (see "Capture by email" in
+# Atman's README): one line, root-only. systemd hands a copy to the service as
+# $CREDENTIALS_DIRECTORY/imap-password. The installer makes it empty if it is missing; while it is
+# empty, Atman doesn't read that mailbox and mail waits there.
+LoadCredential=imap-password:/etc/axis2/atman-imap.password
 ExecStart=/usr/bin/node /opt/axis2/atman/dist/server/index.js
 Restart=on-failure
 RestartSec=2
