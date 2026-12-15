@@ -126,8 +126,8 @@ test("billing months are counted in São Paulo time, and roll over the year", ()
   assert.deepEqual(billingDay(Date.UTC(2027, 0, 1, 3, 0), DEFAULT_TIME_ZONE), { month: "2027-01", day: 1 });
   assert.equal(addMonths("2026-12", 1), "2027-01");
   assert.equal(addMonths("2027-01", -1), "2026-12");
-  assert.equal(monthName("2027-01"), "January 2027");
-  assert.equal(deadline("2027-01"), "January 5, 2027");
+  assert.equal(monthName("2027-01"), "2027-01");
+  assert.equal(deadline("2027-01"), "2027-01-05");
   assert.equal(money(9000, "BRL"), "R$\u00a090,00");
   assert.equal(money(1000, "USD"), "US$10.00");
   assert.ok(isCurrency("BRL") && isCurrency("USD"));
@@ -192,7 +192,7 @@ test("the PayPal client makes an order, sends the buyer to PayPal, and reads a c
     paymentId: "P1",
     cents: 6000,
     currency: "BRL",
-    description: "Axis Tier 2: December 2026",
+    description: "Axis Tier 2: 2026-12",
     returnUrl: "https://heimdall.test/draupnir/return",
     cancelUrl: "https://heimdall.test/draupnir?cancelled=1",
   });

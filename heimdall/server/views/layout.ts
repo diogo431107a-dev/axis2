@@ -109,9 +109,11 @@ border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 20px 60px 
 .about-box .small{margin-top:12px}
 `;
 
-// Shows every <time datetime> in the reader's own time zone and language.
+// Shows every <time datetime> in the reader's own time zone, the suite's way whatever their language:
+// "2026-12-15 14:30" on a 24-hour clock.
 const LOCAL_TIMES = `document.querySelectorAll("time[datetime]").forEach(function(t){var d=new Date(t.getAttribute("datetime"));
-if(!isNaN(d))t.textContent=d.toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"})});`;
+function p(n){return String(n).padStart(2,"0")}
+if(!isNaN(d))t.textContent=d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+" "+p(d.getHours())+":"+p(d.getMinutes())});`;
 
 /** A moment, shown in UTC until the page's script shows it in the reader's time zone. */
 export function time(ms: number | null): Html {

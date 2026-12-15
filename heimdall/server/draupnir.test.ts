@@ -58,12 +58,12 @@ describe("Draupnir", () => {
     assert.equal(await studio(b), 403);
     const page = (await b.get("/draupnir")).text;
     assert.match(page, /Pay R\$\s60,00 with PayPal/);
-    assert.match(page, /December 2026: R\$\s60,00/);
+    assert.match(page, /2026-12: R\$\s60,00/);
     assert.match((await b.get("/upgrade")).text, /Pay for a plan in Draupnir/);
 
     const after = await pay(b, "2");
-    assert.match(after, /Thank you! Tier 2 is paid for December 2026\./);
-    assert.match(after, /Tier 2 is paid through December 2026\. Pay\s+January 2027 by January 5, 2027/);
+    assert.match(after, /Thank you! Tier 2 is paid for 2026-12\./);
+    assert.match(after, /Tier 2 is paid through 2026-12\. Pay\s+2027-01 by 2027-01-05/);
     assert.equal(await studio(b), 200);
     assert.match((await b.get("/")).text, /Tier 2/);
 
@@ -72,7 +72,7 @@ describe("Draupnir", () => {
     assert.equal(await studio(b), 200);
     assert.match(
       (await b.get("/draupnir")).text,
-      /January 2027 isn&#39;t paid yet\. You keep Tier 2 until the end of January 5, 2027/,
+      /2027-01 isn&#39;t paid yet\. You keep Tier 2 until the end of 2027-01-05/,
     );
 
     t.setTime(sp(2027, 1, 6, 0, 0));
@@ -102,8 +102,8 @@ describe("Draupnir", () => {
     assert.equal(t.app.billing.tierFor(id, "2027-01"), "1");
 
     const page = (await b.get("/draupnir")).text;
-    assert.match(page, /December 2026: R\$\s30,00 \(the difference from Tier 1\)/);
-    assert.match(page, /January 2027: R\$\s30,00 \(the difference from Tier 1\)/);
+    assert.match(page, /2026-12: R\$\s30,00 \(the difference from Tier 1\)/);
+    assert.match(page, /2027-01: R\$\s30,00 \(the difference from Tier 1\)/);
     assert.match(page, /Pay R\$\s120,00 with PayPal/); // Tier 3: R$ 60 more for each month
     await pay(b, "2");
     assert.equal(t.app.billing.tierFor(id, "2027-01"), "2");
@@ -116,7 +116,7 @@ describe("Draupnir", () => {
     const b = await signedIn("rui");
     await pay(b, "2");
     const page = (await b.get("/draupnir")).text;
-    assert.match(page, /Paid for December 2026\. From December 21 you can pay January 2027\./);
+    assert.match(page, /Paid for 2026-12\. From 2026-12-21 you can pay 2027-01\./);
     assert.doesNotMatch(page, /name="tier" value="1"/);
     assert.match(page, /name="tier" value="3"/);
   });
@@ -293,7 +293,7 @@ describe("Draupnir and the user's currency, apart from their country", () => {
     const csrf = await b.csrf("/draupnir");
     await b.post("/account/currency", { csrf, back: "/draupnir", currency: "BRL" });
     const page = (await b.get("/draupnir")).text;
-    assert.match(page, /December 2026: R\$\s30,00 \(the difference from Tier 1\)/);
+    assert.match(page, /2026-12: R\$\s30,00 \(the difference from Tier 1\)/);
     assert.match(page, /US\$5\.00/); // the dollar payment, in the history
   });
 
