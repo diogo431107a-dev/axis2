@@ -406,7 +406,7 @@ function Stats({ state, today, skew }: { state: TimerState; today: string; skew:
                 {row.name}
               </th>
               <Cell>{time(row.tally, row.long)}</Cell>
-              <Cell muted>{row.tally && !row.first ? row.tally.sessions.toLocaleString() : "—"}</Cell>
+              <Cell muted>{row.tally && !row.first ? row.tally.sessions.toLocaleString("en-US") : "—"}</Cell>
               <Cell muted>{row.tally && row.tally.sessions > 0 ? clock(row.tally.longest) : "—"}</Cell>
             </tr>
           ))}
