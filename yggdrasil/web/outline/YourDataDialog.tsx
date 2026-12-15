@@ -22,6 +22,7 @@ import {
 
 import { OpmlError } from "../io/opml.ts";
 import { importOpml } from "../io/importer.ts";
+import { localDate } from "../text/dates.ts";
 import { useOutliner } from "./hooks.ts";
 
 const KINDS: Record<string, string> = { bullets: "Bullets", files: "Files" };
@@ -33,7 +34,11 @@ const strongButton =
 const dangerButton =
   "flex items-center gap-1.5 rounded-md bg-red-700 px-3 py-1.5 text-sm text-white hover:bg-red-800 disabled:bg-gray-200";
 
-const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+/** "2026-12-15 14:30", on this device's clock. */
+const when = (iso: string) => {
+  const d = new Date(iso);
+  return `${localDate(d)} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+};
 
 /**
  * Your data: everything there is to get the outline out and back in, each format's export and
