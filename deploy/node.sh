@@ -1,5 +1,5 @@
 # Node.js and pnpm for Axis 2, sourced by deploy/install.sh. Every module on a server runs on
-# the one /usr/bin/node, shared with Axis 1 when both are installed. To move to a newer Node, change
+# the one /usr/bin/node. To move to a newer Node, change
 # AXIS_NODE_MAJOR here, in .node-version, and the "engines" fields; then re-run the installer
 # for every module.
 

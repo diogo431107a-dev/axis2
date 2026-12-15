@@ -25,7 +25,7 @@ A suite of web modules behind one sign-in. It starts with **Heimdall**, the logi
 | [heimdall-client](packages/heimdall-client/README.md) | How a module learns who is signed in (a package, not a service)                       |
 | [data-exchange](packages/data-exchange/README.md)     | "Your data": export, import and attachment zips, the same in every module (a package) |
 
-Axis 2 is separate from Axis 1 (`../axis-suite`, Heimdall and its modules). Both can run on the same machine: Axis 2 uses its own ports, cookie, folders and service names, all prefixed `axis2-`.
+Axis 2 replaced Axis 1 (`axis-suite`, Heimdall and its modules), which is no longer installed anywhere. Axis 2's ports, cookie, folders and service names are its own, all prefixed `axis2-`.
 
 ## Installing
 
@@ -37,7 +37,7 @@ sudo bash deploy/install.sh heimdall gansoazul.com.br    # a server: https://hei
 sudo heimdall create-admin                          # once, for the first admin
 ```
 
-The installer builds the module into `/opt/axis2/<module>`, runs it as the service `axis2-<module>` under its own system user, keeps its data in `/var/lib/axis2-<module>`, writes its settings to `/etc/axis2/`, and adds a Caddy site in `/etc/caddy/sites.d/axis2-<module>.caddy`. It is safe to re-run. It never writes Caddy's main `Caddyfile`, which must import `/etc/caddy/sites.d/*.caddy` (Axis 1's does).
+The installer builds the module into `/opt/axis2/<module>`, runs it as the service `axis2-<module>` under its own system user, keeps its data in `/var/lib/axis2-<module>`, writes its settings to `/etc/axis2/`, and adds a Caddy site in `/etc/caddy/sites.d/axis2-<module>.caddy`. It is safe to re-run. It never writes Caddy's main `Caddyfile`, which must import `/etc/caddy/sites.d/*.caddy`.
 
 With a real domain, each module is at `https://<host>.<domain>`, `host` being its column in [deploy/modules.conf](deploy/modules.conf), which needs a DNS record. On `localhost` or an IP address, each module has its own port instead.
 

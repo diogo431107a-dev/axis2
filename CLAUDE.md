@@ -2,7 +2,7 @@
 
 How Axis 2 is built, installed and operated is in [README.md](README.md). This file holds the rules for working on it.
 
-Axis 2 is a new suite, separate from Axis 1 (`../axis-suite`). Never change Axis 1 from here. Both share the server's one Node.js and pnpm: keep `packageManager` in `package.json` and `AXIS_NODE_MAJOR` in `deploy/node.sh` the same as Axis 1's, or each installer would swap the other's pnpm. Both may run on the same machine: Axis 2 prefixes everything it installs with `axis2-` (services, `/opt/axis2`, `/etc/axis2`, `/var/lib/axis2-*`, Caddy sites) and uses its own ports (see `deploy/modules.conf`).
+Axis 2 replaced Axis 1 (`axis-suite`), which is removed from the server (2026-12-15); its repository stays on GitHub as history. Axis 2 prefixes everything it installs with `axis2-` (services, `/opt/axis2`, `/etc/axis2`, `/var/lib/axis2-*`, Caddy sites) and uses its own ports (see `deploy/modules.conf`).
 
 ## One module at a time
 

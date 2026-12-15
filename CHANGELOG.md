@@ -5,6 +5,7 @@ Each module has its own changelog in its folder. This file lists the releases of
 ## Unreleased
 
 - **Nightly backups.** Every night at about 03:30, everything Axis 2 keeps (each module's data and its settings) is saved, encrypted, on this server and in your pCloud, keeping 7 daily, 4 weekly and 12 monthly copies. Keys and passwords are never in it. If a backup fails, you get a mail. `restore.sh` puts one module's data back from any copy. See README, "Backups". **By hand**, once: set up pCloud in rclone on your computer, then run `sudo bash deploy/backup/install.sh` and save the password it shows off the server, together with `janus.key` and Valhalla's API keys. Put the pCloud section in `/etc/axis2/backup/rclone.conf` and your address in `/etc/axis2/backup/notify`, and run the installer again.
+- **Axis 1 is removed from the server.** Its stopped services, programs, data and settings are deleted; the safety tarballs in `/root` are kept. Nothing in Axis 2 changes. **By hand**, once: `sudo bash /home/claude/axis1-delete.sh`, which lists what it deletes and asks first.
 
 ## 0.0.156 — 2026-12-15
 

@@ -14,8 +14,8 @@
 # served by Caddy through /etc/caddy/sites.d/axis2-<module>.caddy.
 #
 # Everything is named axis2-… or lives under /etc/axis2, /opt/axis2 and /var/cache/axis2, so
-# Axis 1 (axis-suite) on the same machine is never touched. Caddy's main Caddyfile is not ours:
-# it only has to import /etc/caddy/sites.d/*.caddy, as Axis 1's does.
+# nothing else on the server is touched. Caddy's main Caddyfile is not ours: it only has to
+# import /etc/caddy/sites.d/*.caddy.
 set -euo pipefail
 
 die() {
@@ -101,7 +101,7 @@ apt-get install -y -q caddy rsync curl ca-certificates
 CADDYFILE=/etc/caddy/Caddyfile
 grep -qE '^\s*import\s+/etc/caddy/sites\.d/\*\.caddy' "$CADDYFILE" 2>/dev/null ||
   die "$CADDYFILE must contain the line: import /etc/caddy/sites.d/*.caddy
-Axis 1's installer writes it. On a server without Axis 1, add that line to $CADDYFILE (sudo vim $CADDYFILE) and run this again."
+Add that line to $CADDYFILE (sudo vim $CADDYFILE) and run this again."
 
 # shellcheck source=node.sh
 source "$SUITE_DIR/deploy/node.sh"
