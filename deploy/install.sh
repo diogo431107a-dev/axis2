@@ -162,22 +162,29 @@ if [[ ! -f $CONF_DIR/suite.env || $(<"$CONF_DIR/suite.env") != "$suite_env" ]]; 
 fi
 module_env=("# Written by axis2 deploy/install.sh from deploy/modules.conf."
   "AXIS_MODULE=$MODULE" "HOST=127.0.0.1" "PORT=$PORT" "PUBLIC_URL=$URL")
-# Heimdall on localhost or an IP address (WSL) writes its mail to the journal: there is no mail server.
-[[ $MODULE == heimdall && -n $LOCAL_MODE ]] && module_env+=("MAIL_MODE=log")
+# Modules that send mail (Heimdall, Hermod) write it to the journal on localhost or an IP address
+# (WSL): there is no mail server.
+[[ ($MODULE == heimdall || $MODULE == hermod) && -n $LOCAL_MODE ]] && module_env+=("MAIL_MODE=log")
 printf '%s\n' "${module_env[@]}" >"$CONF_DIR/$MODULE.env"
 chmod 644 "$CONF_DIR/suite.env" "$CONF_DIR/$MODULE.env"
 
-# Heimdall's mailbox password: put there by hand, never replaced. systemd needs the file, so an
-# empty one stands in until then, and Heimdall writes its mail to the journal meanwhile.
-SMTP_FILE=$CONF_DIR/heimdall-smtp.password
-if [[ $MODULE == heimdall ]]; then
+# The mailbox password of a module that sends mail: put there by hand, never replaced. systemd
+# needs the file, so an empty one stands in until then. Meanwhile Heimdall writes its mail to the
+# journal, and Hermod keeps its letters until it can send them.
+SMTP_FILE=$CONF_DIR/$MODULE-smtp.password
+if [[ $MODULE == heimdall || $MODULE == hermod ]]; then
   [[ -e $SMTP_FILE ]] || (umask 077 && : >"$SMTP_FILE")
   # It holds a password: root only, whoever made it.
   chown root:root "$SMTP_FILE"
   chmod 600 "$SMTP_FILE"
   if [[ -z $LOCAL_MODE && ! -s $SMTP_FILE ]]; then
-    echo "    Note: $SMTP_FILE is empty, so Heimdall writes its mail to the journal instead of"
-    echo "    sending it. See \"Registration and email\" in Heimdall's README."
+    if [[ $MODULE == heimdall ]]; then
+      echo "    Note: $SMTP_FILE is empty, so Heimdall writes its mail to the journal instead of"
+      echo "    sending it. See \"Registration and email\" in Heimdall's README."
+    else
+      echo "    Note: $SMTP_FILE is empty, so Hermod sends no letters until it holds the"
+      echo "    password of hermod@. See \"Turning on sending\" in Hermod's README."
+    fi
   fi
 fi
 

@@ -21,6 +21,7 @@ A suite of web modules behind one sign-in. It starts with **Heimdall**, the logi
 | [Tyr](tyr/README.md)                                  | A dossier of people: what they said, when and where, and how you know it (Tier 1)     |
 | [Althing](althing/README.md)                          | Real-time chat: a lobby, rooms and direct messages, under nicknames (Tier 1)          |
 | [Valhalla](valhalla/README.md)                        | Companions you define, on Claude, Grok or GPT, who remember (Tier 3)                  |
+| [Hermod](hermod/README.md)                            | Letters to your future self, emailed on the day you choose (Tier 2)                   |
 | [heimdall-client](packages/heimdall-client/README.md) | How a module learns who is signed in (a package, not a service)                       |
 | [data-exchange](packages/data-exchange/README.md)     | "Your data": export, import and attachment zips, the same in every module (a package) |
 
@@ -41,6 +42,8 @@ The installer builds the module into `/opt/axis2/<module>`, runs it as the servi
 With a real domain, each module is at `https://<host>.<domain>`, `host` being its column in [deploy/modules.conf](deploy/modules.conf), which needs a DNS record. On `localhost` or an IP address, each module has its own port instead.
 
 A module that encrypts its data with a key of the server's (its unit has `LoadCredential=…:/etc/axis2/<module>.key`, as Janus's does) gets that key on its first install: random, readable by root only, and never replaced. Back it up apart from the server: without it, that module's data can't be read.
+
+A module that sends mail (Heimdall, Hermod) signs in to the mail server's submission port as its own mailbox, with the password in `/etc/axis2/<module>-smtp.password` (root only, handed to the service by systemd). The installer makes the file empty if it is missing and never replaces it; the owner puts the password in by hand. Until then Heimdall writes its mail to the journal and Hermod keeps its letters waiting. On `localhost` or a bare IP address both write their mail to the journal.
 
 ## Adding a module
 
