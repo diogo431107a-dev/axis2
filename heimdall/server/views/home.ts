@@ -3,7 +3,7 @@ import type { PlanStatus } from "../billing.ts";
 import { html, type Html } from "../html.ts";
 import type { ModuleEntry } from "../modules.ts";
 import { endsAt, type Session } from "../sessions.ts";
-import { TIER_LABELS, canOpen, isVisible, tiersAbove, type Tier } from "../tiers.ts";
+import { TIERS, TIER_LABELS, canOpen, isVisible, tiersAbove, type Tier } from "../tiers.ts";
 import type { User } from "../users.ts";
 import { paidLine } from "./draupnir.ts";
 import { alert, layout, time, type PageContext } from "./layout.ts";
@@ -58,63 +58,71 @@ export function appsPage(
 ): Html {
   const tier = ctx.user.tier;
   const visible = [...modules.values()].filter((m) => isVisible(tier, m.tier));
-  const fav = (m: ModuleEntry) => (favorites.has(m.key) ? 1 : 0);
-  const open = visible
-    .filter((m) => canOpen(tier, m.tier))
-    .sort((a, b) => fav(b) - fav(a) || (visits[b.key] ?? 0) - (visits[a.key] ?? 0) || a.name.localeCompare(b.name));
+  const mostOpened = (a: ModuleEntry, b: ModuleEntry) =>
+    (visits[b.key] ?? 0) - (visits[a.key] ?? 0) || a.name.localeCompare(b.name);
+  const open = visible.filter((m) => canOpen(tier, m.tier)).sort(mostOpened);
+  const favs = open.filter((m) => favorites.has(m.key));
+  const rest = open.filter((m) => !favorites.has(m.key));
   const locked = visible.filter((m) => !canOpen(tier, m.tier)).sort((a, b) => a.name.localeCompare(b.name));
+  /** The plans that have modules in `list`, lowest first, each with its own. */
+  const byTier = (list: ModuleEntry[]) =>
+    TIERS.map((t) => ({ t, list: list.filter((m) => m.tier === t) })).filter((g) => g.list.length > 0);
+  const tile = (m: ModuleEntry) => {
+    const on = favorites.has(m.key);
+    return html`<div class="tile" id="app-${m.key}">
+      <a class="app" href="/bifrost/go/${m.key}" target="_blank" rel="noopener">
+        <strong>${m.name}</strong><span class="what">${m.what}</span>
+        ${m.about ? html`<p class="about">${m.about}</p>` : ""}
+      </a>
+      <form method="post" action="/bifrost/favorite">
+        <input type="hidden" name="csrf" value="${ctx.csrf}" />
+        <input type="hidden" name="module" value="${m.key}" />
+        <input type="hidden" name="on" value="${on ? "0" : "1"}" />
+        <button
+          class="link star"
+          aria-pressed="${on ? "true" : "false"}"
+          title="${on ? `Remove ${m.name} from favorites` : `Make ${m.name} a favorite`}"
+          aria-label="Favorite: ${m.name}"
+        >
+          ${on ? "★" : "☆"}
+        </button>
+      </form>
+    </div>`;
+  };
+  const lockedTile = (m: ModuleEntry) =>
+    html`<div class="app locked">
+      <strong>${m.name}</strong><span class="what">${m.what}</span>
+      ${m.about ? html`<p class="about">${m.about}</p>` : ""}
+      <p class="about"><a href="/upgrade?module=${m.key}">How to get it</a></p>
+    </div>`;
   return layout(
     { ...ctx, current: "bifrost" },
     "Bifrost",
     html`<h1>Bifrost</h1>
       <p class="sub">
         Your plan: <span class="badge">${TIER_LABELS[tier]}</span>. Your favorites come first (mark them with ☆), then
-        the ones you open most.
+        every module under its plan, the ones you open most first.
       </p>
+      ${open.length === 0 ? html`<div class="card muted">No modules are installed for your plan yet.</div>` : ""}
       ${
-        open.length === 0
-          ? html`<div class="card muted">No modules are installed for your plan yet.</div>`
-          : html`<div class="grid">
-              ${open.map((m) => {
-                const on = favorites.has(m.key);
-                return html`<div class="tile" id="app-${m.key}">
-                  <a class="app" href="/bifrost/go/${m.key}" target="_blank" rel="noopener">
-                    <strong>${m.name}</strong><span class="what">${m.what}</span>
-                    ${m.about ? html`<p class="about">${m.about}</p>` : ""}
-                  </a>
-                  <form method="post" action="/bifrost/favorite">
-                    <input type="hidden" name="csrf" value="${ctx.csrf}" />
-                    <input type="hidden" name="module" value="${m.key}" />
-                    <input type="hidden" name="on" value="${on ? "0" : "1"}" />
-                    <button
-                      class="link star"
-                      aria-pressed="${on ? "true" : "false"}"
-                      title="${on ? `Remove ${m.name} from favorites` : `Make ${m.name} a favorite`}"
-                      aria-label="Favorite: ${m.name}"
-                    >
-                      ${on ? "★" : "☆"}
-                    </button>
-                  </form>
-                </div>`;
-              })}
-            </div>`
+        favs.length > 0
+          ? html`<h2 class="gap" id="favorites">Favorites</h2>
+              <div class="grid">${favs.map(tile)}</div>`
+          : ""
       }
+      ${byTier(rest).map(
+        (g) =>
+          html`<h2 class="gap" id="plan-${g.t}">${TIER_LABELS[g.t]}</h2>
+            <div class="grid">${g.list.map(tile)}</div>`,
+      )}
       ${
         locked.length > 0
           ? html`<h2 class="gap">Not in your plan</h2>
-              <div class="grid">
-                ${locked.map(
-                  (m) =>
-                    html`<div class="app locked">
-                      <strong>${m.name}</strong><span class="what">${m.what}</span>
-                      ${m.about ? html`<p class="about">${m.about}</p>` : ""}
-                      <p class="about">
-                        <span class="badge">${TIER_LABELS[m.tier]}</span> ·
-                        <a href="/upgrade?module=${m.key}">How to get it</a>
-                      </p>
-                    </div>`,
-                )}
-              </div>`
+              ${byTier(locked).map(
+                (g) =>
+                  html`<h3 class="gap">${TIER_LABELS[g.t]}</h3>
+                    <div class="grid">${g.list.map(lockedTile)}</div>`,
+              )}`
           : ""
       }`,
     { look: christmas ? "christmas" : "bifrost" },

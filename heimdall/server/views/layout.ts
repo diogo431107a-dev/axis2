@@ -42,6 +42,7 @@ main{flex:1;width:100%;max-width:960px;margin:0 auto;padding:32px 20px}
 main.narrow{max-width:440px}
 h1{margin:0 0 6px;font-size:24px;font-weight:650}
 h2{margin:0 0 12px;font-size:17px;font-weight:650}
+h3{margin:0 0 10px;font-size:15px;font-weight:650;color:var(--muted)}
 .sub{margin:0 0 24px;color:var(--muted)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:24px;margin-bottom:20px}
 fieldset{border:0;margin:0;padding:0;min-width:0}
@@ -69,6 +70,9 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .links{display:flex;justify-content:space-between;gap:12px;margin-top:18px;font-size:14px}
 .muted{color:var(--muted)}
 .gap{margin-top:32px}
+.sub + .gap{margin-top:0}
+h3.gap{margin-top:20px}
+h2 + h3.gap{margin-top:0}
 .small{font-size:13px}
 .trap{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
