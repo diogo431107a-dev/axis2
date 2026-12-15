@@ -152,6 +152,25 @@ describe("playing", () => {
   });
 });
 
+describe("your data", () => {
+  it("downloads the hero and its game, and imports nothing", async () => {
+    const r = await fetch(`${base}/api/data`, as("ana"));
+    expect(r.headers.get("content-disposition")).toMatch(/angelsaga-\d{4}-\d\d-\d\d\.json/);
+    const file = (await r.json()) as { format: string; version: number; heroes: unknown[] };
+    expect(file).toMatchObject({ format: "angelsaga", version: 2 });
+    expect(file.heroes).toEqual([
+      expect.objectContaining({
+        name: "Ana the Steady",
+        inPlay: true,
+        record: expect.objectContaining({ level: 2, fame: 5 }),
+        save: expect.objectContaining({ revision: 1, game: { v: 9, gold: 3 } }),
+      }),
+    ]);
+    expect(JSON.stringify(file)).not.toContain("id-ana");
+    expect((await send("ana", "PUT", "/data", file)).status).toBe(405);
+  });
+});
+
 describe("deleted users", () => {
   it("are forgotten, and only they", async () => {
     await send("bob", "POST", "/hero", { heroName: "Bob", avatar: "knight" });

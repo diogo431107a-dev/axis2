@@ -102,6 +102,11 @@ export function accountView() {
       <p class="hint">Sounds play at this volume on this device. 0 is silent.</p>
     </section>
     <section class="win">
+      <h2 class="sect">Your data</h2>
+      <div class="inn-row"><p class="inn-text">Every hero you have played, with its record in the Hall of Fame and its saved game, as one JSON file to keep or read. It can't be imported back: games are played, not written.</p>
+      <a class="btn small" href="/api/data" download>Download</a></div>
+    </section>
+    <section class="win">
       <h2 class="sect">Start over</h2>
       ${
         state.ui.confirmReset

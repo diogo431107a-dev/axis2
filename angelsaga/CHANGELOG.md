@@ -1,5 +1,9 @@
 # Angel Saga changelog
 
+## Unreleased
+
+- **Your data.** The Account page can now download every hero you have played, with its record in the Hall of Fame and its saved game, as one JSON file. It can't be imported back: games are played, not written.
+
 ## 0.0.2 — 2026-12-09
 
 - **Angel Saga joins Axis 2.** It is Habits Saga from Axis 1 (4.2.0), the same game, renamed after its Angels. Players sign in with their Heimdall 2 account, and it is in the **Tier 1** plan: Bifrost, the plans page and Draupnir's Tier 1 card list it. It starts with no heroes; Habits Saga keeps running in Axis 1 as it is.

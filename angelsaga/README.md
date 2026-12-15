@@ -80,6 +80,8 @@ A player has one hero in play at a time. **Start over** goes back to the hero sc
 
 A hero that hasn't beaten the first boss leaves no legacy: the new hero takes its row. The rule keeps the Hall of Fame from filling with heroes made only to be dropped. Nothing in Angel Saga deletes or renames a legacy, and its name stays taken. A player who doesn't like their hero's name starts over.
 
+**Your data** (on the Account page) downloads `GET /api/data`: every hero the player has played, the one in play and their legacies, each with its Hall of Fame record and its saved game, as `{ "format": "angelsaga", "version": 2, "exportedAt", "heroes": [ … ] }` (see [`@axis2/data-exchange`](../packages/data-exchange/README.md)). It can't be imported (`PUT /api/data` answers `405`): a game written by hand would make the Hall of Fame unfair.
+
 **Deleted users.** A record belongs to the Hall of Fame, not to the person who earned it. When a user is deleted in Heimdall 2, Angel Saga hears of it within the hour (and at start-up) and deletes their saved game (it holds their habits and tasks), and takes their id off every hero of theirs (it becomes empty, `NULL`). Their legacies stay in the Hall of Fame, and so does their hero in play if it has beaten the first boss, now as a legacy; one that hasn't is deleted. This is Angel Saga's exception to the rule that a deleted user leaves nothing behind. Renaming a user changes nothing here: the id stays.
 
 ## Development

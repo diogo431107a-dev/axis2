@@ -2,7 +2,9 @@
 // index.ts starts it with the settings from the environment.
 import express, { type Request, type Response } from "express";
 import type { DatabaseSync } from "node:sqlite";
+import { dataRoutes } from "@axis2/data-exchange/server";
 import { heimdall2Auth, type Heimdall2Options } from "@axis2/heimdall2-client/server";
+import { createDataExchange } from "./data.ts";
 import { HeroError, createHeroes, type Hero, type Heroes } from "./heroes.ts";
 import { createSaves, parseState, parseSummary } from "./saves.ts";
 
@@ -15,6 +17,7 @@ export interface AppOptions {
 export function createApp(options: AppOptions): { app: express.Express; heroes: Heroes } {
   const heroes = createHeroes(options.db);
   const saves = createSaves(options.db);
+  const data = createDataExchange(options.db);
   const auth = heimdall2Auth({ module: "angelsaga", ...options.heimdall2 });
   const app = express();
   app.disable("x-powered-by");
@@ -134,6 +137,16 @@ export function createApp(options: AppOptions): { app: express.Express; heroes: 
       ...(result.current && withHero(result.current, hero)),
     });
   });
+
+  // Your data: the player's heroes and their games, as one JSON file. Games are played, not
+  // written, so there is no import (405).
+  app.use(
+    dataRoutes({
+      module: "angelsaga",
+      owner: (req) => auth.user(req).id,
+      exportData: (id) => data.exportData(id),
+    }),
+  );
 
   app.use("/api", (_req, res) => {
     res.status(404).json({ error: "Not found" });
