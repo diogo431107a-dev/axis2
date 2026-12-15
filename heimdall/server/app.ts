@@ -293,6 +293,13 @@ export function createApp(cfg: AppConfig) {
       .run(userId, module);
   }
 
+  function favoriteModules(userId: string): Set<string> {
+    const rows = cfg.db.prepare("SELECT module FROM app_favorites WHERE user_id = ?").all(userId) as {
+      module: string;
+    }[];
+    return new Set(rows.map((r) => r.module));
+  }
+
   /** Checks a password, taking as long whether or not the account exists. */
   async function checkPassword(user: User | null, password: string): Promise<boolean> {
     if (!user?.passwordHash) {
@@ -675,7 +682,33 @@ export function createApp(cfg: AppConfig) {
   function getApps(ctx: Ctx): void {
     const cur = requireUser(ctx);
     if (!cur) return;
-    page(ctx, 200, appsPage(signedInCtx(ctx, cur), cfg.modules, visitCounts(cur.user.id), christmasSeason(clock())));
+    page(
+      ctx,
+      200,
+      appsPage(
+        signedInCtx(ctx, cur),
+        cfg.modules,
+        visitCounts(cur.user.id),
+        favoriteModules(cur.user.id),
+        christmasSeason(clock()),
+      ),
+    );
+  }
+
+  /** Marks a module as a favorite (on=1) or no longer (on=0); favorites come first in Bifrost. */
+  async function postAppFavorite(ctx: Ctx): Promise<void> {
+    const got = await signedInForm(ctx);
+    if (!got) return;
+    const { cur, form } = got;
+    const key = form.get("module") ?? "";
+    const module = cfg.modules.get(key);
+    if (!module || !isVisible(cur.user.tier, module.tier)) return notFound(ctx);
+    if (form.get("on") === "1") {
+      cfg.db.prepare("INSERT OR IGNORE INTO app_favorites (user_id, module) VALUES (?, ?)").run(cur.user.id, key);
+    } else {
+      cfg.db.prepare("DELETE FROM app_favorites WHERE user_id = ? AND module = ?").run(cur.user.id, key);
+    }
+    redirect(ctx.res, `/bifrost#app-${key}`);
   }
 
   function getAppGo(ctx: Ctx, key: string): void {
@@ -1400,6 +1433,7 @@ export function createApp(cfg: AppConfig) {
     "/forgot": postForgot,
     "/reset": postReset,
     "/email-change": postEmailChange,
+    "/bifrost/favorite": postAppFavorite,
     "/draupnir/pay": postDraupnirPay,
     "/account/name": postAccountName,
     "/account/email": postAccountEmail,

@@ -53,30 +53,50 @@ export function appsPage(
   ctx: SignedIn,
   modules: ReadonlyMap<string, ModuleEntry>,
   visits: Readonly<Record<string, number>>,
+  favorites: ReadonlySet<string>,
   christmas: boolean,
 ): Html {
   const tier = ctx.user.tier;
   const visible = [...modules.values()].filter((m) => isVisible(tier, m.tier));
+  const fav = (m: ModuleEntry) => (favorites.has(m.key) ? 1 : 0);
   const open = visible
     .filter((m) => canOpen(tier, m.tier))
-    .sort((a, b) => (visits[b.key] ?? 0) - (visits[a.key] ?? 0) || a.name.localeCompare(b.name));
+    .sort((a, b) => fav(b) - fav(a) || (visits[b.key] ?? 0) - (visits[a.key] ?? 0) || a.name.localeCompare(b.name));
   const locked = visible.filter((m) => !canOpen(tier, m.tier)).sort((a, b) => a.name.localeCompare(b.name));
   return layout(
     { ...ctx, current: "bifrost" },
     "Bifrost",
     html`<h1>Bifrost</h1>
-      <p class="sub">Your plan: <span class="badge">${TIER_LABELS[tier]}</span>. The ones you open most come first.</p>
+      <p class="sub">
+        Your plan: <span class="badge">${TIER_LABELS[tier]}</span>. Your favorites come first (mark them with ☆), then
+        the ones you open most.
+      </p>
       ${
         open.length === 0
           ? html`<div class="card muted">No modules are installed for your plan yet.</div>`
           : html`<div class="grid">
-              ${open.map(
-                (m) =>
-                  html`<a class="app" href="/bifrost/go/${m.key}" target="_blank" rel="noopener">
+              ${open.map((m) => {
+                const on = favorites.has(m.key);
+                return html`<div class="tile" id="app-${m.key}">
+                  <a class="app" href="/bifrost/go/${m.key}" target="_blank" rel="noopener">
                     <strong>${m.name}</strong><span class="what">${m.what}</span>
                     ${m.about ? html`<p class="about">${m.about}</p>` : ""}
-                  </a>`,
-              )}
+                  </a>
+                  <form method="post" action="/bifrost/favorite">
+                    <input type="hidden" name="csrf" value="${ctx.csrf}" />
+                    <input type="hidden" name="module" value="${m.key}" />
+                    <input type="hidden" name="on" value="${on ? "0" : "1"}" />
+                    <button
+                      class="link star"
+                      aria-pressed="${on ? "true" : "false"}"
+                      title="${on ? `Remove ${m.name} from favorites` : `Make ${m.name} a favorite`}"
+                      aria-label="Favorite: ${m.name}"
+                    >
+                      ${on ? "★" : "☆"}
+                    </button>
+                  </form>
+                </div>`;
+              })}
             </div>`
       }
       ${

@@ -78,6 +78,11 @@ a.app:hover{border-color:var(--accent)}
 .app .what{color:var(--muted);font-size:14px}
 .app .about{margin:8px 0 0;font-size:13px;color:var(--muted)}
 .app.locked{border-style:dashed;opacity:.75}
+.tile{position:relative}
+.tile>.app{height:100%;padding-right:48px}
+.tile form{position:absolute;top:8px;right:8px;margin:0}
+button.star{padding:2px 8px;font-size:20px;line-height:1.2}
+button.star[aria-pressed=true]{color:#d99a00}
 .badge{display:inline-block;padding:2px 8px;border-radius:999px;background:var(--accent-soft);color:var(--text);font-size:12px;font-weight:600}
 .facts{display:grid;grid-template-columns:max-content 1fr;gap:6px 20px;margin:0}
 .facts dt{color:var(--muted)}
