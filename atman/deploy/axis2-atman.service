@@ -11,7 +11,7 @@ WorkingDirectory=/opt/axis2/atman
 StateDirectory=axis2-atman
 StateDirectoryMode=0700
 UMask=0077
-# Written by deploy/install.sh: Axis 2's domain and Heimdall 2's addresses, then this module's
+# Written by deploy/install.sh: Axis 2's domain and Heimdall's addresses, then this module's
 # HOST, PORT, PUBLIC_URL and AXIS_MODULE.
 EnvironmentFile=/etc/axis2/suite.env
 EnvironmentFile=/etc/axis2/atman.env

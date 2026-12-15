@@ -1,6 +1,6 @@
 # Janus
 
-A password manager in the style of KeePass: a tree of groups, entries with a username, password, URL and notes, a recycle bin, and TOTP codes for two-factor sign-in. Each signed-in user has one vault. Janus has no login of its own: it uses the sessions of [Heimdall 2](../heimdall2/README.md), and whoever is signed in there sees their own vault and nobody else's. It is in the **Tier 1** plan: Heimdall 2 lets in only users on Tier 1 or above.
+A password manager in the style of KeePass: a tree of groups, entries with a username, password, URL and notes, a recycle bin, and TOTP codes for two-factor sign-in. Each signed-in user has one vault. Janus has no login of its own: it uses the sessions of [Heimdall](../heimdall/README.md), and whoever is signed in there sees their own vault and nobody else's. It is in the **Tier 1** plan: Heimdall lets in only users on Tier 1 or above.
 
 | Layer    | Technology                                                                   |
 | -------- | ---------------------------------------------------------------------------- |
@@ -8,7 +8,7 @@ A password manager in the style of KeePass: a tree of groups, entries with a use
 | Backend  | Express 5, SQLite through Node's built-in `node:sqlite`, AES-256-GCM at rest |
 | Database | `/var/lib/axis2-janus/janus.db` on a server, `data/janus.db` in development  |
 | Key      | `/etc/axis2/janus.key` on a server, `data/janus.key` in development          |
-| Sign-in  | Heimdall 2, through `@axis2/heimdall2-client`                                |
+| Sign-in  | Heimdall, through `@axis2/heimdall-client`                                   |
 
 ```
 shared/
@@ -36,10 +36,10 @@ deploy/
 **What that protects, and what it doesn't.** A copy of `janus.db` alone, such as a stolen backup, reveals nothing. But the server holds the key, so it can read every vault:
 
 - Anyone with root on the server can read the key, and with it every password.
-- Anyone who has a Heimdall 2 session (or a Heimdall 2 password) can open that user's vault. There is no separate master password.
+- Anyone who has a Heimdall session (or a Heimdall password) can open that user's vault. There is no separate master password.
 - **Losing the key loses every vault.** Back it up once, apart from the server (see below).
 
-**The page never holds more than it needs.** The vault list has no passwords, notes or TOTP secrets. An entry's password and notes are fetched when it is opened. TOTP codes are made on the server, so after setup a secret only leaves it when you ask for the setup link explicitly ("Show setup link", to move a TOTP to another app). The page stops asking for codes while its tab is hidden, so a forgotten tab doesn't keep the Heimdall 2 session alive.
+**The page never holds more than it needs.** The vault list has no passwords, notes or TOTP secrets. An entry's password and notes are fetched when it is opened. TOTP codes are made on the server, so after setup a secret only leaves it when you ask for the setup link explicitly ("Show setup link", to move a TOTP to another app). The page stops asking for codes while its tab is hidden, so a forgotten tab doesn't keep the Heimdall session alive.
 
 **Saving.** Each entry has a revision number. If an entry changed in another tab or on another device after you started editing it, saving says so. You can then save your changes over it (only the fields you changed replace the others) or discard yours.
 
@@ -84,9 +84,9 @@ KeePass uses Ctrl+N, Ctrl+E and Ctrl+T, but browsers keep those for their own wi
 
 ## Local development
 
-From Axis 2's root, `pnpm dev` starts every module. Open **http://127.0.0.1:5175**, not `localhost`: the cookie is set for the address Heimdall 2 is on. Heimdall 2 learns of Janus from `heimdall2/dev-modules/janus.json`.
+From Axis 2's root, `pnpm dev` starts every module. Open **http://127.0.0.1:5175**, not `localhost`: the cookie is set for the address Heimdall is on. Heimdall learns of Janus from `heimdall/dev-modules/janus.json`.
 
-`pnpm --filter janus dev` starts only Janus: the frontend on 127.0.0.1:5175 and the API on 127.0.0.1:4007. It still needs Heimdall 2 on 127.0.0.1:4000.
+`pnpm --filter janus dev` starts only Janus: the frontend on 127.0.0.1:5175 and the API on 127.0.0.1:4007. It still needs Heimdall on 127.0.0.1:4000.
 
 ```bash
 pnpm --filter janus test    # the server and browser tests (Vitest)
@@ -96,7 +96,7 @@ On first run Janus makes `data/janus.key` and `data/janus.db`. Both are ignored 
 
 ## API
 
-Every endpoint but `/healthz` requires a Heimdall 2 session on Tier 1 or above (`401 { error, loginUrl }` without one). Writes must be `application/json` and come from Janus's own origin (`403` otherwise). Responses are never cached. Errors are `{ error, code? }`.
+Every endpoint but `/healthz` requires a Heimdall session on Tier 1 or above (`401 { error, loginUrl }` without one). Writes must be `application/json` and come from Janus's own origin (`403` otherwise). Responses are never cached. Errors are `{ error, code? }`.
 
 | Method | Path                      | Description                                                                                                    |
 | ------ | ------------------------- | -------------------------------------------------------------------------------------------------------------- |
@@ -147,4 +147,4 @@ sudo systemctl start axis2-janus
 
 Keep database backups and the key apart: together they open every vault.
 
-Vaults belong to a Heimdall 2 user **id**, so a user can change their username or email and keep their vault. When a user is deleted in Heimdall 2, Janus deletes their vault (recycle bin included) within the hour (it asks Heimdall 2 at start-up and then every hour).
+Vaults belong to a Heimdall user **id**, so a user can change their username or email and keep their vault. When a user is deleted in Heimdall, Janus deletes their vault (recycle bin included) within the hour (it asks Heimdall at start-up and then every hour).

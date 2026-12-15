@@ -7,7 +7,7 @@ import {
   signInUrl,
   watchForSignIn,
   type Me,
-} from "@axis2/heimdall2-client/browser";
+} from "@axis2/heimdall-client/browser";
 import type { Board } from "../shared/protocol.ts";
 import { Sidebar, type SidebarDialog } from "./Sidebar.tsx";
 import { api, describeError, setPageUser } from "./api.ts";

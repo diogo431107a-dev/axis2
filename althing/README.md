@@ -1,6 +1,6 @@
 # Althing
 
-Axis 2's real-time chat: a lobby that is always there, rooms anyone can open, and direct messages between two people. Everyone goes by a nickname and a fun picture, and personal information is forbidden. Althing has no login of its own: it uses the sessions of [Heimdall 2](../heimdall2/README.md). It is in the **Tier 1** plan: Heimdall 2 lets in only users on Tier 1 or above.
+Axis 2's real-time chat: a lobby that is always there, rooms anyone can open, and direct messages between two people. Everyone goes by a nickname and a fun picture, and personal information is forbidden. Althing has no login of its own: it uses the sessions of [Heimdall](../heimdall/README.md). It is in the **Tier 1** plan: Heimdall lets in only users on Tier 1 or above.
 
 Everything said in Althing is **on record**: nobody can edit or delete a message, closed rooms stay in the database, and so does who was in a room when and every nickname anyone has had. The owner reads the record on the server (see [Reading the record](#reading-the-record)); there is no admin screen.
 
@@ -9,7 +9,7 @@ Everything said in Althing is **on record**: nobody can edit or delete a message
 | Frontend | React 19, Vite 8, Tailwind CSS 4                                                  |
 | Backend  | Express 5, SQLite through Node's built-in `node:sqlite`, server-sent events       |
 | Database | `/var/lib/axis2-althing/althing.db` on a server, `data/althing.db` in development |
-| Sign-in  | Heimdall 2, through `@axis2/heimdall2-client`                                     |
+| Sign-in  | Heimdall, through `@axis2/heimdall-client`                                        |
 
 ```
 shared/
@@ -35,9 +35,9 @@ deploy/
 
 ## How it works
 
-**Profiles.** Every user has one, made on their first visit and kept under their Heimdall 2 id: their Heimdall 2 username as the first nickname and a picture picked at random from twelve. The first visit opens the profile with a welcome and the rules. A profile has a picture (from the set), a nickname (2 to 24 characters, unique, ignoring case) and "About me" (up to 500 characters). The profile says, in a box that can't be missed, that personal information is forbidden and that everything is kept on record. Nothing enforces the rule; it is the users' responsibility. Clicking someone's picture or name opens their profile card, with a button to write to them.
+**Profiles.** Every user has one, made on their first visit and kept under their Heimdall id: their Heimdall username as the first nickname and a picture picked at random from twelve. The first visit opens the profile with a welcome and the rules. A profile has a picture (from the set), a nickname (2 to 24 characters, unique, ignoring case) and "About me" (up to 500 characters). The profile says, in a box that can't be missed, that personal information is forbidden and that everything is kept on record. Nothing enforces the rule; it is the users' responsibility. Clicking someone's picture or name opens their profile card, with a button to write to them.
 
-**Online** means having Althing open: a live connection from at least one tab. Heimdall 2 doesn't tell modules who is signed in elsewhere. Every page is told at once when someone opens or closes their last Althing tab.
+**Online** means having Althing open: a live connection from at least one tab. Heimdall doesn't tell modules who is signed in elsewhere. Every page is told at once when someone opens or closes their last Althing tab.
 
 **The lobby** is always open and everyone is in it.
 
@@ -51,13 +51,13 @@ deploy/
 
 **Live updates** come over one server-sent events stream per tab. The browser reconnects by itself; a stream that stays silent for over a minute (the server pings every 25 seconds) is replaced, and after any break the page fetches what it missed.
 
-**Your data…** (at the foot of the sidebar) downloads what a user has here as one JSON file, `{ "format": "althing", "version": 2, "exportedAt", "profile", "rooms", "directMessages" }` (see [`@axis2/data-exchange`](../packages/data-exchange/README.md)): their profile and every nickname they have had; the lobby and every room they have been in, with their visits and only the messages they wrote there; and their direct conversations whole, both sides. Other people appear by their current nickname, never their Heimdall 2 id. It can't be imported: everything said here is on record.
+**Your data…** (at the foot of the sidebar) downloads what a user has here as one JSON file, `{ "format": "althing", "version": 2, "exportedAt", "profile", "rooms", "directMessages" }` (see [`@axis2/data-exchange`](../packages/data-exchange/README.md)): their profile and every nickname they have had; the lobby and every room they have been in, with their visits and only the messages they wrote there; and their direct conversations whole, both sides. Other people appear by their current nickname, never their Heimdall id. It can't be imported: everything said here is on record.
 
 ## Local development
 
-From Axis 2's root, `pnpm dev` starts every module. Open **http://127.0.0.1:5180**, not `localhost`: the cookie is set for the address Heimdall 2 is on. Heimdall 2 learns of Althing from `heimdall2/dev-modules/althing.json`.
+From Axis 2's root, `pnpm dev` starts every module. Open **http://127.0.0.1:5180**, not `localhost`: the cookie is set for the address Heimdall is on. Heimdall learns of Althing from `heimdall/dev-modules/althing.json`.
 
-`pnpm --filter althing dev` starts only Althing: the frontend on 127.0.0.1:5180 and the API on 127.0.0.1:4015. It still needs Heimdall 2 on 127.0.0.1:4000.
+`pnpm --filter althing dev` starts only Althing: the frontend on 127.0.0.1:5180 and the API on 127.0.0.1:4015. It still needs Heimdall on 127.0.0.1:4000.
 
 ```bash
 pnpm --filter althing test    # the store, rooms, live connections, links (Vitest)
@@ -67,7 +67,7 @@ The database is created at `data/althing.db` on first run. If `STATE_DIRECTORY` 
 
 ## API
 
-Every endpoint but `/healthz` requires a Heimdall 2 session on Tier 1 or above (`401 { error, loginUrl }` without one). Writes must be `application/json` and come from Althing's own origin (`403` otherwise). Responses are never cached. Errors are `{ error, code? }`. A conversation is named by a key: `r<id>` for the lobby (`r1`) or a room, `d<id>` for a direct conversation.
+Every endpoint but `/healthz` requires a Heimdall session on Tier 1 or above (`401 { error, loginUrl }` without one). Writes must be `application/json` and come from Althing's own origin (`403` otherwise). Responses are never cached. Errors are `{ error, code? }`. A conversation is named by a key: `r<id>` for the lobby (`r1`) or a room, `d<id>` for a direct conversation.
 
 | Method | Path                 | Description                                                                                         |
 | ------ | -------------------- | --------------------------------------------------------------------------------------------------- |
@@ -108,11 +108,11 @@ sudo systemctl start axis2-althing
 
 There is no per-user backup or export: the conversations belong to everyone in them.
 
-**Deleted users.** Messages belong to the conversation, not to the person who wrote them. When a user is deleted in Heimdall 2, Althing (which asks Heimdall 2 at start-up and then every hour) deletes their profile, nickname history and unread counts, and takes their id off every row (it becomes empty, `NULL`). Everything they said stays, shown as _deleted user_; a direct conversation with them can still be read but not answered. This is Althing's exception to the rule that a deleted user leaves nothing behind. A user who changes their username or email keeps their profile: it belongs to their Heimdall 2 id.
+**Deleted users.** Messages belong to the conversation, not to the person who wrote them. When a user is deleted in Heimdall, Althing (which asks Heimdall at start-up and then every hour) deletes their profile, nickname history and unread counts, and takes their id off every row (it becomes empty, `NULL`). Everything they said stays, shown as _deleted user_; a direct conversation with them can still be read but not answered. This is Althing's exception to the rule that a deleted user leaves nothing behind. A user who changes their username or email keeps their profile: it belongs to their Heimdall id.
 
 ## Reading the record
 
-The record is read with `sqlite3` on the server, as root (the database is private to the service). `-readonly` makes sure nothing is changed; reading while Althing runs is safe. Times are UTC. People are named by their Heimdall 2 id, in columns still called `username`, `author` and so on (find someone's id from a nickname with the nicknames query below); an empty one was a deleted user.
+The record is read with `sqlite3` on the server, as root (the database is private to the service). `-readonly` makes sure nothing is changed; reading while Althing runs is safe. Times are UTC. People are named by their Heimdall id, in columns still called `username`, `author` and so on (find someone's id from a nickname with the nicknames query below); an empty one was a deleted user.
 
 ```bash
 sudo sqlite3 -readonly -box /var/lib/axis2-althing/althing.db

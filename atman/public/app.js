@@ -1,6 +1,6 @@
 // Atman: the Atman GTD artifact, with its data kept on the server (one document per user, see
-// server/app.ts) instead of in localStorage, and signed in through Heimdall 2.
-import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignIn } from "/lib/heimdall2-client.js";
+// server/app.ts) instead of in localStorage, and signed in through Heimdall.
+import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignIn } from "/lib/heimdall-client.js";
 {
   const $ = (s) => document.querySelector(s);
   const esc = (s) =>
@@ -1948,7 +1948,7 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
       me = await fetchMe();
       const who = $("#who");
       $("#whoName").textContent = me.name;
-      // The plan Heimdall 2 has the user on, for showing only (an older Heimdall 2 doesn't say).
+      // The plan Heimdall has the user on, for showing only (an older Heimdall doesn't say).
       if (me.tierLabel) {
         $("#whoTier").textContent = me.tierLabel;
         $("#whoTier").hidden = false;

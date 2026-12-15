@@ -4,6 +4,7 @@ What changed in Althing, newest first. Each version is tagged in git as `althing
 
 ## Unreleased
 
+- **Heimdall 2 is now called Heimdall.** Links to your account and to sign in go to `heimdall.gansoazul.com.br`.
 - **Your data.** **Your data…**, at the foot of the sidebar, downloads your profile, every nickname you have had, the rooms you have been in with the messages you wrote there, and your direct conversations, as one JSON file. It can't be imported back: Althing is on record.
 
 ## 0.0.2 — 2026-12-14

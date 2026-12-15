@@ -1,14 +1,14 @@
-// Atman end to end, through HTTP, against a stand-in for Heimdall 2.
+// Atman end to end, through HTTP, against a stand-in for Heimdall.
 import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, before, describe, test } from "node:test";
-import { watchDeletedUsers } from "@axis2/heimdall2-client/server";
+import { watchDeletedUsers } from "@axis2/heimdall-client/server";
 import { createApp, MAX_STATE_BYTES } from "./app.ts";
 import { openDb, Store } from "./store.ts";
 import { VERSIONS } from "./versions.ts";
 
-// The stand-in Heimdall 2: the cookie heimdall2_sid=<username> signs that user in. "fay" is on the
+// The stand-in Heimdall: the cookie heimdall2_sid=<username> signs that user in. "fay" is on the
 // Free plan, so Atman (Tier 2) is closed to her. Two users have been deleted.
 const USERS: Record<string, { id: string; tier: string }> = {
   ana: { id: "id-ana", tier: "2" },
@@ -26,7 +26,7 @@ function listen(server: Server): Promise<string> {
   );
 }
 
-const heimdall2 = createServer((req, res) => {
+const heimdall = createServer((req, res) => {
   const url = new URL(req.url ?? "/", "http://x");
   if (url.pathname === "/whoami") {
     assert.equal(url.searchParams.get("module"), "atman");
@@ -53,15 +53,15 @@ let store: Store;
 let atman: Server;
 
 before(async () => {
-  h2Url = await listen(heimdall2);
+  h2Url = await listen(heimdall);
   store = new Store(openDb(":memory:"));
-  const app = createApp({ store, heimdall2: { internalUrl: h2Url, publicUrl: "https://heimdall2.test" } });
+  const app = createApp({ store, heimdall: { internalUrl: h2Url, publicUrl: "https://heimdall.test" } });
   atman = createServer((req, res) => void app.handle(req, res));
   base = await listen(atman);
 });
 after(() => {
   atman.close();
-  heimdall2.close();
+  heimdall.close();
 });
 
 const as = (user: string | null, init: RequestInit = {}) => ({
@@ -98,11 +98,11 @@ describe("the page", () => {
     assert.match(await r.text(), /<script type="module" src="\/app.js">/);
   });
 
-  test("the script, the style, Heimdall 2's browser client and the fonts are served", async () => {
+  test("the script, the style, Heimdall's browser client and the fonts are served", async () => {
     for (const [path, type] of [
       ["/app.js", "text/javascript"],
       ["/app.css", "text/css"],
-      ["/lib/heimdall2-client.js", "text/javascript"],
+      ["/lib/heimdall-client.js", "text/javascript"],
       ["/fonts/archivo-latin-800-normal.woff2", "font/woff2"],
       ["/fonts/archivo-latin-ext-400-normal.woff2", "font/woff2"],
     ] as const) {
@@ -110,7 +110,7 @@ describe("the page", () => {
       assert.equal(r.status, 200, path);
       assert.match(r.headers.get("content-type") ?? "", new RegExp(type), path);
     }
-    assert.match(await (await fetch(`${base}/lib/heimdall2-client.js`)).text(), /export async function fetchMe/);
+    assert.match(await (await fetch(`${base}/lib/heimdall-client.js`)).text(), /export async function fetchMe/);
   });
 
   test("/versions.json gives Atman's version and Axis 2's, for the About box the app name opens", async () => {
@@ -130,10 +130,10 @@ describe("the page", () => {
 });
 
 describe("the API", () => {
-  test("nobody signed in: 401 with Heimdall 2's address", async () => {
+  test("nobody signed in: 401 with Heimdall's address", async () => {
     const r = await fetch(`${base}/api/state`);
     assert.equal(r.status, 401);
-    assert.deepEqual(await r.json(), { error: "Not signed in", loginUrl: "https://heimdall2.test" });
+    assert.deepEqual(await r.json(), { error: "Not signed in", loginUrl: "https://heimdall.test" });
   });
 
   test("signed in on a plan without Atman: 401 with noAccess", async () => {
@@ -150,7 +150,7 @@ describe("the API", () => {
       name: "ANA",
       tier: "2",
       tierLabel: "Tier 2",
-      accountUrl: "https://heimdall2.test",
+      accountUrl: "https://heimdall.test",
     });
   });
 

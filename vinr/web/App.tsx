@@ -7,7 +7,7 @@ import {
   signInUrl,
   watchForSignIn,
   type Me,
-} from "@axis2/heimdall2-client/browser";
+} from "@axis2/heimdall-client/browser";
 import { displayName } from "../shared/contact.ts";
 import {
   COLORS,

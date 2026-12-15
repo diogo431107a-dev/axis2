@@ -57,10 +57,10 @@ export interface Store extends Trust, Incidents {
   addPlace(owner: string, input: unknown): void;
   changePlace(owner: string, id: string, input: unknown): void;
   removePlace(owner: string, id: string): void;
-  /** The last of Heimdall 2's user deletions handled, for watchDeletedUsers. */
+  /** The last of Heimdall's user deletions handled, for watchDeletedUsers. */
   lastDeletedSeq(): number;
   /**
-   * Deletes everything of the users with these Heimdall 2 ids, deleted from Heimdall 2, and
+   * Deletes everything of the users with these Heimdall ids, deleted from Heimdall, and
    * records `seq` as handled, in the same transaction. Returns whose went, with their entries.
    */
   forgetOwners(ids: readonly string[], seq: number): { owner: string; entries: number }[];

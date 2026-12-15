@@ -1,0 +1,67 @@
+[Unit]
+Description=Valhalla, the Axis 2 companions API
+After=network.target
+
+[Service]
+Type=simple
+User=axis2-valhalla
+Group=axis2-valhalla
+WorkingDirectory=/opt/axis2/valhalla
+# Everyone's companions, chats and memory live in /var/lib/axis2-valhalla/valhalla.db
+# (the folder is passed to the app as STATE_DIRECTORY).
+StateDirectory=axis2-valhalla
+StateDirectoryMode=0700
+UMask=0077
+# Written by deploy/install.sh: Axis 2's domain and Heimdall's addresses, then this module's
+# HOST, PORT, PUBLIC_URL and AXIS_MODULE.
+EnvironmentFile=/etc/axis2/suite.env
+EnvironmentFile=/etc/axis2/valhalla.env
+Environment=NODE_ENV=production
+# The models a new companion starts with; each companion can change both in its settings.
+Environment=CHAT_MODEL=claude-haiku-5-5
+Environment=MEMORY_MODEL=claude-sonnet-5-5
+# The Claude API key, put there by hand before the first install (see Valhalla's README):
+# one line, root-only. systemd hands a copy to the service as $CREDENTIALS_DIRECTORY/anthropic-api-key
+# and refuses to start it while the file is missing.
+# Deliberately not named valhalla.key: for /etc/axis2/<module>.key the installer writes
+# 32 random bytes, which would be no use as an API key.
+LoadCredential=anthropic-api-key:/etc/axis2/valhalla-anthropic.key
+# The CivitAI API key, which makes pictures, put there by hand the same way. It may be an empty
+# file: Valhalla then offers no new pictures. systemd still refuses to start while it is missing.
+LoadCredential=civitai-api-key:/etc/axis2/valhalla-civitai.key
+# The xAI API key, which lets a companion answer on Grok and read aloud in Grok's voices, put there
+# by hand the same way. It may be an empty file: Valhalla then offers no Grok models or voices.
+# systemd still refuses to start while it is missing.
+LoadCredential=xai-api-key:/etc/axis2/valhalla-xai.key
+# The OpenAI API key, which lets a companion answer on GPT, put there by hand the same way. It may
+# be an empty file: Valhalla then offers no GPT models. systemd still refuses to start while it is
+# missing.
+LoadCredential=openai-api-key:/etc/axis2/valhalla-openai.key
+# The Azure Speech key, which reads replies aloud, put there by hand the same way. It may be an
+# empty file: Valhalla then reads nothing aloud. systemd still refuses to start while it is missing.
+LoadCredential=speech-api-key:/etc/axis2/valhalla-speech.key
+# The region of the Azure Speech resource that key belongs to, and the voice that reads for a
+# companion that chooses none (grok:eve would be Grok's Eve, on the xAI key).
+Environment=SPEECH_REGION=brazilsouth
+Environment=SPEECH_VOICE=en-US-AvaMultilingualNeural
+ExecStart=/usr/bin/node /opt/axis2/valhalla/dist/server/index.js
+Restart=on-failure
+RestartSec=2
+
+# Hardening. Keep this block the same in every module's unit.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

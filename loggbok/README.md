@@ -1,20 +1,20 @@
 # Loggbok
 
-A notes manager. Each user's notes are theirs alone, and they can search all of them. It is in the **Free** plan, so everyone who registers with Heimdall 2 has it.
+A notes manager. Each user's notes are theirs alone, and they can search all of them. It is in the **Free** plan, so everyone who registers with Heimdall has it.
 
-Loggbok began in Axis 1 (0.0.18). It came to Axis 2 without its sharing and started with no notes: Heimdall 1 and Heimdall 2 accounts are separate.
+Loggbok began in Axis 1 (0.0.18). It came to Axis 2 without its sharing and started with no notes: Axis 1 and Axis 2 accounts are separate.
 
 | Layer    | Technology                                                                    |
 | -------- | ----------------------------------------------------------------------------- |
 | Frontend | React 19, Vite 8, Tailwind CSS 4                                              |
 | Backend  | Express 5, SQLite through Node's built-in `node:sqlite`                       |
 | Database | `/var/lib/axis2-loggbok/notes.db` on a server, `data/notes.db` in development |
-| Sign-in  | Heimdall 2, through `@axis2/heimdall2-client`                                 |
+| Sign-in  | Heimdall, through `@axis2/heimdall-client`                                    |
 
 ```
 server/
   app.ts          routes, /healthz
-  index.ts        start-up, and forgetting users deleted in Heimdall 2
+  index.ts        start-up, and forgetting users deleted in Heimdall
   notes.ts        every query of notes: each one is limited to its owner
   db.ts           SQLite schema and migrations (PRAGMA user_version)
 web/
@@ -27,30 +27,30 @@ deploy/
 
 ## How it works
 
-**Sign-in.** Every `/api` request goes through `requireUser` from `@axis2/heimdall2-client/server`, which asks Heimdall 2's `/whoami` about the browser's cookie. Nobody signed in gets `401 { loginUrl }`, and the page sends the browser to Heimdall 2's sign-in page, which sends it back. If the session ends while someone is writing, a banner asks them to sign in again in a new tab and the draft stays. If a _different_ user signs in, the page reloads with that user's notes.
+**Sign-in.** Every `/api` request goes through `requireUser` from `@axis2/heimdall-client/server`, which asks Heimdall's `/whoami` about the browser's cookie. Nobody signed in gets `401 { loginUrl }`, and the page sends the browser to Heimdall's sign-in page, which sends it back. If the session ends while someone is writing, a banner asks them to sign in again in a new tab and the draft stays. If a _different_ user signs in, the page reloads with that user's notes.
 
-**Owners.** A note belongs to Heimdall 2's **id** for its user, never the username or email, which can change. Every query is limited to the signed-in user's own notes. Someone else's note answers `404`, the same as a note that doesn't exist.
+**Owners.** A note belongs to Heimdall's **id** for its user, never the username or email, which can change. Every query is limited to the signed-in user's own notes. Someone else's note answers `404`, the same as a note that doesn't exist.
 
 **Plans.** Loggbok is in the Free plan, which every plan includes. If someone's plan changes, nothing of theirs is deleted.
 
-**Deleted users.** When a user is deleted in Heimdall 2, Loggbok hears of it within the hour (and at start-up) and deletes their notes for good.
+**Deleted users.** When a user is deleted in Heimdall, Loggbok hears of it within the hour (and at start-up) and deletes their notes for good.
 
 **Two tabs or devices.** Each save names the version it was edited from (`baseUpdatedAt`). If the note was saved elsewhere since, the page offers to load that version (dropping the changes on screen) or keep its own (replacing the other).
 
 ## Development
 
 ```bash
-pnpm --filter heimdall2 dev    # Heimdall 2 on http://127.0.0.1:4000
+pnpm --filter heimdall dev    # Heimdall on http://127.0.0.1:4000
 pnpm --filter loggbok dev      # Loggbok at http://127.0.0.1:5173, the API on 127.0.0.1:4003
 ```
 
-Loggbok needs Heimdall 2 running to sign in, and Heimdall 2 learns of it from `heimdall2/dev-modules/loggbok.json`. Open it at `127.0.0.1`, not `localhost`: the cookie is set for the address Heimdall 2 is on. Data goes in `data/notes.db`.
+Loggbok needs Heimdall running to sign in, and Heimdall learns of it from `heimdall/dev-modules/loggbok.json`. Open it at `127.0.0.1`, not `localhost`: the cookie is set for the address Heimdall is on. Data goes in `data/notes.db`.
 
-`pnpm --filter loggbok test` runs the API's tests against a stand-in Heimdall 2.
+`pnpm --filter loggbok test` runs the API's tests against a stand-in Heimdall.
 
 ## API
 
-Every endpoint requires a Heimdall 2 session on a plan that includes Loggbok (`401 { error, loginUrl }` otherwise). Writes must be `application/json` and come from Loggbok's own origin (`403` otherwise).
+Every endpoint requires a Heimdall session on a plan that includes Loggbok (`401 { error, loginUrl }` otherwise). Writes must be `application/json` and come from Loggbok's own origin (`403` otherwise).
 
 | Method | Path           | Description                                                    |
 | ------ | -------------- | -------------------------------------------------------------- |
@@ -73,13 +73,13 @@ The server assigns note ids and timestamps. Lists give `preview`, the first 160 
 
 Set by `deploy/install.sh` in `/etc/axis2/suite.env` and `/etc/axis2/loggbok.env`:
 
-| Variable                 | What it is                                     |
-| ------------------------ | ---------------------------------------------- |
-| `HOST`, `PORT`           | Where the API listens (127.0.0.1:4003)         |
-| `AXIS_MODULE`            | `loggbok`, the name Heimdall 2 checks plans by |
-| `HEIMDALL2_INTERNAL_URL` | Where the server reaches Heimdall 2            |
-| `HEIMDALL2_PUBLIC_URL`   | Where the browser signs in                     |
-| `STATE_DIRECTORY`        | The database's folder, set by systemd          |
+| Variable                | What it is                                   |
+| ----------------------- | -------------------------------------------- |
+| `HOST`, `PORT`          | Where the API listens (127.0.0.1:4003)       |
+| `AXIS_MODULE`           | `loggbok`, the name Heimdall checks plans by |
+| `HEIMDALL_INTERNAL_URL` | Where the server reaches Heimdall            |
+| `HEIMDALL_PUBLIC_URL`   | Where the browser signs in                   |
+| `STATE_DIRECTORY`       | The database's folder, set by systemd        |
 
 ## Installing and data
 

@@ -7,7 +7,7 @@ import {
   signInUrl,
   watchForSignIn,
   type Me,
-} from "@axis2/heimdall2-client/browser";
+} from "@axis2/heimdall-client/browser";
 import type { Project, TagCount, Task } from "../shared/protocol.ts";
 import { api, describeError, query, setPageUser } from "./api.ts";
 import { elapsed, useSecond } from "./clock.ts";
@@ -208,7 +208,7 @@ function SignedIn({ me }: { me: Me }) {
           <a
             href={me.accountUrl}
             className="truncate text-sm text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-100"
-            title={`Your account and sign-in, in Heimdall 2${me.tierLabel ? ` (${me.tierLabel})` : ""}`}
+            title={`Your account and sign-in, in Heimdall${me.tierLabel ? ` (${me.tierLabel})` : ""}`}
           >
             {me.name}
             {me.tierLabel && <span className="text-zinc-400 dark:text-zinc-500"> · {me.tierLabel}</span>}

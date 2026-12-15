@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Heimdall 2 is now called Heimdall.** Links to your account and to sign in go to `heimdall.gansoazul.com.br`.
 - **Your data.** A new **Your data…** button at the foot of the sidebar. **Download** saves all your notes as one JSON file. You can change that file with any tool and **import** it back: you first see how many notes would be added, changed and deleted, then **Replace my data** makes your notes exactly what the file says. Notes are matched by their id, a note without an id is added, and notes missing from the file are deleted.
 
 ## 0.0.2 — 2026-12-14

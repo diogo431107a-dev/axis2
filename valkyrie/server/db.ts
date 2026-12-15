@@ -17,7 +17,7 @@ const migrations: ((db: DatabaseSync) => void)[] = [
     db.exec(`
       CREATE TABLE boards (
         id         TEXT PRIMARY KEY,
-        owner      TEXT NOT NULL,                    -- Heimdall 2 user id
+        owner      TEXT NOT NULL,                    -- Heimdall user id
         name       TEXT NOT NULL,                    -- unique per owner, ignoring case (checked in store.ts)
         color      TEXT NOT NULL,
         rank       TEXT NOT NULL,

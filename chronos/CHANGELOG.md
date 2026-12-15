@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Heimdall 2 is now called Heimdall.** Links to your account and to sign in go to `heimdall.gansoazul.com.br`.
 - **Your data replaces Backup.** The sidebar's **Backup** is now **Your data…**, the one place to get your calendars in and out. **Download** saves every calendar and event, and your settings, as one JSON file in which everything has its id. You can change that file with any tool and **import** it back: you first see how many calendars and events would be added, changed and deleted, then **Replace my data** makes your calendars exactly what the file says. The `.ics` import has moved there from the sidebar, next to an **Export .ics** for each calendar (a calendar's pencil still has both).
 - **Gone:** restoring an old backup (a file saved by the old Backup, here or in Axis 1). **By hand:** if you still have such a backup to bring in, restore it **before** installing this update.
 

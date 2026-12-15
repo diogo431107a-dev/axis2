@@ -475,7 +475,7 @@ describe("your data", () => {
   });
 });
 
-describe("users deleted in Heimdall 2", () => {
+describe("users deleted in Heimdall", () => {
   it("lose everything; the others keep theirs; the seq is kept", () => {
     const g = store.createGroup("carol", { name: "Family" });
     const { id } = store.create("carol", { ...maria, groupIds: [g.id] });

@@ -10,5 +10,5 @@
   "include": ["server", "shared"],
   // Tests and the seed are type-checked by tsconfig.vite.json and tsconfig.web.json, never built.
   "exclude": ["**/*.test.ts", "server/seed.ts"],
-  "references": [{ "path": "../packages/heimdall2-client/tsconfig.server.json" }]
+  "references": [{ "path": "../packages/heimdall-client/tsconfig.server.json" }]
 }

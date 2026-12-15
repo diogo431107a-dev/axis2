@@ -1,13 +1,13 @@
 # Mimir
 
-Mind maps. Each user has any number of maps; a map starts from one idea in the middle and branches out to both sides, laid out by itself as it grows. Nodes hold text, and relationship arrows can join any two of them. Mimir has no login of its own: it uses the sessions of [Heimdall 2](../heimdall2/README.md), and whoever is signed in there sees their own maps and nobody else's. It is in the **Tier 1** plan: Heimdall 2 lets in only users on Tier 1 or above.
+Mind maps. Each user has any number of maps; a map starts from one idea in the middle and branches out to both sides, laid out by itself as it grows. Nodes hold text, and relationship arrows can join any two of them. Mimir has no login of its own: it uses the sessions of [Heimdall](../heimdall/README.md), and whoever is signed in there sees their own maps and nobody else's. It is in the **Tier 1** plan: Heimdall lets in only users on Tier 1 or above.
 
 | Layer    | Technology                                                                  |
 | -------- | --------------------------------------------------------------------------- |
 | Frontend | React 19, Vite 8, Tailwind CSS 4; the map is drawn as SVG                   |
 | Backend  | Express 5, SQLite through Node's built-in `node:sqlite`                     |
 | Database | `/var/lib/axis2-mimir/mimir.db` on a server, `data/mimir.db` in development |
-| Sign-in  | Heimdall 2, through `@axis2/heimdall2-client`                               |
+| Sign-in  | Heimdall, through `@axis2/heimdall-client`                                  |
 
 ```
 shared/
@@ -98,9 +98,9 @@ Typing a letter on a selected node doesn't start editing: letters are shortcuts.
 
 ## Local development
 
-From Axis 2's root, `pnpm dev` starts every module. Open **http://127.0.0.1:5181**, not `localhost`: the cookie is set for the address Heimdall 2 is on. Heimdall 2 learns of Mimir from `heimdall2/dev-modules/mimir.json`.
+From Axis 2's root, `pnpm dev` starts every module. Open **http://127.0.0.1:5181**, not `localhost`: the cookie is set for the address Heimdall is on. Heimdall learns of Mimir from `heimdall/dev-modules/mimir.json`.
 
-`pnpm --filter mimir dev` starts only Mimir: the frontend on 127.0.0.1:5181 and the API on 127.0.0.1:4010. It still needs Heimdall 2 on 127.0.0.1:4000.
+`pnpm --filter mimir dev` starts only Mimir: the frontend on 127.0.0.1:5181 and the API on 127.0.0.1:4010. It still needs Heimdall on 127.0.0.1:4000.
 
 ```bash
 pnpm --filter mimir test    # the server, layout, keys, drops, commands, saving, OPML and pictures (Vitest)
@@ -110,7 +110,7 @@ The database is created at `data/mimir.db` on first run. If `STATE_DIRECTORY` is
 
 ## API
 
-Every endpoint but `/healthz` requires a Heimdall 2 session on Tier 1 or above (`401 { error, loginUrl }` without one). Writes must be `application/json` and come from Mimir's own origin (`403` otherwise). Responses are never cached. Errors are `{ error, code? }`.
+Every endpoint but `/healthz` requires a Heimdall session on Tier 1 or above (`401 { error, loginUrl }` without one). Writes must be `application/json` and come from Mimir's own origin (`403` otherwise). Responses are never cached. Errors are `{ error, code? }`.
 
 | Method | Path                  | Description                                                                                          |
 | ------ | --------------------- | ---------------------------------------------------------------------------------------------------- |
@@ -148,4 +148,4 @@ sudo systemctl start axis2-mimir
 
 Each user can also download their own maps (sidebar → Your data…) and import them back.
 
-Maps belong to a Heimdall 2 user **id**, so a user can change their username or email and keep them. When a user is deleted in Heimdall 2, Mimir deletes their maps within the hour (it asks Heimdall 2 at start-up and then every hour).
+Maps belong to a Heimdall user **id**, so a user can change their username or email and keep them. When a user is deleted in Heimdall, Mimir deletes their maps within the hour (it asks Heimdall at start-up and then every hour).

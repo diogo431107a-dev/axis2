@@ -18,7 +18,7 @@ export default defineConfig({
     emptyOutDir: true,
   },
   server: {
-    // Same host as Heimdall 2's dev server (127.0.0.1:4000): cookies ignore the port,
+    // Same host as Heimdall's dev server (127.0.0.1:4000): cookies ignore the port,
     // so signing in there also signs you in here.
     host: "127.0.0.1",
     port: 5173,

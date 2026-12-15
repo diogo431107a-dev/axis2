@@ -13,7 +13,7 @@ const migrations: ((db: DatabaseSync) => void)[] = [
   (db) => {
     db.exec(`
       CREATE TABLE books (
-        owner      TEXT PRIMARY KEY,                 -- Heimdall 2 user id
+        owner      TEXT PRIMARY KEY,                 -- Heimdall user id
         created_at TEXT NOT NULL
       );
 
@@ -149,7 +149,7 @@ const migrations: ((db: DatabaseSync) => void)[] = [
   (db) => {
     db.exec(`ALTER TABLE budgets ADD COLUMN period TEXT NOT NULL DEFAULT 'month'`); // month or year
   },
-  // v8: small values of the module's own. 'deleted_seq': the last Heimdall 2 user deletion handled.
+  // v8: small values of the module's own. 'deleted_seq': the last Heimdall user deletion handled.
   (db) => {
     db.exec("CREATE TABLE meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL)");
   },

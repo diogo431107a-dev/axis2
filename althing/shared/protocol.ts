@@ -35,7 +35,7 @@ export interface ApiError {
 }
 
 export interface Person {
-  /** the person's Heimdall 2 user id (named username from Axis 1); never shown */
+  /** the person's Heimdall user id (named username from Axis 1); never shown */
   username: string;
   nickname: string;
   about: string;

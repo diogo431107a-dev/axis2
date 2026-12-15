@@ -17,7 +17,7 @@ const migrations: ((db: DatabaseSync) => void)[] = [
     db.exec(`
       CREATE TABLE maps (
         id         TEXT PRIMARY KEY,
-        owner      TEXT NOT NULL,                    -- Heimdall 2 user id; nodes and arrows are the map's
+        owner      TEXT NOT NULL,                    -- Heimdall user id; nodes and arrows are the map's
         rank       TEXT NOT NULL,                    -- order in the sidebar
         rev        INTEGER NOT NULL DEFAULT 0,       -- raised by every batch of ops that changes something
         purged_rev INTEGER NOT NULL DEFAULT 0,       -- the rev of the last purge: older pages reload
@@ -62,7 +62,7 @@ const migrations: ((db: DatabaseSync) => void)[] = [
       CREATE INDEX arrows_to ON arrows (to_id);
     `);
   },
-  // v2: small values of the module's own. 'deleted_seq': the last Heimdall 2 user deletion handled.
+  // v2: small values of the module's own. 'deleted_seq': the last Heimdall user deletion handled.
   (db) => {
     db.exec("CREATE TABLE meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL)");
   },

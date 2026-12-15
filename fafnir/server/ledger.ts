@@ -237,10 +237,10 @@ export interface Ledger {
   importer(owner: string): Importer;
   /** Every entry, oldest first, for a spreadsheet. */
   allEntries(owner: string): Entry[];
-  /** The last of Heimdall 2's user deletions handled, for watchDeletedUsers. */
+  /** The last of Heimdall's user deletions handled, for watchDeletedUsers. */
   lastDeletedSeq(): number;
   /**
-   * The users with these Heimdall 2 ids, deleted from Heimdall 2, lose everything, and `seq` is
+   * The users with these Heimdall ids, deleted from Heimdall, lose everything, and `seq` is
    * recorded as handled, in the same transaction. Returns whose books went, and how many entries
    * they had.
    */

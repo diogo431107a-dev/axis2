@@ -1,5 +1,5 @@
 import express, { type ErrorRequestHandler } from "express";
-import { heimdall2Auth, watchDeletedUsers } from "@axis2/heimdall2-client/server";
+import { heimdallAuth, watchDeletedUsers } from "@axis2/heimdall-client/server";
 import { dataRoutes } from "@axis2/data-exchange/server";
 import { USER_HEADER, type ApiError } from "../shared/protocol.ts";
 import { DB_FILE, openDatabase } from "./db.ts";
@@ -14,7 +14,7 @@ console.log(`Journal database: ${DB_FILE}`);
 const store = createStore(db);
 const data = createDataExchange(db);
 
-// What belongs to users deleted from Heimdall 2 goes for good: checked now and every hour. The
+// What belongs to users deleted from Heimdall goes for good: checked now and every hour. The
 // last deletion seen is saved with the data, so each one is handled once. VACUUM gives the
 // space back to the disk.
 const deletedUsers = watchDeletedUsers({
@@ -22,7 +22,7 @@ const deletedUsers = watchDeletedUsers({
   onDeleted(ids, seq) {
     const removed = store.forgetOwners(ids, seq);
     for (const { owner, journals, pages } of removed) {
-      console.log(`Deleted ${journals} journals and ${pages} pages of ${owner}, deleted from Heimdall 2`);
+      console.log(`Deleted ${journals} journals and ${pages} pages of ${owner}, deleted from Heimdall`);
     }
     if (removed.length > 0) db.exec("VACUUM");
   },
@@ -36,7 +36,7 @@ function purge() {
 purge();
 setInterval(purge, 24 * 60 * 60_000).unref();
 
-const auth = heimdall2Auth({ module: "papyrus" });
+const auth = heimdallAuth({ module: "papyrus" });
 const app = express();
 app.disable("x-powered-by");
 

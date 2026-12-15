@@ -4,7 +4,7 @@
 // saved in localStorage so a closed tab's changes go out on the next load. The map on screen
 // catches up with changes made elsewhere (another tab or device) when the window gets the focus.
 // Adapted from Yggdrasil's sync.ts, without its event stream.
-import { SignedOutError, signInUrl } from "@axis2/heimdall2-client/browser";
+import { SignedOutError, signInUrl } from "@axis2/heimdall-client/browser";
 import {
   FIELD_NAMES,
   USER_HEADER,

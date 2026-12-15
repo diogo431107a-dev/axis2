@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Upload } from "lucide-react";
-import { SignedOutError } from "@axis2/heimdall2-client/browser";
+import { SignedOutError } from "@axis2/heimdall-client/browser";
 import { LIMITS, type Calendar, type ImportRequest, type ImportResult } from "../../shared/protocol.ts";
 import { parseIcs, spanOf, type IcsRead } from "../../shared/ics/parse.ts";
 import { api, describeError } from "../api.ts";

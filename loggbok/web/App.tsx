@@ -8,7 +8,7 @@ import {
   signInUrl,
   watchForSignIn,
   type Me,
-} from "@axis2/heimdall2-client/browser";
+} from "@axis2/heimdall-client/browser";
 import { AboutButton } from "./About.tsx";
 import { YourDataButton } from "./YourData.tsx";
 

@@ -20,7 +20,7 @@ import {
 import { dayStart, isInstant, isZone, zoneName } from "../shared/zones.ts";
 
 // The only place calendars and events are read and written, so this is the one place that decides
-// who may see or change a calendar: its owner (Heimdall 2's id for them), and the people it is shared
+// who may see or change a calendar: its owner (Heimdall's id for them), and the people it is shared
 // with. A calendar the user can't see, and its events, answer exactly like ones that don't exist;
 // one they may only read answers 403 to a change.
 
@@ -285,7 +285,7 @@ export function createStore(db: DatabaseSync) {
     "INSERT INTO settings (owner, data) VALUES (?, ?) ON CONFLICT (owner) DO UPDATE SET data = excluded.data",
   );
 
-  // $ids: a JSON array of Heimdall 2 ids of deleted users.
+  // $ids: a JSON array of Heimdall ids of deleted users.
   const DELETED_OWNER = "owner IN (SELECT value FROM json_each($ids))";
   const countDeletedOwners = db.prepare(`
     SELECT owner, sum(event) AS events FROM (
@@ -597,7 +597,7 @@ export function createStore(db: DatabaseSync) {
     },
 
     // ── Sharing ───────────────────────────────────────────────────────────────────────────────
-    // Off in Axis 2 for now: no route reaches these. A share's `username` holds Heimdall 2's id.
+    // Off in Axis 2 for now: no route reaches these. A share's `username` holds Heimdall's id.
 
     /**
      * Replaces everyone the calendar is shared with: `[{ username, permission }]`. Only its owner
@@ -775,7 +775,7 @@ export function createStore(db: DatabaseSync) {
 
     /** Every calendar of the user's own with its events, and their settings. */
     /**
-     * Deletes for good everything (calendars, events, settings) of users deleted in Heimdall 2, stops
+     * Deletes for good everything (calendars, events, settings) of users deleted in Heimdall, stops
      * sharing calendars with them, and remembers `seq`, in one transaction. The only place Chronos
      * deletes a user's data. Returns how many events each had.
      */
@@ -789,7 +789,7 @@ export function createStore(db: DatabaseSync) {
       });
     },
 
-    /** The last seq of Heimdall 2's deleted users handled, 0 before the first. */
+    /** The last seq of Heimdall's deleted users handled, 0 before the first. */
     lastDeletedSeq(): number {
       const row = selectDeletedSeq.get() as { value: number } | undefined;
       return row ? Number(row.value) : 0;

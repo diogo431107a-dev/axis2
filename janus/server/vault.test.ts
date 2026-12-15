@@ -218,7 +218,7 @@ describe("vault", () => {
   });
 
   describe("forgetOwners", () => {
-    it("deletes the whole vault of users deleted from Heimdall 2, and nobody else's", () => {
+    it("deletes the whole vault of users deleted from Heimdall, and nobody else's", () => {
       const top = vault.createGroup("bob", { name: "Top", parentId: null });
       const sub = vault.createGroup("bob", { name: "Sub", parentId: top.id });
       newEntry("bob", { groupId: sub.id, title: "in sub" });

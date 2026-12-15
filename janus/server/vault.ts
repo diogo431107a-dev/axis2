@@ -14,7 +14,7 @@ import {
 import { formatOtpauth, parseTotpInput, totp, type TotpCode, type TotpParams } from "../shared/totp.ts";
 import { OpenError, type Sealer } from "./seal.ts";
 
-// The only place vaults are read and written. Every query names the owner (a Heimdall 2 user id),
+// The only place vaults are read and written. Every query names the owner (a Heimdall user id),
 // so nobody reaches another user's groups or entries; a row that belongs to someone else answers
 // exactly like one that doesn't exist.
 
@@ -161,7 +161,7 @@ export function createVault(db: DatabaseSync, sealer: Sealer) {
   );
   const deleteEntryRow = db.prepare("DELETE FROM entries WHERE id = ? AND owner = ?");
   const purgeBin = db.prepare("DELETE FROM entries WHERE deleted_at IS NOT NULL AND deleted_at < ?");
-  // $ids: a JSON array of Heimdall 2 user ids.
+  // $ids: a JSON array of Heimdall user ids.
   const DELETED_OWNER = "owner IN (SELECT value FROM json_each($ids))";
   const countDeletedOwners = db.prepare(`
     SELECT owner, sum(entry) AS entries, sum(1 - entry) AS groups FROM (
@@ -173,7 +173,7 @@ export function createVault(db: DatabaseSync, sealer: Sealer) {
   // and the foreign keys are checked once the whole statement is done.
   const deleteDeletedEntries = db.prepare(`DELETE FROM entries WHERE ${DELETED_OWNER}`);
   const deleteDeletedGroups = db.prepare(`DELETE FROM groups WHERE ${DELETED_OWNER}`);
-  // The last of Heimdall 2's user deletions handled: meta's 'deleted_seq', 0 until the first.
+  // The last of Heimdall's user deletions handled: meta's 'deleted_seq', 0 until the first.
   const getDeletedSeq = db.prepare("SELECT value FROM meta WHERE key = 'deleted_seq'");
   const setDeletedSeq = db.prepare(
     "INSERT INTO meta (key, value) VALUES ('deleted_seq', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
@@ -423,14 +423,14 @@ export function createVault(db: DatabaseSync, sealer: Sealer) {
       return Number(purgeBin.run(before).changes);
     },
 
-    /** The last of Heimdall 2's user deletions handled, for watchDeletedUsers. */
+    /** The last of Heimdall's user deletions handled, for watchDeletedUsers. */
     lastDeletedSeq(): number {
       return Number((getDeletedSeq.get() as { value: number } | undefined)?.value ?? 0);
     },
 
     /**
      * Deletes for good the vaults (groups and entries, recycle bin included) of the users with
-     * these Heimdall 2 ids, deleted from Heimdall 2, and records `seq` as handled, in the same
+     * these Heimdall ids, deleted from Heimdall, and records `seq` as handled, in the same
      * transaction. Returns how much each of them had.
      */
     forgetOwners(ids: readonly string[], seq: number): { owner: string; entries: number; groups: number }[] {

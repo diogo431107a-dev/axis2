@@ -14,7 +14,7 @@ const migrations: ((db: DatabaseSync) => void)[] = [
     db.exec(`
       CREATE TABLE nodes (
         id           TEXT PRIMARY KEY,            -- made by the browser (creation is optimistic)
-        owner        TEXT NOT NULL,               -- Heimdall 2 user id
+        owner        TEXT NOT NULL,               -- Heimdall user id
         parent_id    TEXT REFERENCES nodes(id) ON DELETE CASCADE,   -- NULL = top level
         rank         TEXT NOT NULL,               -- fractional index among siblings
         content      TEXT NOT NULL DEFAULT '',    -- one line, inline markdown
@@ -30,7 +30,7 @@ const migrations: ((db: DatabaseSync) => void)[] = [
       CREATE INDEX nodes_owner_rev ON nodes (owner, rev);
       CREATE INDEX nodes_parent    ON nodes (parent_id, rank);
       -- 'rev': the latest revision. 'purged_rev': the revision of the last purge.
-      -- 'deleted_seq' (added when first needed): the last Heimdall 2 user deletion handled.
+      -- 'deleted_seq' (added when first needed): the last Heimdall user deletion handled.
       CREATE TABLE meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL);
       INSERT INTO meta (key, value) VALUES ('rev', 0), ('purged_rev', 0);
     `);
@@ -42,7 +42,7 @@ const migrations: ((db: DatabaseSync) => void)[] = [
     db.exec(`
       CREATE TABLE shares (
         node_id    TEXT NOT NULL REFERENCES nodes(id) ON DELETE CASCADE,
-        username   TEXT NOT NULL,                 -- Heimdall 2 user id of the person it's shared with
+        username   TEXT NOT NULL,                 -- Heimdall user id of the person it's shared with
         permission TEXT NOT NULL CHECK (permission IN ('read', 'write')),
         PRIMARY KEY (node_id, username)
       );

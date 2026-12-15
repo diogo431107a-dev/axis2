@@ -1,14 +1,14 @@
-// Angel Saga's API end to end, through HTTP, against a stand-in for Heimdall 2.
+// Angel Saga's API end to end, through HTTP, against a stand-in for Heimdall.
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { DatabaseSync } from "node:sqlite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { watchDeletedUsers } from "@axis2/heimdall2-client/server";
+import { watchDeletedUsers } from "@axis2/heimdall-client/server";
 import { createApp } from "./app.ts";
 import { openDatabase } from "./db.ts";
 import type { Heroes } from "./heroes.ts";
 
-// The stand-in Heimdall 2: the cookie heimdall2_sid=<username> signs that user in. "fay" is on the
+// The stand-in Heimdall: the cookie heimdall2_sid=<username> signs that user in. "fay" is on the
 // Free plan, so Angel Saga (Tier 1) is closed to her. Two users have been deleted.
 const USERS: Record<string, { id: string; tier: string }> = {
   ana: { id: "id-ana", tier: "1" },
@@ -27,7 +27,7 @@ function listen(server: Server): Promise<string> {
   );
 }
 
-const heimdall2 = createServer((req, res) => {
+const heimdall = createServer((req, res) => {
   const url = new URL(req.url ?? "/", "http://x");
   if (url.pathname === "/whoami") {
     asked.push(url.searchParams.get("module") ?? "");
@@ -55,16 +55,16 @@ let heroes: Heroes;
 let saga: Server;
 
 beforeAll(async () => {
-  h2Url = await listen(heimdall2);
+  h2Url = await listen(heimdall);
   db = openDatabase(":memory:");
-  const made = createApp({ db, heimdall2: { internalUrl: h2Url, publicUrl: "https://heimdall2.test" } });
+  const made = createApp({ db, heimdall: { internalUrl: h2Url, publicUrl: "https://heimdall.test" } });
   heroes = made.heroes;
   saga = createServer(made.app);
   base = await listen(saga);
 });
 afterAll(() => {
   saga.close();
-  heimdall2.close();
+  heimdall.close();
   db.close();
 });
 
@@ -90,23 +90,23 @@ describe("the service", () => {
     expect(await r.text()).toBe("ok");
   });
 
-  it("asks Heimdall 2 about angelsaga", async () => {
+  it("asks Heimdall about angelsaga", async () => {
     await fetch(`${base}/api/me`, as("ana"));
     expect(asked.at(-1)).toBe("angelsaga");
   });
 });
 
 describe("signing in", () => {
-  it("sends a browser without a session to Heimdall 2", async () => {
+  it("sends a browser without a session to Heimdall", async () => {
     const r = await fetch(`${base}/api/me`);
     expect(r.status).toBe(401);
-    expect(await r.json()).toEqual({ error: "Not signed in", loginUrl: "https://heimdall2.test" });
+    expect(await r.json()).toEqual({ error: "Not signed in", loginUrl: "https://heimdall.test" });
   });
 
   it("sends a user whose plan doesn't include Angel Saga to the plans", async () => {
     const r = await fetch(`${base}/api/me`, as("fay"));
     expect(r.status).toBe(401);
-    expect(await r.json()).toMatchObject({ noAccess: true, loginUrl: "https://heimdall2.test" });
+    expect(await r.json()).toMatchObject({ noAccess: true, loginUrl: "https://heimdall.test" });
   });
 
   it("tells the page who is signed in, their plan, and where their account is", async () => {
@@ -118,7 +118,7 @@ describe("signing in", () => {
       name: "ANA",
       tier: "1",
       tierLabel: "Tier 1",
-      accountUrl: "https://heimdall2.test",
+      accountUrl: "https://heimdall.test",
       hero: null,
     });
   });

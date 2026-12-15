@@ -15,15 +15,15 @@ afterEach(() => {
 });
 
 describe("starting", () => {
-  it("sends a browser without a Heimdall 2 session to Heimdall 2's sign-in, to come back here", async () => {
+  it("sends a browser without a Heimdall session to Heimdall's sign-in, to come back here", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => json(401, { error: "Not signed in", loginUrl: "https://heimdall2.example" })),
+      vi.fn(async () => json(401, { error: "Not signed in", loginUrl: "https://heimdall.example" })),
     );
     const replace = vi.spyOn(location, "replace").mockImplementation(() => {});
     await boot();
     const to = new URL(replace.mock.calls[0][0]);
-    expect(to.origin).toBe("https://heimdall2.example");
+    expect(to.origin).toBe("https://heimdall.example");
     expect(to.searchParams.get("next")).toBe(location.href);
   });
 
@@ -37,7 +37,7 @@ describe("starting", () => {
           name: "Prefs",
           tier: "1",
           tierLabel: "Tier 1",
-          accountUrl: "https://heimdall2.example",
+          accountUrl: "https://heimdall.example",
           hero: null,
         }),
       ),
@@ -48,7 +48,7 @@ describe("starting", () => {
       name: "Prefs",
       username: "prefsbs",
       tierLabel: "Tier 1",
-      accountUrl: "https://heimdall2.example",
+      accountUrl: "https://heimdall.example",
     });
     expect(game.state.ui.view).toBe("welcome");
   });

@@ -1,6 +1,6 @@
 import express, { type ErrorRequestHandler, type Request } from "express";
 import { dataRoutes } from "@axis2/data-exchange/server";
-import { heimdall2Auth, watchDeletedUsers } from "@axis2/heimdall2-client/server";
+import { heimdallAuth, watchDeletedUsers } from "@axis2/heimdall-client/server";
 import { amountDigits } from "../shared/currencies.ts";
 import { USER_HEADER, type ApiError, type Currency, type Entry, type Foreign } from "../shared/protocol.ts";
 import { createDataExchange } from "./data.ts";
@@ -18,7 +18,7 @@ const rates = createRates(db);
 const ledger = createLedger(db, rates.lookup);
 const data = createDataExchange(db, ledger);
 
-// What belongs to users deleted from Heimdall 2 goes for good: checked now and every hour. The
+// What belongs to users deleted from Heimdall goes for good: checked now and every hour. The
 // last deletion seen is saved with the data, so each one is handled once. VACUUM gives the
 // space back to the disk.
 const deletedUsers = watchDeletedUsers({
@@ -26,7 +26,7 @@ const deletedUsers = watchDeletedUsers({
   onDeleted(ids, seq) {
     const removed = ledger.forgetOwners(ids, seq);
     for (const { owner, entries } of removed) {
-      console.log(`Deleted the ${entries} entries of ${owner}, deleted from Heimdall 2`);
+      console.log(`Deleted the ${entries} entries of ${owner}, deleted from Heimdall`);
     }
     if (removed.length > 0) db.exec("VACUUM");
   },
@@ -34,7 +34,7 @@ const deletedUsers = watchDeletedUsers({
 
 const stopRates = rates.start();
 
-const auth = heimdall2Auth({ module: "fafnir" });
+const auth = heimdallAuth({ module: "fafnir" });
 const app = express();
 app.disable("x-powered-by");
 

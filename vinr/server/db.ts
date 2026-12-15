@@ -14,7 +14,7 @@ const migrations: ((db: DatabaseSync) => void)[] = [
     db.exec(`
       CREATE TABLE contacts (
         id         TEXT PRIMARY KEY,
-        owner      TEXT NOT NULL,                     -- Heimdall 2's id for the user
+        owner      TEXT NOT NULL,                     -- Heimdall's id for the user
         first_name TEXT NOT NULL,
         last_name  TEXT NOT NULL,
         nickname   TEXT NOT NULL,
@@ -54,7 +54,7 @@ const migrations: ((db: DatabaseSync) => void)[] = [
         owner TEXT PRIMARY KEY,
         data  TEXT NOT NULL                           -- JSON Settings
       );
-      -- 'rev': the last revision given to a contact. 'deleted_seq': the last Heimdall 2 deleted-users
+      -- 'rev': the last revision given to a contact. 'deleted_seq': the last Heimdall deleted-users
       -- seq handled.
       CREATE TABLE meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL);
       INSERT INTO meta (key, value) VALUES ('rev', 0);

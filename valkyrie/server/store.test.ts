@@ -362,7 +362,7 @@ describe("your data", () => {
   });
 });
 
-it("removes the boards of users deleted from Heimdall 2", () => {
+it("removes the boards of users deleted from Heimdall", () => {
   add(todo, "A");
   store.createBoard("loki", { name: "Mischief", color: "red" });
   expect(store.lastDeletedSeq()).toBe(0);

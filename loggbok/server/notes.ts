@@ -72,7 +72,7 @@ const toSummary = (r: NoteRow): NoteSummary => ({
 
 const toNote = (r: NoteRow): Note => ({ ...toSummary(r), content: r.content ?? "" });
 
-/** Loggbok's notes in `db`. Every function takes the owner's Heimdall 2 id. */
+/** Loggbok's notes in `db`. Every function takes the owner's Heimdall id. */
 export function createNotes(db: DatabaseSync) {
   // Compiled once.
   const listAll = db.prepare(`SELECT ${SUMMARY_COLUMNS} FROM notes WHERE owner = ? ORDER BY updated_at DESC`);
@@ -157,14 +157,14 @@ export function createNotes(db: DatabaseSync) {
     return Number(deleteNoteRow.run(id, owner).changes) > 0;
   }
 
-  /** The last seq of Heimdall 2's deleted users handled, 0 before the first. */
+  /** The last seq of Heimdall's deleted users handled, 0 before the first. */
   function lastDeletedSeq(): number {
     const row = selectSeq.get() as { value: string } | undefined;
     return row ? Number(row.value) : 0;
   }
 
   /**
-   * Deletes for good the notes of users deleted in Heimdall 2, and remembers `seq`, in one
+   * Deletes for good the notes of users deleted in Heimdall, and remembers `seq`, in one
    * transaction. The only place Loggbok deletes a user's data. Returns how many notes each had.
    */
   function forgetOwners(ids: readonly string[], seq: number): { owner: string; rows: number }[] {

@@ -13,7 +13,7 @@ The page (`public/`) is the artifact's own HTML, CSS and JavaScript. Its data no
 
 | Route            | What it is                                                                                    |
 | ---------------- | --------------------------------------------------------------------------------------------- |
-| `GET /`          | The page, its `app.js`, `app.css`, the Archivo font (`/fonts/…`) and Heimdall 2's client      |
+| `GET /`          | The page, its `app.js`, `app.css`, the Archivo font (`/fonts/…`) and Heimdall's client        |
 | `GET /api/me`    | The signed-in user                                                                            |
 | `GET /api/state` | `{ rev, data }`: the user's system, `data: null` before their first save                      |
 | `PUT /api/state` | `{ rev, data }` → `{ rev }`, or `409 { rev, data }` if `rev` is not the stored one. 5 MB max. |
@@ -21,7 +21,7 @@ The page (`public/`) is the artifact's own HTML, CSS and JavaScript. Its data no
 | `PUT /api/data`  | Put such a file's system in place of the stored one (`?preview=1`: only count)                |
 | `GET /healthz`   | `ok`, for the installer                                                                       |
 
-`/api` needs a Heimdall 2 session whose plan includes Atman (`@axis2/heimdall2-client`). The data is stored by the user's id, and deleted only when Heimdall 2 lists that id as deleted.
+`/api` needs a Heimdall session whose plan includes Atman (`@axis2/heimdall-client`). The data is stored by the user's id, and deleted only when Heimdall lists that id as deleted.
 
 The page has a strict Content-Security-Policy: no inline scripts or styles, nothing loaded from another site (the font is served by Atman, from `@fontsource/archivo`).
 
@@ -29,12 +29,12 @@ The page has a strict Content-Security-Policy: no inline scripts or styles, noth
 
 Set by `deploy/install.sh` in `/etc/axis2/atman.env` and `/etc/axis2/suite.env`:
 
-| Variable                                         | What it is                                                                |
-| ------------------------------------------------ | ------------------------------------------------------------------------- |
-| `HOST`, `PORT`                                   | Where the service listens (127.0.0.1:4001)                                |
-| `PUBLIC_URL`                                     | Its address: `https://atman.<domain>`, or `https://localhost:9444` on WSL |
-| `HEIMDALL2_INTERNAL_URL`, `HEIMDALL2_PUBLIC_URL` | Heimdall 2, for checking sessions and for sending people to sign in       |
-| `STATE_DIRECTORY`                                | Set by systemd: `/var/lib/axis2-atman`, which holds `atman.db`            |
+| Variable                                       | What it is                                                                |
+| ---------------------------------------------- | ------------------------------------------------------------------------- |
+| `HOST`, `PORT`                                 | Where the service listens (127.0.0.1:4001)                                |
+| `PUBLIC_URL`                                   | Its address: `https://atman.<domain>`, or `https://localhost:9444` on WSL |
+| `HEIMDALL_INTERNAL_URL`, `HEIMDALL_PUBLIC_URL` | Heimdall, for checking sessions and for sending people to sign in         |
+| `STATE_DIRECTORY`                              | Set by systemd: `/var/lib/axis2-atman`, which holds `atman.db`            |
 
 The data is one SQLite file, `/var/lib/axis2-atman/atman.db`. Copy that file to back it up. Each user can also download their own system from **Your data** (in the menu) and import it back.
 
@@ -43,8 +43,8 @@ The data is one SQLite file, `/var/lib/axis2-atman/atman.db`. Copy that file to 
 ## Development
 
 ```bash
-pnpm --filter @axis2/heimdall2-client build   # once: the page loads the compiled browser client
-pnpm dev                                      # Heimdall 2 on :4000, Atman on http://127.0.0.1:4001
+pnpm --filter @axis2/heimdall-client build   # once: the page loads the compiled browser client
+pnpm dev                                      # Heimdall on :4000, Atman on http://127.0.0.1:4001
 ```
 
-Sign in at http://127.0.0.1:4000 with a user on Tier 2 or above, then open http://127.0.0.1:4001. Heimdall 2 knows about Atman in development from `heimdall2/dev-modules/atman.json`.
+Sign in at http://127.0.0.1:4000 with a user on Tier 2 or above, then open http://127.0.0.1:4001. Heimdall knows about Atman in development from `heimdall/dev-modules/atman.json`.

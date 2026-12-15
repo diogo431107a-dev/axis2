@@ -179,9 +179,9 @@ export function createStore(db: DatabaseSync, { now = () => new Date(), random =
   );
 
   // ---- Deleted users ----
-  // $ids: a JSON array of Heimdall 2 user ids. NULL (already forgotten) is never among them.
+  // $ids: a JSON array of Heimdall user ids. NULL (already forgotten) is never among them.
   const DELETED = (column: string) => `${column} IN (SELECT value FROM json_each($ids))`;
-  // The last of Heimdall 2's user deletions handled: meta's 'deleted_seq', 0 until the first.
+  // The last of Heimdall's user deletions handled: meta's 'deleted_seq', 0 until the first.
   const getDeletedSeq = db.prepare("SELECT value FROM meta WHERE key = 'deleted_seq'");
   const setDeletedSeq = db.prepare(
     "INSERT INTO meta (key, value) VALUES ('deleted_seq', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
@@ -269,8 +269,8 @@ export function createStore(db: DatabaseSync, { now = () => new Date(), random =
      * whether it was just made.
      */
     /**
-     * The profile of the user with this Heimdall 2 id, made on their first visit. Its first
-     * nickname is `firstNickname` (their Heimdall 2 username), with a number added if it is taken.
+     * The profile of the user with this Heimdall id, made on their first visit. Its first
+     * nickname is `firstNickname` (their Heimdall username), with a number added if it is taken.
      */
     ensureProfile(username: string, firstNickname = username): { person: Person; created: boolean } {
       const existing = profile(username);
@@ -531,13 +531,13 @@ export function createStore(db: DatabaseSync, { now = () => new Date(), random =
 
     // ---- Deleted users ----
 
-    /** The last of Heimdall 2's user deletions handled, for watchDeletedUsers. */
+    /** The last of Heimdall's user deletions handled, for watchDeletedUsers. */
     lastDeletedSeq(): number {
       return Number((getDeletedSeq.get() as { value: number } | undefined)?.value ?? 0);
     },
 
     /**
-     * Forgets the users with these Heimdall 2 ids, deleted from Heimdall 2: their profile, nickname
+     * Forgets the users with these Heimdall ids, deleted from Heimdall: their profile, nickname
      * history and unread counts go, and their id becomes NULL wherever it appears. What they wrote
      * stays, as a "deleted user". Records `seq` as handled, in the same transaction. Returns who
      * was forgotten and how many messages they had written.

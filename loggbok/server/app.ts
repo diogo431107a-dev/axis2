@@ -1,15 +1,15 @@
-// Loggbok's API, built as an Express app so tests can run it against a stand-in Heimdall 2.
+// Loggbok's API, built as an Express app so tests can run it against a stand-in Heimdall.
 // index.ts starts it with the settings from the environment.
 import express from "express";
 import type { DatabaseSync } from "node:sqlite";
-import { heimdall2Auth, type Heimdall2Options } from "@axis2/heimdall2-client/server";
+import { heimdallAuth, type HeimdallOptions } from "@axis2/heimdall-client/server";
 import { dataRoutes } from "@axis2/data-exchange/server";
 import { createNotes, type NoteFields, type Notes } from "./notes.ts";
 
 export interface AppOptions {
   db: DatabaseSync;
-  /** Overrides for the Heimdall 2 client, e.g. a stand-in's address in tests. */
-  heimdall2?: Heimdall2Options;
+  /** Overrides for the Heimdall client, e.g. a stand-in's address in tests. */
+  heimdall?: HeimdallOptions;
 }
 
 const NOT_FOUND = { error: "Note not found" };
@@ -22,7 +22,7 @@ function noteFields(body: unknown): NoteFields | null {
 
 export function createApp(options: AppOptions): { app: express.Express; notes: Notes } {
   const notes = createNotes(options.db);
-  const auth = heimdall2Auth({ module: "loggbok", ...options.heimdall2 });
+  const auth = heimdallAuth({ module: "loggbok", ...options.heimdall });
   const app = express();
   app.disable("x-powered-by");
 
@@ -31,7 +31,7 @@ export function createApp(options: AppOptions): { app: express.Express; notes: N
     res.type("text/plain").set("Cache-Control", "no-store").send("ok");
   });
 
-  // ---- The API: everything needs a Heimdall 2 session on a plan that includes Loggbok ---------
+  // ---- The API: everything needs a Heimdall session on a plan that includes Loggbok ---------
 
   app.use("/api", auth.sameOriginWrites, auth.requireUser, (_req, res, next) => {
     res.set("Cache-Control", "no-store");
@@ -41,7 +41,7 @@ export function createApp(options: AppOptions): { app: express.Express; notes: N
   app.use("/api/data", express.json({ limit: "64mb" }));
   app.use("/api", express.json({ limit: "1mb" }));
 
-  /** Heimdall 2's id for whoever is signed in. */
+  /** Heimdall's id for whoever is signed in. */
   const owner = (req: express.Request) => auth.user(req).id;
 
   // The signed-in user: name, plan and where to manage their account.

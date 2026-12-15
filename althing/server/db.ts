@@ -18,14 +18,14 @@ const migrations: ((db: DatabaseSync) => void)[] = [
   (db) => {
     db.exec(`
       CREATE TABLE profiles (
-        username   TEXT PRIMARY KEY,                     -- Heimdall 2 user id
+        username   TEXT PRIMARY KEY,                     -- Heimdall user id
         nickname   TEXT NOT NULL UNIQUE COLLATE NOCASE,
         about      TEXT NOT NULL DEFAULT '',
         avatar     TEXT NOT NULL,                        -- a file in /avatars/
         welcomed   INTEGER NOT NULL DEFAULT 0,           -- has seen the welcome and its rules
         created_at TEXT NOT NULL
       );
-      -- Every nickname a user has had, from when. The first is their Heimdall 2 username.
+      -- Every nickname a user has had, from when. The first is their Heimdall username.
       CREATE TABLE nicknames (
         username TEXT NOT NULL,
         nickname TEXT NOT NULL,
@@ -103,7 +103,7 @@ const migrations: ((db: DatabaseSync) => void)[] = [
       new Date().toISOString(),
     );
   },
-  // v2: small values of the module's own. 'deleted_seq': the last Heimdall 2 user deletion handled.
+  // v2: small values of the module's own. 'deleted_seq': the last Heimdall user deletion handled.
   (db) => {
     db.exec("CREATE TABLE meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL)");
   },

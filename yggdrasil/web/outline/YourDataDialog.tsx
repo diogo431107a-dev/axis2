@@ -3,7 +3,7 @@
 // outliners; and a zip of the uploaded files that the server keeps for a while.
 import { useEffect, useState } from "react";
 import { Download, Upload, X } from "lucide-react";
-import { SignedOutError, goToSignIn } from "@axis2/heimdall2-client/browser";
+import { SignedOutError, goToSignIn } from "@axis2/heimdall-client/browser";
 import {
   ATTACHMENTS_ZIP_URL,
   WORDS,

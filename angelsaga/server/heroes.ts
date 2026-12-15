@@ -1,13 +1,13 @@
 import type { DatabaseSync } from "node:sqlite";
 
-// The heroes. Who a player is comes from Heimdall 2 (their user id, the owner); Angel Saga keeps
+// The heroes. Who a player is comes from Heimdall (their user id, the owner); Angel Saga keeps
 // the heroes they made. The owner is never shown: the Hall of Fame shows the hero's name, so a
 // hero's name gives nothing away about anyone's sign-in.
 //
 // A player has one hero in play. Starting over makes a new one; a hero past the first boss may
 // stay in the Hall of Fame as a legacy, frozen as it was, so a player can have any number of
 // legacies. A record belongs to the Hall of Fame: nothing in Angel Saga deletes a legacy or renames
-// it. When a user is deleted in Heimdall 2 their games go, and their heroes stay with no owner,
+// it. When a user is deleted in Heimdall their games go, and their heroes stay with no owner,
 // apart from one in play that hadn't yet earned a legacy.
 
 /** The hero looks a player can pick. Keep in step with AVATARS in web/data.js. */
@@ -48,7 +48,7 @@ interface PlayerRow {
   front_index: number;
 }
 
-/** What forgetting a user deleted in Heimdall 2 did to their heroes. */
+/** What forgetting a user deleted in Heimdall did to their heroes. */
 export interface Forgotten {
   owner: string;
   kept: string[];
@@ -172,14 +172,14 @@ export function createHeroes(db: DatabaseSync, now: () => number = Date.now) {
     });
   }
 
-  /** The last seq of Heimdall 2's deleted-users feed that was handled (0 at first). */
+  /** The last seq of Heimdall's deleted-users feed that was handled (0 at first). */
   function lastDeletedSeq(): number {
     const row = db.prepare("SELECT value FROM meta WHERE key = 'deleted_seq'").get() as { value: string } | undefined;
     return row ? Number(row.value) : 0;
   }
 
   /**
-   * Forgets users deleted in Heimdall 2, and remembers `seq`, in one transaction. Their games go
+   * Forgets users deleted in Heimdall, and remembers `seq`, in one transaction. Their games go
    * (they hold their habits and tasks), and so does a hero in play that isn't past the first boss.
    * Every other hero of theirs stays in the Hall of Fame as a legacy, with no owner. The only place
    * Angel Saga deletes a user's data. Returns what was done, for the log.

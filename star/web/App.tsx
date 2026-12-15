@@ -7,7 +7,7 @@ import {
   signInUrl,
   watchForSignIn,
   type Me,
-} from "@axis2/heimdall2-client/browser";
+} from "@axis2/heimdall-client/browser";
 import type { Sky } from "../shared/protocol.ts";
 import { api, describeError, setPageUser } from "./api.ts";
 import { Overview } from "./panel/Overview.tsx";
@@ -367,7 +367,7 @@ function SkyPage({ me, initial }: { me: Me; initial: Sky }) {
           <a
             className="btn account"
             href={me.accountUrl}
-            title={`Your Heimdall 2 account${me.tierLabel ? ` (${me.tierLabel})` : ""}, where you sign out`}
+            title={`Your Heimdall account${me.tierLabel ? ` (${me.tierLabel})` : ""}, where you sign out`}
           >
             <User aria-hidden />
             <span>

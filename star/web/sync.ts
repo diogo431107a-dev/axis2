@@ -1,7 +1,7 @@
 // Saves the page's changes in order, one batch at a time. The page has already changed by the time
 // a change gets here. If the server can't be reached the changes wait and are sent again; if it
 // refuses one, the page's sky is wrong and gets reloaded.
-import { SignedOutError, signInUrl } from "@axis2/heimdall2-client/browser";
+import { SignedOutError, signInUrl } from "@axis2/heimdall-client/browser";
 import { LIMITS, type Op, type OpsRequest, type OpsResult } from "../shared/protocol.ts";
 import { ApiFailure, api, describeError } from "./api.ts";
 

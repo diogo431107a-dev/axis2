@@ -13,7 +13,7 @@ import {
   UserRound,
   WandSparkles,
 } from "lucide-react";
-import type { Me } from "@axis2/heimdall2-client/browser";
+import type { Me } from "@axis2/heimdall-client/browser";
 import type { EntrySummary, Group } from "../../shared/protocol.ts";
 import { compareText } from "../util.ts";
 import { iconButton } from "../ui/buttons.ts";

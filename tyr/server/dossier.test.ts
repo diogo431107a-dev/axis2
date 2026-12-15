@@ -321,7 +321,7 @@ describe("your data", () => {
 });
 
 describe("deleted users", () => {
-  it("deletes everything of a user deleted from Heimdall 2, and nobody else's", () => {
+  it("deletes everything of a user deleted from Heimdall, and nobody else's", () => {
     const gone = openFile("Ana", OTHER);
     addEntry(gone, { place: "Bakery" }, OTHER);
     store.addAnswer(OTHER, { id: id(), person: gone, q: "joy", text: "x", ev: [], revised: "2026-10-05" });

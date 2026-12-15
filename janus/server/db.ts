@@ -15,7 +15,7 @@ const migrations: ((db: DatabaseSync) => void)[] = [
     db.exec(`
       CREATE TABLE groups (
         id         TEXT PRIMARY KEY,
-        owner      TEXT NOT NULL,                   -- Heimdall 2 user id
+        owner      TEXT NOT NULL,                   -- Heimdall user id
         parent_id  TEXT REFERENCES groups(id),      -- NULL = top level; only empty groups are deleted
         data       BLOB NOT NULL,                   -- sealed { name }
         created_at TEXT NOT NULL,

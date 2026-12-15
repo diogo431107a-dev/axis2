@@ -1,5 +1,5 @@
 import express, { type ErrorRequestHandler } from "express";
-import { heimdall2Auth, watchDeletedUsers } from "@axis2/heimdall2-client/server";
+import { heimdallAuth, watchDeletedUsers } from "@axis2/heimdall-client/server";
 import { dataRoutes } from "@axis2/data-exchange/server";
 import { USER_HEADER, type ApiError } from "../shared/protocol.ts";
 import { DB_FILE, openDatabase } from "./db.ts";
@@ -14,14 +14,14 @@ console.log(`Contacts database: ${DB_FILE}`);
 const store = createStore(db);
 const data = createDataExchange(db);
 
-// The contacts of users deleted in Heimdall 2 go for good: now, and every hour. VACUUM gives the
+// The contacts of users deleted in Heimdall go for good: now, and every hour. VACUUM gives the
 // space back to the disk.
 watchDeletedUsers({
   lastSeq: () => store.lastDeletedSeq(),
   onDeleted: (ids, seq) => {
     const removed = store.forgetOwners(ids, seq);
     for (const { owner, contacts } of removed) {
-      console.log(`Deleted ${contacts} contacts of user ${owner}, deleted in Heimdall 2`);
+      console.log(`Deleted ${contacts} contacts of user ${owner}, deleted in Heimdall`);
     }
     if (removed.length > 0) db.exec("VACUUM");
   },
@@ -35,7 +35,7 @@ function purge() {
 purge();
 setInterval(purge, 24 * 60 * 60_000).unref();
 
-const auth = heimdall2Auth({ module: "vinr" });
+const auth = heimdallAuth({ module: "vinr" });
 const app = express();
 app.disable("x-powered-by");
 
@@ -59,7 +59,7 @@ app.use("/api", auth.sameOriginWrites, auth.requireUser, (req, res, next) => {
 app.use(["/api/import", "/api/data"], express.json({ limit: "64mb" }));
 app.use(express.json({ limit: "1mb" }));
 
-/** Heimdall 2's id for whoever is signed in. */
+/** Heimdall's id for whoever is signed in. */
 const owner = (req: express.Request) => auth.user(req).id;
 
 // The signed-in user: name, plan and where to manage their account.

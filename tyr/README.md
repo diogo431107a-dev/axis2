@@ -1,13 +1,13 @@
 # Tyr
 
-A dossier of people: what they said, when and where, and how you came to know it. It builds a subjective profile, not an objective record: what matters to someone, what they fear, how they treat others. Tyr is named for the god of oaths and the Thing, and aims for the same tone: faithful, fair, never vindictive. It has no login of its own: it uses the sessions of [Heimdall 2](../heimdall2/README.md), and whoever is signed in there sees their own drawer and nobody else's. It is in the **Tier 1** plan: Heimdall 2 lets in only users on Tier 1 or above.
+A dossier of people: what they said, when and where, and how you came to know it. It builds a subjective profile, not an objective record: what matters to someone, what they fear, how they treat others. Tyr is named for the god of oaths and the Thing, and aims for the same tone: faithful, fair, never vindictive. It has no login of its own: it uses the sessions of [Heimdall](../heimdall/README.md), and whoever is signed in there sees their own drawer and nobody else's. It is in the **Tier 1** plan: Heimdall lets in only users on Tier 1 or above.
 
 | Layer    | Technology                                                                     |
 | -------- | ------------------------------------------------------------------------------ |
 | Frontend | React 19, Vite 8, plain CSS                                                    |
 | Backend  | Express 5, SQLite through Node's built-in `node:sqlite`                        |
 | Database | `/var/lib/axis2-tyr/tyr.db` on a server, `data/tyr.db` in development          |
-| Sign-in  | Heimdall 2, through `@axis2/heimdall2-client`                                  |
+| Sign-in  | Heimdall, through `@axis2/heimdall-client`                                     |
 | Address  | `https://tyr.<domain>`; https://localhost:9457 in WSL; port 5186 in `pnpm dev` |
 
 ```
@@ -91,7 +91,7 @@ Saving a Prompted entry warns once, and never blocks. Whose voice, on each file,
 Settled while the idea was being worked out, so they aren't reopened by accident:
 
 - **Tyr stands alone,** like [every module](../README.md#modules-are-independent). No shared person ID with Every Man is a Star, and nothing sent to or taken from Chronos, Loggbok or Yggdrasil. How people relate to each other belongs in Star; a fight or an arrest is told here. Whether the two agree is up to the user.
-- **No encryption,** of the database or its backups. Heimdall 2 guards access, and encrypting would complicate backups and risk losing data. Backups are the owner's job, as with other modules.
+- **No encryption,** of the database or its backups. Heimdall guards access, and encrypting would complicate backups and risk losing data. Backups are the owner's job, as with other modules.
 - **Hearsay is not a source.** It isn't reliable, so it is never an entry. It is kept in only two places, always flagged: inside an incident, and as something said about me.
 - **"Asked me not to repeat"** records what they asked, nothing more. Keeping it is up to whoever holds the information.
 - **There is no legacy rule** for what happens to the data afterwards.
@@ -123,6 +123,6 @@ sudo install -m 600 -o "$USER" /var/lib/axis2-tyr/tyr.db ~/tyr-backup-$(date +%Y
 sudo systemctl start axis2-tyr
 ```
 
-Drawers belong to a Heimdall 2 user **id**, so a user can change their username or email and keep theirs. When a user is deleted in Heimdall 2, Tyr deletes their drawer within the hour (it asks Heimdall 2 at start-up and then every hour).
+Drawers belong to a Heimdall user **id**, so a user can change their username or email and keep theirs. When a user is deleted in Heimdall, Tyr deletes their drawer within the hour (it asks Heimdall at start-up and then every hour).
 
-In development, `pnpm --filter tyr seed <user id>` fills the drawer of that Heimdall 2 user (the `id` in `/api/me`) with the UI pilot's made-up people. It only touches `data/tyr.db`, refuses a drawer that already has files, and isn't part of what gets installed.
+In development, `pnpm --filter tyr seed <user id>` fills the drawer of that Heimdall user (the `id` in `/api/me`) with the UI pilot's made-up people. It only touches `data/tyr.db`, refuses a drawer that already has files, and isn't part of what gets installed.

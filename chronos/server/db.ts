@@ -14,7 +14,7 @@ const migrations: ((db: DatabaseSync) => void)[] = [
     db.exec(`
       CREATE TABLE calendars (
         id          TEXT PRIMARY KEY,
-        owner       TEXT NOT NULL,                    -- Heimdall 2's id for the user
+        owner       TEXT NOT NULL,                    -- Heimdall's id for the user
         name        TEXT NOT NULL,                    -- unique per owner, ignoring case (checked in store.ts)
         color       TEXT NOT NULL,
         visible     INTEGER NOT NULL DEFAULT 1,
@@ -55,7 +55,7 @@ const migrations: ((db: DatabaseSync) => void)[] = [
         owner TEXT PRIMARY KEY,
         data  TEXT NOT NULL                           -- JSON Settings
       );
-      -- 'rev': the last revision given to an event. 'deleted_seq': the last Heimdall 2 deleted-users
+      -- 'rev': the last revision given to an event. 'deleted_seq': the last Heimdall deleted-users
       -- seq handled.
       CREATE TABLE meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL);
       INSERT INTO meta (key, value) VALUES ('rev', 0);
@@ -67,7 +67,7 @@ const migrations: ((db: DatabaseSync) => void)[] = [
     db.exec(`
       CREATE TABLE calendar_shares (
         calendar_id TEXT NOT NULL REFERENCES calendars(id) ON DELETE CASCADE,
-        username    TEXT NOT NULL,                    -- Heimdall 2's id for the person it's shared with
+        username    TEXT NOT NULL,                    -- Heimdall's id for the person it's shared with
         permission  TEXT NOT NULL CHECK (permission IN ('read', 'write')),
         color       TEXT NOT NULL,                    -- its colour for them
         visible     INTEGER NOT NULL DEFAULT 1,       -- shown for them

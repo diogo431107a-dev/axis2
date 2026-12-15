@@ -1,7 +1,7 @@
-// fetch() for Vinr's API. Like apiFetch from heimdall2-client, but it names the page's user in
+// fetch() for Vinr's API. Like apiFetch from heimdall-client, but it names the page's user in
 // every request (USER_HEADER) and keeps the status, code and body of a refusal, so the page can
 // tell a conflict (the contact changed elsewhere) from any other error.
-import { SignedOutError } from "@axis2/heimdall2-client/browser";
+import { SignedOutError } from "@axis2/heimdall-client/browser";
 import { USER_HEADER, type ApiError, type ErrorCode } from "../shared/protocol.ts";
 
 /** The API refused a request, or couldn't be reached (status 0). */
@@ -19,7 +19,7 @@ export class ApiFailure extends Error {
 
 let pageUser: string | null = null;
 
-/** From now on, requests say they come from this user's page (Heimdall 2's id for them). */
+/** From now on, requests say they come from this user's page (Heimdall's id for them). */
 export function setPageUser(id: string): void {
   pageUser = id;
 }

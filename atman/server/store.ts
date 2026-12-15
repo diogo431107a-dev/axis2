@@ -20,7 +20,7 @@ const migrations: ((db: DatabaseSync) => void)[] = [
   (db) => {
     db.exec(`
       CREATE TABLE docs (
-        user_id    TEXT PRIMARY KEY,   -- Heimdall 2's id for the user, never the username
+        user_id    TEXT PRIMARY KEY,   -- Heimdall's id for the user, never the username
         rev        INTEGER NOT NULL,   -- goes up by one with every save
         data       TEXT NOT NULL,      -- the whole system, as JSON
         updated_at INTEGER NOT NULL
@@ -124,7 +124,7 @@ export class Store {
     });
   }
 
-  /** The last seq of Heimdall 2's deleted-users feed that was handled (0 at first). */
+  /** The last seq of Heimdall's deleted-users feed that was handled (0 at first). */
   lastDeletedSeq(): number {
     const row = this.db.prepare("SELECT value FROM meta WHERE key = 'deleted_seq'").get() as
       { value: string } | undefined;
@@ -132,7 +132,7 @@ export class Store {
   }
 
   /**
-   * Deletes everything of users deleted in Heimdall 2, and remembers `seq`, in one transaction.
+   * Deletes everything of users deleted in Heimdall, and remembers `seq`, in one transaction.
    * The only place Atman deletes a user's data.
    */
   deleteOwners(ids: string[], seq: number): void {

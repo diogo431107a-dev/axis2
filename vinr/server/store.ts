@@ -29,7 +29,7 @@ import {
 import { parseQuery } from "../shared/query.ts";
 import { normalize } from "../shared/words.ts";
 
-// The only place contacts are read and written. Every query names the owner (Heimdall 2's id for the
+// The only place contacts are read and written. Every query names the owner (Heimdall's id for the
 // username), so nobody reaches another user's contacts; a row that belongs to someone else
 // answers exactly like one that doesn't exist.
 
@@ -330,7 +330,7 @@ export function createStore(db: DatabaseSync) {
     "INSERT INTO settings (owner, data) VALUES (?, ?) ON CONFLICT (owner) DO UPDATE SET data = excluded.data",
   );
 
-  // $ids: a JSON array of Heimdall 2 ids of deleted users.
+  // $ids: a JSON array of Heimdall ids of deleted users.
   const DELETED_OWNER = "owner IN (SELECT value FROM json_each($ids))";
   const countDeletedOwners = db.prepare(`
     SELECT owner, sum(contact) AS contacts FROM (
@@ -684,7 +684,7 @@ export function createStore(db: DatabaseSync) {
 
     // ── Users, export and import ──────────────────────────────────────────────────────────────
 
-    /** The last seq of Heimdall 2's deleted users handled, 0 before the first. */
+    /** The last seq of Heimdall's deleted users handled, 0 before the first. */
     lastDeletedSeq(): number {
       const row = selectDeletedSeq.get() as { value: number } | undefined;
       return row ? Number(row.value) : 0;
@@ -692,7 +692,7 @@ export function createStore(db: DatabaseSync) {
 
     /**
      * Deletes for good everything (contacts, recycle bin included, groups, settings) of users
-     * deleted in Heimdall 2, and remembers `seq`, in one transaction. The only place Vinr deletes a
+     * deleted in Heimdall, and remembers `seq`, in one transaction. The only place Vinr deletes a
      * user's data. Returns how many contacts each of them had.
      */
     forgetOwners(ids: readonly string[], seq: number): { owner: string; contacts: number }[] {

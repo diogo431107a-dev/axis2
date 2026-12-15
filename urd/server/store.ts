@@ -19,7 +19,7 @@ import {
 import { instantOf, isInstant, msOf, toWall, zoneName } from "../shared/zones.ts";
 
 // The only place sessions and projects are read and written. Every query names the owner (a
-// Heimdall 2 user id), so nobody reaches another user's data; a row that belongs to someone else
+// Heimdall user id), so nobody reaches another user's data; a row that belongs to someone else
 // answers exactly like one that doesn't exist.
 //
 // Only the user stops a session. While it runs, its time is counted up to now. Its time counts for
@@ -298,9 +298,9 @@ export function createStore(db: DatabaseSync, clock: () => number = Date.now) {
     WHERE p.owner = ? ORDER BY c.id`);
   const insertChange = db.prepare("INSERT INTO estimate_changes (project_id, at, from_s, to_s) VALUES (?, ?, ?, ?)");
 
-  // $ids: a JSON array of Heimdall 2 user ids.
+  // $ids: a JSON array of Heimdall user ids.
   const DELETED_OWNER = "owner IN (SELECT value FROM json_each($ids))";
-  // The last of Heimdall 2's user deletions handled: meta's 'deleted_seq', 0 until the first.
+  // The last of Heimdall's user deletions handled: meta's 'deleted_seq', 0 until the first.
   const getDeletedSeq = db.prepare("SELECT value FROM meta WHERE key = 'deleted_seq'");
   const setDeletedSeq = db.prepare(
     "INSERT INTO meta (key, value) VALUES ('deleted_seq', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
@@ -795,14 +795,14 @@ export function createStore(db: DatabaseSync, clock: () => number = Date.now) {
       return `${lines.join("\r\n")}\r\n`;
     },
 
-    /** The last of Heimdall 2's user deletions handled, for watchDeletedUsers. */
+    /** The last of Heimdall's user deletions handled, for watchDeletedUsers. */
     lastDeletedSeq(): number {
       return Number((getDeletedSeq.get() as { value: number } | undefined)?.value ?? 0);
     },
 
     /**
-     * Deletes for good everything of the users with these Heimdall 2 ids, deleted from
-     * Heimdall 2, and records `seq` as handled, in the same transaction. Returns how much
+     * Deletes for good everything of the users with these Heimdall ids, deleted from
+     * Heimdall, and records `seq` as handled, in the same transaction. Returns how much
      * each of them had.
      */
     forgetOwners(ids: readonly string[], seq: number): { owner: string; sessions: number; projects: number }[] {

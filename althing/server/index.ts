@@ -1,6 +1,6 @@
 import express, { type ErrorRequestHandler, type Request } from "express";
 import { dataRoutes } from "@axis2/data-exchange/server";
-import { heimdall2Auth, watchDeletedUsers } from "@axis2/heimdall2-client/server";
+import { heimdallAuth, watchDeletedUsers } from "@axis2/heimdall-client/server";
 import { LIMITS, USER_HEADER, type ApiError, type ChatState } from "../shared/protocol.ts";
 import { createDataExchange } from "./data.ts";
 import { DB_FILE, openDatabase } from "./db.ts";
@@ -16,14 +16,14 @@ console.log(`Chat database: ${DB_FILE}`);
 const store = createStore(db);
 const data = createDataExchange(db);
 
-// Users deleted from Heimdall 2 are forgotten: checked now and every hour. What they wrote stays,
+// Users deleted from Heimdall are forgotten: checked now and every hour. What they wrote stays,
 // as a "deleted user": messages belong to the conversation. The last deletion seen is saved with
 // the chat, so each one is handled once. Everyone else gets a profile on their first visit.
 const deletedUsers = watchDeletedUsers({
   lastSeq: () => store.lastDeletedSeq(),
   onDeleted(ids, seq) {
     for (const { username, messages } of store.forgetOwners(ids, seq)) {
-      console.log(`Forgot ${username}, deleted from Heimdall 2; their ${messages} messages stay, unsigned`);
+      console.log(`Forgot ${username}, deleted from Heimdall; their ${messages} messages stay, unsigned`);
       events.endStreamsOf(username);
     }
   },
@@ -31,8 +31,8 @@ const deletedUsers = watchDeletedUsers({
 const fixed = store.fixAvatars();
 if (fixed > 0) console.log(`Gave a new picture to ${fixed} profile(s) whose picture is no longer in the set`);
 
-const auth = heimdall2Auth({ module: "althing" });
-// Who is online: everyone with Althing open. Heimdall 2 doesn't say who is signed in elsewhere.
+const auth = heimdallAuth({ module: "althing" });
+// Who is online: everyone with Althing open. Heimdall doesn't say who is signed in elsewhere.
 const online = () => events.connected().sort();
 const events = createEvents({
   onConnect: (username) => {

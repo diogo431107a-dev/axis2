@@ -1010,7 +1010,7 @@ kbd {
 .who:hover {
   background: rgba(255, 255, 255, 0.3);
 }
-/* The user's plan, from Heimdall 2, next to their name. */
+/* The user's plan, from Heimdall, next to their name. */
 .who .tier {
   margin-left: 8px;
   padding: 1px 8px;

@@ -421,7 +421,7 @@ describe("your data", () => {
 });
 
 describe("removed users", () => {
-  it("deletes the maps of users deleted from Heimdall 2", () => {
+  it("deletes the maps of users deleted from Heimdall", () => {
     maps.create("freya", { text: "Hers" });
     maps.create("freya", { text: "Hers too" });
     expect(maps.lastDeletedSeq()).toBe(0);

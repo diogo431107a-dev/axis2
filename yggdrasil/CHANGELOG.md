@@ -4,6 +4,7 @@ What changed in Yggdrasil, newest first. Each version is tagged in git as `yggdr
 
 ## Unreleased
 
+- **Heimdall 2 is now called Heimdall.** Links to your account and to sign in go to `heimdall.gansoazul.com.br`.
 - **Your data**, in the sidebar, is now the one place to get your outline in and out, each format's export and import side by side: JSON, OPML (plus text and Markdown, export only), and a zip of your files. The sidebar's **Import OPML…** and **Export…** have moved there; a bullet's own **Export…** stays in its menu.
 - **Edit your outline with any tool.** In Your data, **Download** saves your whole outline as one JSON file in which every bullet has its id, along with the list of your uploaded files. You can change that file with any tool and **import** it back: you first see how many bullets and files would be added, changed and deleted, then **Replace my data** makes your outline exactly what the file says. Changed bullets are overwritten and moved where the file puts them, bullets without an id are added, and bullets the file leaves out go to the recycle bin. Files can be renamed or deleted from the file, but not added. Open tabs show the result straight away.
 - **Your files as a zip.** The same dialog prepares a zip of every file you uploaded, to download within 48 hours; then the server deletes it. A zip, like an upload, is refused when the disk would be left with less than 2 GB free.

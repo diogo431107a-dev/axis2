@@ -23,7 +23,7 @@ import {
   signInUrl,
   watchForSignIn,
   type Me,
-} from "@axis2/heimdall2-client/browser";
+} from "@axis2/heimdall-client/browser";
 import {
   hasOwnPage,
   type Book,
@@ -269,7 +269,7 @@ function BookPage({ me }: { me: Me }) {
         <a
           className="who"
           href={me.accountUrl}
-          title={`Your Heimdall 2 account${me.tierLabel ? ` (${me.tierLabel})` : ""}, where you sign out`}
+          title={`Your Heimdall account${me.tierLabel ? ` (${me.tierLabel})` : ""}, where you sign out`}
         >
           <CircleUser aria-hidden /> {me.name}
           {me.tierLabel ? ` · ${me.tierLabel}` : ""}

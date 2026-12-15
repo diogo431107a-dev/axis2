@@ -1,4 +1,4 @@
-import { signInUrl } from "@axis2/heimdall2-client/browser";
+import { signInUrl } from "@axis2/heimdall-client/browser";
 import { addLog } from "./rules/core.js";
 import { finishSession, summaryOf } from "./rules/progress.js";
 import { freshUi, seed, upgradeSave } from "./rules/save.js";
@@ -8,15 +8,15 @@ import { render } from "./views.js";
 /* =====================================================================
    SERVER — the player's hero, loading and saving the game, the ranking
    ===================================================================== */
-// Signing in is Heimdall 2's: a page without a Heimdall 2 session goes there and comes back, and a
+// Signing in is Heimdall's: a page without a Heimdall session goes there and comes back, and a
 // user whose plan doesn't include Angel Saga is shown the plans there.
 // player: the signed-in player's hero ({ heroName, avatar }), or null before they have made one.
-// me: their Heimdall 2 account ({ name, username, tierLabel, accountUrl }), shown only on their own
+// me: their Heimdall account ({ name, username, tierLabel, accountUrl }), shown only on their own
 // Account page.
 // rank: the player's place by fame, for the hero sheet. notice: a message shown under the top bar.
 export const account = { player: null, me: null, rank: null, rankAt: 0, notice: "", saveFailing: false };
 
-/** Leaves for Heimdall 2's sign-in page, which brings the browser back here afterwards. */
+/** Leaves for Heimdall's sign-in page, which brings the browser back here afterwards. */
 function goSignIn(loginUrl) {
   reloading = true;
   location.replace(signInUrl(loginUrl));
@@ -127,7 +127,7 @@ async function saveNow(keepalive = false) {
       // Another tab or device saved first. Its game is the one that counts.
       reloadWith("This game was played on another device or tab. Showing the latest.");
     } else if (res.status === 401 && data.loginUrl) {
-      // The Heimdall 2 session ended (or the plan did). What wasn't saved is lost; signing in again brings back the rest.
+      // The Heimdall session ended (or the plan did). What wasn't saved is lost; signing in again brings back the rest.
       goSignIn(data.loginUrl);
     } else account.saveFailing = true;
   } catch {
@@ -178,7 +178,7 @@ async function loadGame() {
   refreshRank(true);
 }
 
-/** Where the page starts: Heimdall 2's sign-in, the hero creation, or the player's game. */
+/** Where the page starts: Heimdall's sign-in, the hero creation, or the player's game. */
 export async function boot() {
   const { status, data } = await api("GET", "/me");
   if (status === 401 && data.loginUrl) return goSignIn(data.loginUrl);

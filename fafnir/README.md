@@ -1,13 +1,13 @@
 # Fafnir Personal Finances
 
-What you have, what you owe and where your money goes, with crypto, loans, the things you own and budgets, added up in US dollars. Fafnir (FPF for short) is double-entry bookkeeping for people who have never heard of it: you say you spent, received or moved money, and the books are kept for you. It has no login of its own: it uses the sessions of [Heimdall 2](../heimdall2/README.md), and whoever is signed in there sees their own money and nobody else's. It is in the **Tier 1** plan: Heimdall 2 lets in only users on Tier 1 or above.
+What you have, what you owe and where your money goes, with crypto, loans, the things you own and budgets, added up in US dollars. Fafnir (FPF for short) is double-entry bookkeeping for people who have never heard of it: you say you spent, received or moved money, and the books are kept for you. It has no login of its own: it uses the sessions of [Heimdall](../heimdall/README.md), and whoever is signed in there sees their own money and nobody else's. It is in the **Tier 1** plan: Heimdall lets in only users on Tier 1 or above.
 
 | Layer    | Technology                                                                        |
 | -------- | --------------------------------------------------------------------------------- |
 | Frontend | React 19, Vite 8                                                                  |
 | Backend  | Express 5, SQLite through Node's built-in `node:sqlite`                           |
 | Database | `/var/lib/axis2-fafnir/fafnir.db` on a server, `data/fafnir.db` in development    |
-| Sign-in  | Heimdall 2, through `@axis2/heimdall2-client`                                     |
+| Sign-in  | Heimdall, through `@axis2/heimdall-client`                                        |
 | Address  | `https://fafnir.<domain>`; https://localhost:9456 in WSL; port 5189 in `pnpm dev` |
 
 ```
@@ -111,4 +111,4 @@ sudo install -m 600 -o "$USER" /var/lib/axis2-fafnir/fafnir.db ~/fafnir-backup-$
 sudo systemctl start axis2-fafnir
 ```
 
-Books belong to a Heimdall 2 user **id**, so a user can change their username or email and keep them. When a user is deleted in Heimdall 2, Fafnir deletes their books within the hour (it asks Heimdall 2 at start-up and then every hour). **Your data…** in the sidebar downloads your own copy, as a spreadsheet or as a file that can be imported back.
+Books belong to a Heimdall user **id**, so a user can change their username or email and keep them. When a user is deleted in Heimdall, Fafnir deletes their books within the hour (it asks Heimdall at start-up and then every hour). **Your data…** in the sidebar downloads your own copy, as a spreadsheet or as a file that can be imported back.

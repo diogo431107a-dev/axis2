@@ -70,7 +70,7 @@ interface ServerCodeProps {
 /**
  * A stored entry's current code. The server makes it (the secret stays there); the page asks for
  * the next one when the period ends. While the tab is hidden it doesn't ask: every request counts
- * as use of the Heimdall 2 session, and a forgotten tab shouldn't keep a session alive.
+ * as use of the Heimdall session, and a forgotten tab shouldn't keep a session alive.
  */
 export function ServerCode({ entryId, rev, onCode, onError }: ServerCodeProps) {
   const [current, setCurrent] = useState<{ code: string; period: number; until: number } | null>(null);

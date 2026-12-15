@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { CircleCheck, CircleHelp, PanelLeft, UserRound } from "lucide-react";
-import { SignedOutError, fetchMe, goToSignIn, watchForSignIn, type Me } from "@axis2/heimdall2-client/browser";
+import { SignedOutError, fetchMe, goToSignIn, watchForSignIn, type Me } from "@axis2/heimdall-client/browser";
 import { AboutButton } from "./About.tsx";
 import { attachFiles, isOutlineFile } from "./files/upload.ts";
 import { importFile } from "./io/importer.ts";

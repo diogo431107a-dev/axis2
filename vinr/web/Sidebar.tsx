@@ -11,7 +11,7 @@ import {
   UserPlus,
   Users,
 } from "lucide-react";
-import type { Me } from "@axis2/heimdall2-client/browser";
+import type { Me } from "@axis2/heimdall-client/browser";
 import type { Group } from "../shared/protocol.ts";
 import { GROUP_COLORS } from "./colors.ts";
 import { HOME, type Filter, type Route } from "./nav.ts";
@@ -160,7 +160,7 @@ export function Sidebar({ me, route, groups, counts, onDialog, onNavigate }: Sid
           <a
             href={me.accountUrl}
             className={navItem(false)}
-            title={`Your Heimdall 2 account${me.tierLabel ? ` (${me.tierLabel})` : ""}, where you sign out`}
+            title={`Your Heimdall account${me.tierLabel ? ` (${me.tierLabel})` : ""}, where you sign out`}
           >
             <User className="h-4 w-4" aria-hidden />
             <span className="truncate">{me.name}</span>

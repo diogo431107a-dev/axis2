@@ -1,13 +1,13 @@
 # Papyrus
 
-A journal: one page for every day, in as many journals as you like (a personal diary, a work log, dreams…), each with an optional mood and `#tags` in the text. Papyrus has no login of its own: it uses the sessions of [Heimdall 2](../heimdall2/README.md), and whoever is signed in there sees their own journals and nobody else's. It is in the **Tier 1** plan: Heimdall 2 lets in only users on Tier 1 or above.
+A journal: one page for every day, in as many journals as you like (a personal diary, a work log, dreams…), each with an optional mood and `#tags` in the text. Papyrus has no login of its own: it uses the sessions of [Heimdall](../heimdall/README.md), and whoever is signed in there sees their own journals and nobody else's. It is in the **Tier 1** plan: Heimdall lets in only users on Tier 1 or above.
 
 | Layer    | Technology                                                                        |
 | -------- | --------------------------------------------------------------------------------- |
 | Frontend | React 19, Vite 8, Tailwind CSS 4                                                  |
 | Backend  | Express 5, SQLite through Node's built-in `node:sqlite`                           |
 | Database | `/var/lib/axis2-papyrus/papyrus.db` on a server, `data/papyrus.db` in development |
-| Sign-in  | Heimdall 2, through `@axis2/heimdall2-client`                                     |
+| Sign-in  | Heimdall, through `@axis2/heimdall-client`                                        |
 
 ```
 shared/
@@ -80,9 +80,9 @@ Words match inside longer words (`walk` finds "walking"). At most 200 results ar
 
 ## Local development
 
-From Axis 2's root, `pnpm dev` starts every module. Open **http://127.0.0.1:5176**, not `localhost`: the cookie is set for the address Heimdall 2 is on. Heimdall 2 learns of Papyrus from `heimdall2/dev-modules/papyrus.json`.
+From Axis 2's root, `pnpm dev` starts every module. Open **http://127.0.0.1:5176**, not `localhost`: the cookie is set for the address Heimdall is on. Heimdall learns of Papyrus from `heimdall/dev-modules/papyrus.json`.
 
-`pnpm --filter papyrus dev` starts only Papyrus: the frontend on 127.0.0.1:5176 and the API on 127.0.0.1:4008. It still needs Heimdall 2 on 127.0.0.1:4000.
+`pnpm --filter papyrus dev` starts only Papyrus: the frontend on 127.0.0.1:5176 and the API on 127.0.0.1:4008. It still needs Heimdall on 127.0.0.1:4000.
 
 ```bash
 pnpm --filter papyrus test    # the server and browser tests (Vitest)
@@ -92,7 +92,7 @@ The database is created at `data/papyrus.db` on first run. If `STATE_DIRECTORY` 
 
 ## API
 
-Every endpoint but `/healthz` requires a Heimdall 2 session on Tier 1 or above (`401 { error, loginUrl }` without one). Writes must be `application/json` and come from Papyrus's own origin (`403` otherwise). Responses are never cached. Errors are `{ error, code? }`. Days are `YYYY-MM-DD`.
+Every endpoint but `/healthz` requires a Heimdall session on Tier 1 or above (`401 { error, loginUrl }` without one). Writes must be `application/json` and come from Papyrus's own origin (`403` otherwise). Responses are never cached. Errors are `{ error, code? }`. Days are `YYYY-MM-DD`.
 
 | Method | Path                           | Description                                                                                                       |
 | ------ | ------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
@@ -141,4 +141,4 @@ sudo systemctl start axis2-papyrus
 
 Each user can also export their own journals (sidebar → Your data…) and import them back.
 
-Journals belong to a Heimdall 2 user **id**, so a user can change their username or email and keep them. When a user is deleted in Heimdall 2, Papyrus deletes their journals, templates and settings (recycle bin included) within the hour (it asks Heimdall 2 at start-up and then every hour).
+Journals belong to a Heimdall user **id**, so a user can change their username or email and keep them. When a user is deleted in Heimdall, Papyrus deletes their journals, templates and settings (recycle bin included) within the hour (it asks Heimdall at start-up and then every hour).

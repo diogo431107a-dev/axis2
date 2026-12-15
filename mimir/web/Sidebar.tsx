@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { Database, Keyboard, Plus, User } from "lucide-react";
-import type { Me } from "@axis2/heimdall2-client/browser";
+import type { Me } from "@axis2/heimdall-client/browser";
 import type { MapSummary } from "../shared/protocol.ts";
 import { AboutButton } from "./ui/About.tsx";
 import { primaryButton } from "./ui/buttons.ts";
@@ -99,7 +99,7 @@ export function Sidebar({ me, maps, activeId, busy, onNewMap, onMoveMap, onDialo
           <a
             href={me.accountUrl}
             className={navItem(false)}
-            title={`Your Heimdall 2 account${me.tierLabel ? ` (${me.tierLabel})` : ""}, where you sign out`}
+            title={`Your Heimdall account${me.tierLabel ? ` (${me.tierLabel})` : ""}, where you sign out`}
           >
             <User className="h-4 w-4" aria-hidden />
             <span className="truncate">{me.name}</span>

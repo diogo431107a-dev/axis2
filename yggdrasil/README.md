@@ -1,13 +1,13 @@
 # Yggdrasil
 
-An outliner in the style of Workflowy and Dynalist. Each signed-in user has one tree of bullets, and any bullet can be zoomed into. Yggdrasil has no login of its own: it uses the sessions of [Heimdall 2](../heimdall2/README.md), and whoever is signed in there sees their own tree and nobody else's. It is in the **Tier 1** plan: Heimdall 2 lets in only users on Tier 1 or above.
+An outliner in the style of Workflowy and Dynalist. Each signed-in user has one tree of bullets, and any bullet can be zoomed into. Yggdrasil has no login of its own: it uses the sessions of [Heimdall](../heimdall/README.md), and whoever is signed in there sees their own tree and nobody else's. It is in the **Tier 1** plan: Heimdall lets in only users on Tier 1 or above.
 
 | Layer    | Technology                                                                               |
 | -------- | ---------------------------------------------------------------------------------------- |
 | Frontend | React 19, Vite 8, Tailwind CSS 4                                                         |
 | Backend  | Express 5, SQLite through Node's built-in `node:sqlite`                                  |
 | Data     | `/var/lib/axis2-yggdrasil/` on a server (`tree.db` and `files/`), `data/` in development |
-| Sign-in  | Heimdall 2, through `@axis2/heimdall2-client`                                            |
+| Sign-in  | Heimdall, through `@axis2/heimdall-client`                                               |
 
 ```
 shared/protocol.ts   nodes, ops and limits: the wire format, used by the server and the page
@@ -32,7 +32,7 @@ deploy/
 
 ## How it works
 
-**Data.** Every bullet is a row in one `nodes` table: its owner (a Heimdall 2 user id), its parent, a fractional `rank` among its siblings, its text (one line of inline markdown), a note, and completed, collapsed and starred flags. Siblings are ordered by `(rank, id)`. Ids are UUIDs made by the browser, so a new bullet exists the moment it is typed.
+**Data.** Every bullet is a row in one `nodes` table: its owner (a Heimdall user id), its parent, a fractional `rank` among its siblings, its text (one line of inline markdown), a note, and completed, collapsed and starred flags. Siblings are ordered by `(rank, id)`. Ids are UUIDs made by the browser, so a new bullet exists the moment it is typed.
 
 **Changes are ops.** The page never sends whole documents. Each edit becomes one or more ops (`create`, `update`, `move`, `delete`, `restore`) that are applied to the page's own copy of the tree at once, queued, and sent in batches. The server applies a batch in one transaction as one new revision and refuses ops it shouldn't apply: a node or parent the user can't see or may not change (see [Sharing](#sharing-is-off-for-now)), a move of a bullet into itself, fields over 100,000 characters, batches over 5,000 ops. Every op can be applied twice with the same result, so a batch whose answer got lost is simply sent again.
 
@@ -98,13 +98,13 @@ Only PNG, JPEG, GIF, WebP and AVIF images are shown in the page; every other fil
 
 ## Sharing is off for now
 
-In Axis 1, the owner of a bullet could share it, with everything under it, with other users, to read or to edit. Heimdall 2 gives modules no list of its users, so in Axis 2 the **Share…** menu item and the sharing endpoints are gone, and every tree is private to its owner. The tree still knows how to show and check shared bullets (`server/tree.ts`, `web/model/store.ts`): none can be made, so that code is never reached, and it is there for when sharing comes back.
+In Axis 1, the owner of a bullet could share it, with everything under it, with other users, to read or to edit. Heimdall gives modules no list of its users, so in Axis 2 the **Share…** menu item and the sharing endpoints are gone, and every tree is private to its owner. The tree still knows how to show and check shared bullets (`server/tree.ts`, `web/model/store.ts`): none can be made, so that code is never reached, and it is there for when sharing comes back.
 
 ## Local development
 
-From Axis 2's root, `pnpm dev` starts every module. Open **http://127.0.0.1:5174**, not `localhost`: the cookie is set for the address Heimdall 2 is on. Heimdall 2 learns of Yggdrasil from `heimdall2/dev-modules/yggdrasil.json`.
+From Axis 2's root, `pnpm dev` starts every module. Open **http://127.0.0.1:5174**, not `localhost`: the cookie is set for the address Heimdall is on. Heimdall learns of Yggdrasil from `heimdall/dev-modules/yggdrasil.json`.
 
-`pnpm --filter yggdrasil dev` starts only Yggdrasil: the frontend on 127.0.0.1:5174 and the API on 127.0.0.1:4006. It still needs Heimdall 2 on 127.0.0.1:4000.
+`pnpm --filter yggdrasil dev` starts only Yggdrasil: the frontend on 127.0.0.1:5174 and the API on 127.0.0.1:4006. It still needs Heimdall on 127.0.0.1:4000.
 
 ```bash
 pnpm --filter yggdrasil test    # the server and browser tests (Vitest)
@@ -114,7 +114,7 @@ The database is created at `data/tree.db` on first run. If `STATE_DIRECTORY` is 
 
 ## API
 
-Every endpoint but `/healthz` requires a Heimdall 2 session on Tier 1 or above (`401 { error, loginUrl }` without one). Writes must be `application/json` and come from Yggdrasil's own origin (`403` otherwise), except uploads: they send the file as it is, so they must carry `X-Yggdrasil-User` instead, a header another site's page can't send without asking first. Responses are never cached, except files, which never change.
+Every endpoint but `/healthz` requires a Heimdall session on Tier 1 or above (`401 { error, loginUrl }` without one). Writes must be `application/json` and come from Yggdrasil's own origin (`403` otherwise), except uploads: they send the file as it is, so they must carry `X-Yggdrasil-User` instead, a header another site's page can't send without asking first. Responses are never cached, except files, which never change.
 
 | Method | Path                         | Description                                                                                                                                                                      |
 | ------ | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -132,7 +132,7 @@ Every endpoint but `/healthz` requires a Heimdall 2 session on Tier 1 or above (
 | GET    | /api/data/attachments        | The zip's state: `none`, `working`, `ready` (with `bytes`, `expiresAt`) or `failed`                                                                                              |
 | GET    | /api/data/attachments.zip    | The zip, whole or one byte range (downloads can resume)                                                                                                                          |
 | DELETE | /api/data/attachments        | Delete the zip now                                                                                                                                                               |
-| GET    | /api/events                  | Server-sent events: `rev` events `{ rev, clientId }`, a heartbeat every 25 s; closed after 10 minutes so the reconnect asks Heimdall 2 again                                     |
+| GET    | /api/events                  | Server-sent events: `rev` events `{ rev, clientId }`, a heartbeat every 25 s; closed after 10 minutes so the reconnect asks Heimdall again                                       |
 | GET    | /healthz                     | `ok` while the service runs (not served through Caddy)                                                                                                                           |
 
 The page sends `X-Yggdrasil-User: <user id>` with every request (`?user=` for the event stream); the API answers `409` if someone else is signed in. The op format is in [`shared/protocol.ts`](shared/protocol.ts).
@@ -159,4 +159,4 @@ sudo chown "$USER": ~/yggdrasil-backup-*.tar.gz && chmod 600 ~/yggdrasil-backup-
 
 Uploads, and zips of a user's files (Your data), are refused while they would leave less than 2 GB free on the disk (the mail server needs it too). Zips are made in `/var/lib/axis2-yggdrasil/exports/` and deleted after 48 hours. To change that, set `YGGDRASIL_MIN_FREE_MB` in a drop-in, which the installer leaves alone: `sudo SYSTEMD_EDITOR=vim systemctl edit axis2-yggdrasil`, add `[Service]` and `Environment=YGGDRASIL_MIN_FREE_MB=4096`, then `sudo systemctl restart axis2-yggdrasil`.
 
-Bullets belong to a Heimdall 2 user **id**, so a user can change their username or email and keep their tree. When a user is deleted in Heimdall 2, Yggdrasil deletes their tree and its files within the hour (it asks Heimdall 2 at start-up and then every hour).
+Bullets belong to a Heimdall user **id**, so a user can change their username or email and keep their tree. When a user is deleted in Heimdall, Yggdrasil deletes their tree and its files within the hour (it asks Heimdall at start-up and then every hour).

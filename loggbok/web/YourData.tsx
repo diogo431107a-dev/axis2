@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Database, Download, Upload, X } from "lucide-react";
-import { SignedOutError, goToSignIn } from "@axis2/heimdall2-client/browser";
+import { SignedOutError, goToSignIn } from "@axis2/heimdall-client/browser";
 import {
   WORDS,
   applyImport,

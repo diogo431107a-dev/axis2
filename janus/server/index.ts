@@ -1,5 +1,5 @@
 import express, { type ErrorRequestHandler } from "express";
-import { heimdall2Auth, watchDeletedUsers } from "@axis2/heimdall2-client/server";
+import { heimdallAuth, watchDeletedUsers } from "@axis2/heimdall-client/server";
 import { dataFileName, dataRoutes, sendDataFileError, sendDownload } from "@axis2/data-exchange/server";
 import { LIMITS, USER_HEADER, type ApiError } from "../shared/protocol.ts";
 import { readKeepassCsv, toKeepassCsv } from "./csv.ts";
@@ -29,7 +29,7 @@ function openVault(): { vault: VaultStore; data: ReturnType<typeof createDataExc
 }
 const { vault, data } = openVault();
 
-// The vaults of users deleted from Heimdall 2 go for good: checked now and every hour. The last
+// The vaults of users deleted from Heimdall go for good: checked now and every hour. The last
 // deletion seen is saved with the vaults, so each one is handled once. VACUUM gives the space
 // back to the disk.
 const deletedUsers = watchDeletedUsers({
@@ -37,7 +37,7 @@ const deletedUsers = watchDeletedUsers({
   onDeleted(ids, seq) {
     const removed = vault.forgetOwners(ids, seq);
     for (const { owner, entries, groups } of removed) {
-      console.log(`Deleted ${entries} entries and ${groups} groups of ${owner}, deleted from Heimdall 2`);
+      console.log(`Deleted ${entries} entries and ${groups} groups of ${owner}, deleted from Heimdall`);
     }
     if (removed.length > 0) db.exec("VACUUM");
   },
@@ -51,7 +51,7 @@ function purge() {
 purge();
 setInterval(purge, 24 * 60 * 60_000).unref();
 
-const auth = heimdall2Auth({ module: "janus" });
+const auth = heimdallAuth({ module: "janus" });
 const app = express();
 app.disable("x-powered-by");
 
@@ -65,7 +65,7 @@ app.use(["/api/data", "/api/data.csv"], express.json({ limit: "64mb" }));
 app.use(express.json({ limit: "10mb" }));
 app.use("/api", auth.sameOriginWrites, auth.requireUser, (req, res, next) => {
   res.set("Cache-Control", "no-store");
-  // A page names the user (their Heimdall 2 id) whose vault it shows. If someone else has signed in since (in another
+  // A page names the user (their Heimdall id) whose vault it shows. If someone else has signed in since (in another
   // tab), its changes must not land in their vault: 409 makes it reload as the new user.
   const expected = req.get(USER_HEADER);
   if (expected !== undefined && expected !== auth.user(req).id) {

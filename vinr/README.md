@@ -1,15 +1,15 @@
 # Vinr
 
-A contacts manager. Vinr is Old Norse for "friend". Each contact has a name, company and job title, a birthday, phones (marked for WhatsApp), emails, postal addresses, websites, other dates to remember, and a memo; contacts can be starred and put in groups. Vinr has no login of its own: it uses the sessions of [Heimdall 2](../heimdall2/README.md), and whoever is signed in there sees their own contacts and nobody else's. It is in the **Free** plan, so everyone who registers has it.
+A contacts manager. Vinr is Old Norse for "friend". Each contact has a name, company and job title, a birthday, phones (marked for WhatsApp), emails, postal addresses, websites, other dates to remember, and a memo; contacts can be starred and put in groups. Vinr has no login of its own: it uses the sessions of [Heimdall](../heimdall/README.md), and whoever is signed in there sees their own contacts and nobody else's. It is in the **Free** plan, so everyone who registers has it.
 
-Vinr began in Axis 1 (0.0.8). It came to Axis 2 unchanged and started with no contacts: Heimdall 1 and Heimdall 2 accounts are separate.
+Vinr began in Axis 1 (0.0.8). It came to Axis 2 unchanged and started with no contacts: Axis 1 and Axis 2 accounts are separate.
 
 | Layer    | Technology                                                               |
 | -------- | ------------------------------------------------------------------------ |
 | Frontend | React 19, Vite 8, Tailwind CSS 4                                         |
 | Backend  | Express 5, SQLite through Node's built-in `node:sqlite`                  |
 | Database | `/var/lib/axis2-vinr/vinr.db` on a server, `data/vinr.db` in development |
-| Sign-in  | Heimdall 2, through `@axis2/heimdall2-client`                            |
+| Sign-in  | Heimdall, through `@axis2/heimdall-client`                               |
 
 ```
 shared/
@@ -70,16 +70,16 @@ A contact's page has one-click links: call (`tel:`), WhatsApp, email (`mailto:`)
 - **Importing vCard** adds to what is there. A contact matches one already here when the names are the same (ignoring case and accents) and they share a phone number (however written) or an email, or neither has any. The one here is then filled in: empty fields, phones, emails and other rows it lacks (up to the limits), and a memo it doesn't already contain. Anything else is added as a new contact, and groups are matched by name. Importing the same file twice changes nothing. A file with an error imports nothing.
 - Vinr puts a Brazilian address's number and district on the vCard's single street line ("Avenida Paulista, 1000 - Bela Vista") and splits such a line back when reading.
 
-**Plans and users.** Vinr is in the Free plan, which every plan includes. It keeps Heimdall 2's **id** for each user, never the username or email, which can change. When a user is deleted in Heimdall 2, Vinr hears of it within the hour (and at start-up) and deletes their contacts, groups and settings for good, recycle bin included.
+**Plans and users.** Vinr is in the Free plan, which every plan includes. It keeps Heimdall's **id** for each user, never the username or email, which can change. When a user is deleted in Heimdall, Vinr hears of it within the hour (and at start-up) and deletes their contacts, groups and settings for good, recycle bin included.
 
 ## Development
 
 ```bash
-pnpm --filter heimdall2 dev    # Heimdall 2 on http://127.0.0.1:4000
+pnpm --filter heimdall dev    # Heimdall on http://127.0.0.1:4000
 pnpm --filter vinr dev         # Vinr at http://127.0.0.1:5177, the API on 127.0.0.1:4004
 ```
 
-Vinr needs Heimdall 2 running to sign in, and Heimdall 2 learns of it from `heimdall2/dev-modules/vinr.json`. Open it at `127.0.0.1`, not `localhost`: the cookie is set for the address Heimdall 2 is on.
+Vinr needs Heimdall running to sign in, and Heimdall learns of it from `heimdall/dev-modules/vinr.json`. Open it at `127.0.0.1`, not `localhost`: the cookie is set for the address Heimdall is on.
 
 ```bash
 pnpm --filter vinr test    # the server, vCard and browser tests (Vitest)
@@ -89,7 +89,7 @@ The database is created at `data/vinr.db` on first run. If `STATE_DIRECTORY` is 
 
 ## API
 
-Every endpoint but `/healthz` requires a Heimdall 2 session on a plan that includes Vinr (`401 { error, loginUrl }` otherwise). Writes must be `application/json` and come from Vinr's own origin (`403` otherwise). Responses are never cached. Errors are `{ error, code? }`.
+Every endpoint but `/healthz` requires a Heimdall session on a plan that includes Vinr (`401 { error, loginUrl }` otherwise). Writes must be `application/json` and come from Vinr's own origin (`403` otherwise). Responses are never cached. Errors are `{ error, code? }`.
 
 | Method | Path                                    | Description                                                                                                                                   |
 | ------ | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -112,19 +112,19 @@ Every endpoint but `/healthz` requires a Heimdall 2 session on a plan that inclu
 | POST   | /api/import                             | `{ format: "vcard", contacts }`, contacts the page read from a vCard file → `{ added, merged, unchanged, groups }`                            |
 | GET    | /healthz                                | `ok` while the service runs (not served through Caddy)                                                                                        |
 
-Revisions come from one counter for the whole database. A `PUT` of exactly what is stored always succeeds, so a save whose answer got lost can simply be sent again. Websites must be `http://` or `https://` (an address without a scheme gets `https://`). The page sends `X-Vinr-User: <Heimdall 2 id>` with every request; the API answers `409 other-user` if someone else is signed in. The types are in [`shared/protocol.ts`](shared/protocol.ts).
+Revisions come from one counter for the whole database. A `PUT` of exactly what is stored always succeeds, so a save whose answer got lost can simply be sent again. Websites must be `http://` or `https://` (an address without a scheme gets `https://`). The page sends `X-Vinr-User: <Heimdall id>` with every request; the API answers `409 other-user` if someone else is signed in. The types are in [`shared/protocol.ts`](shared/protocol.ts).
 
 ## Configuration
 
 Set by `deploy/install.sh` in `/etc/axis2/suite.env` and `/etc/axis2/vinr.env`:
 
-| Variable                 | What it is                                  |
-| ------------------------ | ------------------------------------------- |
-| `HOST`, `PORT`           | Where the API listens (127.0.0.1:4004)      |
-| `AXIS_MODULE`            | `vinr`, the name Heimdall 2 checks plans by |
-| `HEIMDALL2_INTERNAL_URL` | Where the server reaches Heimdall 2         |
-| `HEIMDALL2_PUBLIC_URL`   | Where the browser signs in                  |
-| `STATE_DIRECTORY`        | The database's folder, set by systemd       |
+| Variable                | What it is                                |
+| ----------------------- | ----------------------------------------- |
+| `HOST`, `PORT`          | Where the API listens (127.0.0.1:4004)    |
+| `AXIS_MODULE`           | `vinr`, the name Heimdall checks plans by |
+| `HEIMDALL_INTERNAL_URL` | Where the server reaches Heimdall         |
+| `HEIMDALL_PUBLIC_URL`   | Where the browser signs in                |
+| `STATE_DIRECTORY`       | The database's folder, set by systemd     |
 
 ## Installing and data
 

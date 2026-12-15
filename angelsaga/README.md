@@ -2,9 +2,9 @@
 
 **Angel Saga**: a habit tracker played as a pixel-art fantasy game. Your habits become companions, your one-off tasks become spells, and every real repetition is a blow against the Dragon's brood. Heroes are ranked in a Hall of Fame. It is in the **Tier 1** plan.
 
-Angel Saga began in Axis 1 as Habits Saga (4.2.0). It came to Axis 2 with its game unchanged and started with no heroes: Heimdall 1 and Heimdall 2 accounts are separate.
+Angel Saga began in Axis 1 as Habits Saga (4.2.0). It came to Axis 2 with its game unchanged and started with no heroes: Axis 1 and Axis 2 accounts are separate.
 
-Players sign in through Heimdall 2, like every module. On their first visit they make a hero, with a name of their choosing, and that name is all the Hall of Fame shows of them.
+Players sign in through Heimdall, like every module. On their first visit they make a hero, with a name of their choosing, and that name is all the Hall of Fame shows of them.
 
 The thinking behind the game is in `docs/`: the [philosophy](docs/philosophy.md), the [player's manual](docs/manual.md), the [lore](docs/lore.md), the [in-game help text](docs/help.md), the [roadmap](docs/roadmap.md) and the [credits](docs/credits.md).
 
@@ -13,12 +13,12 @@ The thinking behind the game is in `docs/`: the [philosophy](docs/philosophy.md)
 | Frontend | Plain JavaScript and a canvas, bundled by Vite 8; pixel fonts bundled too               |
 | Backend  | Express 5, SQLite through Node's built-in `node:sqlite`                                 |
 | Database | `/var/lib/axis2-angelsaga/angelsaga.db` on a server, `data/angelsaga.db` in development |
-| Sign-in  | Heimdall 2, through `@axis2/heimdall2-client`                                           |
+| Sign-in  | Heimdall, through `@axis2/heimdall-client`                                              |
 
 ```
 server/
   app.ts             routes, /healthz
-  index.ts           start-up, and forgetting users deleted in Heimdall 2
+  index.ts           start-up, and forgetting users deleted in Heimdall
   db.ts              SQLite schema and migrations (PRAGMA user_version)
   heroes.ts          the heroes: each player's hero in play and their legacies
   saves.ts           the saved games, and the ranking
@@ -46,7 +46,7 @@ web/
   sprites.js         grids into pixels, the battle backgrounds
   sound.js           the sound effects, as note lists the browser plays, and the volume
   input.js           clicks, keys and forms
-  net.js             the hero, loading and saving the game, the ranking, the trip to Heimdall 2
+  net.js             the hero, loading and saving the game, the ranking, the trip to Heimdall
   main.js            start-up
 public/
   angels/            the paintings of Lunaria and Alecta (see docs/credits.md)
@@ -67,11 +67,11 @@ deploy/
 
 **New players** start with an empty roster, some gold and a starter bag. The camp asks for their first habit before they can fight.
 
-**The Hall of Fame** lists every hero, legacies too, the top 100 by fame (ties by level) or by level (ties by fame), and a player also sees their own row below. Their legacies are marked _(your legacy)_, for them only. Like everything in Angel Saga, only signed-in users can see it. It shows heroes, never whose they are: a Heimdall 2 username is half of someone's sign-in, so the only account Angel Saga ever sends to a page is the player's own, for their Account page. With every save the page also sends the numbers the ranking sorts by (level, fame, furthest foe, dragons). The server keeps them on the hero's row, its record, so ranking never needs to read the saved games, and the record outlives the game.
+**The Hall of Fame** lists every hero, legacies too, the top 100 by fame (ties by level) or by level (ties by fame), and a player also sees their own row below. Their legacies are marked _(your legacy)_, for them only. Like everything in Angel Saga, only signed-in users can see it. It shows heroes, never whose they are: a Heimdall username is half of someone's sign-in, so the only account Angel Saga ever sends to a page is the player's own, for their Account page. With every save the page also sends the numbers the ranking sorts by (level, fame, furthest foe, dragons). The server keeps them on the hero's row, its record, so ranking never needs to read the saved games, and the record outlives the game.
 
-**Players and heroes.** Who is signed in comes from Heimdall 2, on every request; Angel Saga has no accounts, passwords or sessions of its own. It keeps Heimdall 2's id for the user, never the username or email, which can change. A player's first visit asks for their hero: a name of up to 40 letters, unique in any case (_Prefsbs, Destroyer of Delayed Tasks_), and a look. The Account page shows which Heimdall 2 account the hero belongs to, its plan, and a link to it; signing in and out, and changing plans (Draupnir), happen in Heimdall 2.
+**Players and heroes.** Who is signed in comes from Heimdall, on every request; Angel Saga has no accounts, passwords or sessions of its own. It keeps Heimdall's id for the user, never the username or email, which can change. A player's first visit asks for their hero: a name of up to 40 letters, unique in any case (_Prefsbs, Destroyer of Delayed Tasks_), and a look. The Account page shows which Heimdall account the hero belongs to, its plan, and a link to it; signing in and out, and changing plans (Draupnir), happen in Heimdall.
 
-**Plans.** Angel Saga is in Tier 1, and every higher plan includes it. A user whose plan doesn't is sent to Heimdall 2's plans page. If a plan ends, nothing of theirs is deleted: their heroes and game wait for them.
+**Plans.** Angel Saga is in Tier 1, and every higher plan includes it. A user whose plan doesn't is sent to Heimdall's plans page. If a plan ends, nothing of theirs is deleted: their heroes and game wait for them.
 
 A player has one hero in play at a time. **Start over** goes back to the hero screen, for a new hero with a new name and look, and the old game goes. If the old hero has beaten the first boss (the Cellar Meadows' sixth foe), the player chooses what becomes of it:
 
@@ -82,16 +82,16 @@ A hero that hasn't beaten the first boss leaves no legacy: the new hero takes it
 
 **Your data** (on the Account page) downloads `GET /api/data`: every hero the player has played, the one in play and their legacies, each with its Hall of Fame record and its saved game, as `{ "format": "angelsaga", "version": 2, "exportedAt", "heroes": [ … ] }` (see [`@axis2/data-exchange`](../packages/data-exchange/README.md)). It can't be imported (`PUT /api/data` answers `405`): a game written by hand would make the Hall of Fame unfair.
 
-**Deleted users.** A record belongs to the Hall of Fame, not to the person who earned it. When a user is deleted in Heimdall 2, Angel Saga hears of it within the hour (and at start-up) and deletes their saved game (it holds their habits and tasks), and takes their id off every hero of theirs (it becomes empty, `NULL`). Their legacies stay in the Hall of Fame, and so does their hero in play if it has beaten the first boss, now as a legacy; one that hasn't is deleted. This is Angel Saga's exception to the rule that a deleted user leaves nothing behind. Renaming a user changes nothing here: the id stays.
+**Deleted users.** A record belongs to the Hall of Fame, not to the person who earned it. When a user is deleted in Heimdall, Angel Saga hears of it within the hour (and at start-up) and deletes their saved game (it holds their habits and tasks), and takes their id off every hero of theirs (it becomes empty, `NULL`). Their legacies stay in the Hall of Fame, and so does their hero in play if it has beaten the first boss, now as a legacy; one that hasn't is deleted. This is Angel Saga's exception to the rule that a deleted user leaves nothing behind. Renaming a user changes nothing here: the id stays.
 
 ## Development
 
 ```bash
-pnpm --filter heimdall2 dev    # Heimdall 2 on http://127.0.0.1:4000
+pnpm --filter heimdall dev    # Heimdall on http://127.0.0.1:4000
 pnpm --filter angelsaga dev    # Angel Saga at http://127.0.0.1:5185, the API on 127.0.0.1:4002
 ```
 
-Angel Saga needs Heimdall 2 running to sign in, and Heimdall 2 learns of it from `heimdall2/dev-modules/angelsaga.json`. Sign in with a development account on Tier 1 or above. Data goes in `data/angelsaga.db`. In development, a strip of tools under each page adds gold, defeats the current foe and so on. Those tools change the saved game. They are left out of the production build, because the Hall of Fame is shared by every player.
+Angel Saga needs Heimdall running to sign in, and Heimdall learns of it from `heimdall/dev-modules/angelsaga.json`. Sign in with a development account on Tier 1 or above. Data goes in `data/angelsaga.db`. In development, a strip of tools under each page adds gold, defeats the current foe and so on. Those tools change the saved game. They are left out of the production build, because the Hall of Fame is shared by every player.
 
 **Changing the game.** The balance numbers are all in `TUNE` in `web/data.js`. If a change reshapes the state object (a new field that old saves won't have, a renamed one), raise `GAME_VERSION` in `web/rules/save.js` and add a step to `MIGRATIONS` beside it that upgrades an older save. Saves are upgraded when they are loaded. `ANGELSAGA_TUNE='{"dmg":{"scale":30}}' node tools/balance.js` tries other numbers without editing `web/data.js`.
 
@@ -99,13 +99,13 @@ Angel Saga needs Heimdall 2 running to sign in, and Heimdall 2 learns of it from
 
 Set by `deploy/install.sh` in `/etc/axis2/suite.env` and `/etc/axis2/angelsaga.env`:
 
-| Variable                 | What it is                                       |
-| ------------------------ | ------------------------------------------------ |
-| `HOST`, `PORT`           | Where the API listens (127.0.0.1:4002)           |
-| `AXIS_MODULE`            | `angelsaga`, the name Heimdall 2 checks plans by |
-| `HEIMDALL2_INTERNAL_URL` | Where the server reaches Heimdall 2              |
-| `HEIMDALL2_PUBLIC_URL`   | Where the browser signs in                       |
-| `STATE_DIRECTORY`        | The database's folder, set by systemd            |
+| Variable                | What it is                                     |
+| ----------------------- | ---------------------------------------------- |
+| `HOST`, `PORT`          | Where the API listens (127.0.0.1:4002)         |
+| `AXIS_MODULE`           | `angelsaga`, the name Heimdall checks plans by |
+| `HEIMDALL_INTERNAL_URL` | Where the server reaches Heimdall              |
+| `HEIMDALL_PUBLIC_URL`   | Where the browser signs in                     |
+| `STATE_DIRECTORY`       | The database's folder, set by systemd          |
 
 ## Installing and data
 

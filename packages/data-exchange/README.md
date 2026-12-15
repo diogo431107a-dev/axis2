@@ -43,7 +43,7 @@ Althing and Angel Saga only export: their imports answer `405`.
 
 ### The attachments zip
 
-Built in the background into `$STATE_DIRECTORY/exports`, one per user (named by a hash of their id), one build at a time. Inside, each file is `<id>/<name>`, matching the ids in the data file, stored without compression; ZIP64 is used past 4 GiB. A build needs its own size plus 2 GiB of free disk. A ready zip is deleted `ARCHIVE_LIFETIME_MS` (48 hours) after it was made, by a sweep at start and every hour; the module also deletes the zips of users deleted from Heimdall 2.
+Built in the background into `$STATE_DIRECTORY/exports`, one per user (named by a hash of their id), one build at a time. Inside, each file is `<id>/<name>`, matching the ids in the data file, stored without compression; ZIP64 is used past 4 GiB. A build needs its own size plus 2 GiB of free disk. A ready zip is deleted `ARCHIVE_LIFETIME_MS` (48 hours) after it was made, by a sweep at start and every hour; the module also deletes the zips of users deleted from Heimdall.
 
 ## Server: `@axis2/data-exchange/server`
 

@@ -15,7 +15,7 @@ UMask=0077
 # and never replaces it. systemd copies it where only this service can read it
 # ($CREDENTIALS_DIRECTORY/janus-key); the service refuses to start without it, or with another key.
 LoadCredential=janus-key:/etc/axis2/janus.key
-# Written by deploy/install.sh: Axis 2's domain and Heimdall 2's addresses, then this module's
+# Written by deploy/install.sh: Axis 2's domain and Heimdall's addresses, then this module's
 # HOST, PORT, PUBLIC_URL and AXIS_MODULE.
 EnvironmentFile=/etc/axis2/suite.env
 EnvironmentFile=/etc/axis2/janus.env

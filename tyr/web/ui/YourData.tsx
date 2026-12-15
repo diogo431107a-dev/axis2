@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { SignedOutError } from "@axis2/heimdall2-client/browser";
+import { SignedOutError } from "@axis2/heimdall-client/browser";
 import { WORDS, downloadData, errorText } from "@axis2/data-exchange/browser";
 import { describeError } from "../api.ts";
 

@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { heimdall2Auth, type Heimdall2Options, type Middleware } from "@axis2/heimdall2-client/server";
+import { heimdallAuth, type HeimdallOptions, type Middleware } from "@axis2/heimdall-client/server";
 import { dataRoutes } from "@axis2/data-exchange/server";
 import { createDataExchange } from "./data.ts";
 import type { Store } from "./store.ts";
@@ -16,8 +16,8 @@ export const MAX_STATE_BYTES = 5 * 1024 * 1024;
 
 export interface AppOptions {
   store: Store;
-  /** Passed to heimdall2Auth(). The module's name defaults to "atman". */
-  heimdall2?: Heimdall2Options;
+  /** Passed to heimdallAuth(). The module's name defaults to "atman". */
+  heimdall?: HeimdallOptions;
   /** Where index.html, app.css and app.js are. Default: the module's public/ folder. */
   publicDir?: string;
 }
@@ -57,10 +57,10 @@ function defaultPublicDir(): string {
   throw new Error(`Atman's public/ folder wasn't found near ${here}`);
 }
 
-// The browser half of Heimdall 2's client, always its compiled JavaScript: the export is
+// The browser half of Heimdall's client, always its compiled JavaScript: the export is
 // <package>/dist/browser.js, or <package>/src/browser.ts in development, which browsers can't run.
 const CLIENT_FILE = join(
-  dirname(dirname(fileURLToPath(import.meta.resolve("@axis2/heimdall2-client/browser")))),
+  dirname(dirname(fileURLToPath(import.meta.resolve("@axis2/heimdall-client/browser")))),
   "dist",
   "browser.js",
 );
@@ -119,7 +119,7 @@ export function isState(value: unknown): boolean {
 
 export function createApp(options: AppOptions) {
   const { store } = options;
-  const auth = heimdall2Auth({ module: "atman", ...options.heimdall2 });
+  const auth = heimdallAuth({ module: "atman", ...options.heimdall });
   const publicDir = options.publicDir ?? defaultPublicDir();
   const data = createDataExchange(store);
   const yourData = dataRoutes({
@@ -226,7 +226,7 @@ export function createApp(options: AppOptions) {
     if (path === "/app.css" || path === "/app.js") {
       return sendFile(res, join(publicDir, path.slice(1)), { "Cache-Control": "no-cache" });
     }
-    // Atman's version and Axis 2's, for the About box. Public, like Heimdall 2's.
+    // Atman's version and Axis 2's, for the About box. Public, like Heimdall's.
     if (path === "/versions.json") {
       res.writeHead(200, {
         "Content-Type": "application/json; charset=utf-8",
@@ -236,7 +236,7 @@ export function createApp(options: AppOptions) {
       res.end(JSON.stringify(VERSIONS));
       return;
     }
-    if (path === "/lib/heimdall2-client.js") return sendFile(res, CLIENT_FILE, { "Cache-Control": "no-cache" });
+    if (path === "/lib/heimdall-client.js") return sendFile(res, CLIENT_FILE, { "Cache-Control": "no-cache" });
     const font = path.startsWith("/fonts/") ? path.slice("/fonts/".length) : "";
     if (FONT_NAME.test(font)) {
       return sendFile(res, join(FONTS_DIR, font), { "Cache-Control": "public, max-age=31536000, immutable" });

@@ -1,13 +1,13 @@
 # Every Man is a Star
 
-The people you know and their families, charted as a night sky. Each bright star is someone you know. The smaller stars around them are the family you have learned about, tied by how they relate to that person ("Bob's brother's wife"). When you find out that two people from different families are related, a dotted line connects them. Star has no login of its own: it uses the sessions of [Heimdall 2](../heimdall2/README.md), and whoever is signed in there sees their own sky and nobody else's. It is in the **Tier 1** plan: Heimdall 2 lets in only users on Tier 1 or above.
+The people you know and their families, charted as a night sky. Each bright star is someone you know. The smaller stars around them are the family you have learned about, tied by how they relate to that person ("Bob's brother's wife"). When you find out that two people from different families are related, a dotted line connects them. Star has no login of its own: it uses the sessions of [Heimdall](../heimdall/README.md), and whoever is signed in there sees their own sky and nobody else's. It is in the **Tier 1** plan: Heimdall lets in only users on Tier 1 or above.
 
 | Layer    | Technology                                                                      |
 | -------- | ------------------------------------------------------------------------------- |
 | Frontend | React 19, Vite 8; the sky is SVG over a canvas, drawn outside React             |
 | Backend  | Express 5, SQLite through Node's built-in `node:sqlite`                         |
 | Database | `/var/lib/axis2-star/star.db` on a server, `data/star.db` in development        |
-| Sign-in  | Heimdall 2, through `@axis2/heimdall2-client`                                   |
+| Sign-in  | Heimdall, through `@axis2/heimdall-client`                                      |
 | Address  | `https://star.<domain>`; https://localhost:9455 in WSL; port 5184 in `pnpm dev` |
 
 ```
@@ -73,4 +73,4 @@ sudo systemctl start axis2-star
 
 Memos are private notes about other people, and they are not encrypted, so keep the copies (and files from Your data) where only you can read them.
 
-Skies belong to a Heimdall 2 user **id**, so a user can change their username or email and keep theirs. When a user is deleted in Heimdall 2, Every Man is a Star deletes their sky within the hour (it asks Heimdall 2 at start-up and then every hour).
+Skies belong to a Heimdall user **id**, so a user can change their username or email and keep theirs. When a user is deleted in Heimdall, Every Man is a Star deletes their sky within the hour (it asks Heimdall at start-up and then every hour).

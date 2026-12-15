@@ -1,5 +1,5 @@
 // Starts Loggbok's API with the settings from the environment (see the README's Configuration).
-import { watchDeletedUsers } from "@axis2/heimdall2-client/server";
+import { watchDeletedUsers } from "@axis2/heimdall-client/server";
 import { createApp } from "./app.ts";
 import { DB_FILE, openDatabase } from "./db.ts";
 
@@ -10,13 +10,13 @@ const db = openDatabase();
 console.log(`Notes database: ${DB_FILE}`);
 const { app, notes } = createApp({ db });
 
-// The notes of users deleted in Heimdall 2 go for good: now, and every hour. VACUUM gives the
+// The notes of users deleted in Heimdall go for good: now, and every hour. VACUUM gives the
 // space back to the disk.
 watchDeletedUsers({
   lastSeq: () => notes.lastDeletedSeq(),
   onDeleted: (ids, seq) => {
     const removed = notes.forgetOwners(ids, seq);
-    for (const { owner, rows } of removed) console.log(`Deleted ${rows} notes of user ${owner}, deleted in Heimdall 2`);
+    for (const { owner, rows } of removed) console.log(`Deleted ${rows} notes of user ${owner}, deleted in Heimdall`);
     if (removed.length > 0) db.exec("VACUUM");
   },
 });

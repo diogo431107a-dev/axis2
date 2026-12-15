@@ -196,7 +196,7 @@ describe("two users", () => {
     expect(refusal(() => apply("freya", { op: "addStar", star: star("bob") })).status).toBe(400);
   });
 
-  it("removes the sky of a user deleted from Heimdall 2", () => {
+  it("removes the sky of a user deleted from Heimdall", () => {
     expect(sky.lastDeletedSeq()).toBe(0);
     expect(sky.forgetOwners(["odin", "loki"], 9)).toEqual([{ owner: "odin", stars: 3 }]);
     expect(sky.lastDeletedSeq()).toBe(9);

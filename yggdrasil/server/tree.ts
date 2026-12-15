@@ -203,7 +203,7 @@ export function createTree(db: DatabaseSync) {
     "INSERT INTO resets (username, rev) VALUES (?, ?) ON CONFLICT (username) DO UPDATE SET rev = excluded.rev",
   );
 
-  // $ids: a JSON array of Heimdall 2 user ids.
+  // $ids: a JSON array of Heimdall user ids.
   const DELETED_OWNER = "owner IN (SELECT value FROM json_each($ids))";
   const DELETED_USER = "username IN (SELECT value FROM json_each($ids))";
   const countDeletedOwners = db.prepare(
@@ -216,7 +216,7 @@ export function createTree(db: DatabaseSync) {
     db.prepare(`DELETE FROM files WHERE ${DELETED_OWNER}`),
     ...["shares", "node_views", "resets"].map((table) => db.prepare(`DELETE FROM ${table} WHERE ${DELETED_USER}`)),
   ];
-  // The last of Heimdall 2's deletions handled: meta's 'deleted_seq', 0 until the first.
+  // The last of Heimdall's deletions handled: meta's 'deleted_seq', 0 until the first.
   const getDeletedSeq = db.prepare("SELECT value FROM meta WHERE key = 'deleted_seq'");
   const setDeletedSeq = db.prepare(
     "INSERT INTO meta (key, value) VALUES ('deleted_seq', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
@@ -862,14 +862,14 @@ export function createTree(db: DatabaseSync) {
      */
     forImport: { transaction, newRev, audienceOf, syncRefs },
 
-    /** The last of Heimdall 2's user deletions handled, for watchDeletedUsers. */
+    /** The last of Heimdall's user deletions handled, for watchDeletedUsers. */
     lastDeletedSeq(): number {
       return (getDeletedSeq.get() as { value: number } | undefined)?.value ?? 0;
     },
 
     /**
-     * Deletes for good the bullets and files of the users with these Heimdall 2 ids, deleted
-     * from Heimdall 2, and stops sharing bullets with them; and records `seq` as handled, in the
+     * Deletes for good the bullets and files of the users with these Heimdall ids, deleted
+     * from Heimdall, and stops sharing bullets with them; and records `seq` as handled, in the
      * same transaction. Returns how many bullets each of them had, and the ids of their files,
      * whose bytes are to be deleted too. No revision is needed: nobody left can see those bullets.
      */

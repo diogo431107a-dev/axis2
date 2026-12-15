@@ -1,5 +1,5 @@
 import express, { type ErrorRequestHandler } from "express";
-import { heimdall2Auth, watchDeletedUsers } from "@axis2/heimdall2-client/server";
+import { heimdallAuth, watchDeletedUsers } from "@axis2/heimdall-client/server";
 import { dataRoutes } from "@axis2/data-exchange/server";
 import { USER_HEADER, type ApiError } from "../shared/protocol.ts";
 import { DB_FILE, openDatabase } from "./db.ts";
@@ -14,20 +14,20 @@ console.log(`Calendars database: ${DB_FILE}`);
 const store = createStore(db);
 const data = createDataExchange(db);
 
-// The calendars of users deleted in Heimdall 2 go for good: now, and every hour. VACUUM gives the
+// The calendars of users deleted in Heimdall go for good: now, and every hour. VACUUM gives the
 // space back to the disk.
 watchDeletedUsers({
   lastSeq: () => store.lastDeletedSeq(),
   onDeleted: (ids, seq) => {
     const removed = store.forgetOwners(ids, seq);
     for (const { owner, events } of removed) {
-      console.log(`Deleted the calendars (${events} events) of user ${owner}, deleted in Heimdall 2`);
+      console.log(`Deleted the calendars (${events} events) of user ${owner}, deleted in Heimdall`);
     }
     if (removed.length > 0) db.exec("VACUUM");
   },
 });
 
-const auth = heimdall2Auth({ module: "chronos" });
+const auth = heimdallAuth({ module: "chronos" });
 const app = express();
 app.disable("x-powered-by");
 
@@ -51,7 +51,7 @@ app.use("/api", auth.sameOriginWrites, auth.requireUser, (req, res, next) => {
 app.use(["/api/import", "/api/data"], express.json({ limit: "64mb" }));
 app.use(express.json({ limit: "1mb" }));
 
-/** Heimdall 2's id for whoever is signed in. */
+/** Heimdall's id for whoever is signed in. */
 const owner = (req: express.Request) => auth.user(req).id;
 
 // The signed-in user: name, plan and where to manage their account.
@@ -73,7 +73,7 @@ app.delete("/api/calendars/:id", (req, res) => {
 app.get("/api/calendars/:id/events", (req, res) => {
   res.json(store.calendarEvents(owner(req), req.params.id));
 });
-// Sharing is off in Axis 2 for now: Heimdall 2 gives modules no list of users to share with. The
+// Sharing is off in Axis 2 for now: Heimdall gives modules no list of users to share with. The
 // store still knows how (setShares, removeShare), so calendars are each their owner's alone.
 
 app.get("/api/events", (req, res) => {

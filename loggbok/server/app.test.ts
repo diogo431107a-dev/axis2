@@ -1,15 +1,15 @@
-// Loggbok's API end to end, through HTTP, against a stand-in for Heimdall 2.
+// Loggbok's API end to end, through HTTP, against a stand-in for Heimdall.
 import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { DatabaseSync } from "node:sqlite";
-import { watchDeletedUsers } from "@axis2/heimdall2-client/server";
+import { watchDeletedUsers } from "@axis2/heimdall-client/server";
 import { createApp } from "./app.ts";
 import { openDatabase } from "./db.ts";
 import type { Notes } from "./notes.ts";
 
-// The stand-in Heimdall 2: the cookie heimdall2_sid=<username> signs that user in. "nan" has no
+// The stand-in Heimdall: the cookie heimdall2_sid=<username> signs that user in. "nan" has no
 // plan that opens Loggbok (it is Free, so in real life everyone has it; the stand-in checks that
 // the refusal reaches the page). "bob" has been deleted.
 const USERS: Record<string, { id: string; tier: string }> = {
@@ -31,7 +31,7 @@ function listen(server: Server): Promise<string> {
   );
 }
 
-const heimdall2 = createServer((req, res) => {
+const heimdall = createServer((req, res) => {
   const url = new URL(req.url ?? "/", "http://x");
   if (url.pathname === "/whoami") {
     asked.push(url.searchParams.get("module") ?? "");
@@ -59,9 +59,9 @@ let notes: Notes;
 let loggbok: Server;
 
 before(async () => {
-  h2Url = await listen(heimdall2);
+  h2Url = await listen(heimdall);
   db = openDatabase(":memory:");
-  const made = createApp({ db, heimdall2: { internalUrl: h2Url, publicUrl: "https://heimdall2.test" } });
+  const made = createApp({ db, heimdall: { internalUrl: h2Url, publicUrl: "https://heimdall.test" } });
   notes = made.notes;
   loggbok = createServer(made.app);
   base = await listen(loggbok);
@@ -69,7 +69,7 @@ before(async () => {
 
 after(() => {
   loggbok.close();
-  heimdall2.close();
+  heimdall.close();
   db.close();
 });
 
@@ -89,13 +89,13 @@ async function api(user: string, method: string, path: string, body?: unknown) {
 }
 
 describe("sign-in", () => {
-  test("nobody signed in gets 401 with Heimdall 2's sign-in address", async () => {
+  test("nobody signed in gets 401 with Heimdall's sign-in address", async () => {
     const res = await api("nobody", "GET", "/api/notes");
     assert.equal(res.status, 401);
-    assert.match(String(res.body?.loginUrl), /^https:\/\/heimdall2\.test/);
+    assert.match(String(res.body?.loginUrl), /^https:\/\/heimdall\.test/);
   });
 
-  test("a plan without Loggbok gets 401 noAccess, and Heimdall 2 is asked about loggbok", async () => {
+  test("a plan without Loggbok gets 401 noAccess, and Heimdall is asked about loggbok", async () => {
     const res = await api("nan", "GET", "/api/notes");
     assert.equal(res.status, 401);
     assert.equal(res.body?.noAccess, true);

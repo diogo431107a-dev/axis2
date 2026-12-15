@@ -1,24 +1,24 @@
-// Angel Saga's API, built as an Express app so tests can run it against a stand-in Heimdall 2.
+// Angel Saga's API, built as an Express app so tests can run it against a stand-in Heimdall.
 // index.ts starts it with the settings from the environment.
 import express, { type Request, type Response } from "express";
 import type { DatabaseSync } from "node:sqlite";
 import { dataRoutes } from "@axis2/data-exchange/server";
-import { heimdall2Auth, type Heimdall2Options } from "@axis2/heimdall2-client/server";
+import { heimdallAuth, type HeimdallOptions } from "@axis2/heimdall-client/server";
 import { createDataExchange } from "./data.ts";
 import { HeroError, createHeroes, type Hero, type Heroes } from "./heroes.ts";
 import { createSaves, parseState, parseSummary } from "./saves.ts";
 
 export interface AppOptions {
   db: DatabaseSync;
-  /** Overrides for the Heimdall 2 client, e.g. a stand-in's address in tests. */
-  heimdall2?: Heimdall2Options;
+  /** Overrides for the Heimdall client, e.g. a stand-in's address in tests. */
+  heimdall?: HeimdallOptions;
 }
 
 export function createApp(options: AppOptions): { app: express.Express; heroes: Heroes } {
   const heroes = createHeroes(options.db);
   const saves = createSaves(options.db);
   const data = createDataExchange(options.db);
-  const auth = heimdall2Auth({ module: "angelsaga", ...options.heimdall2 });
+  const auth = heimdallAuth({ module: "angelsaga", ...options.heimdall });
   const app = express();
   app.disable("x-powered-by");
 
@@ -27,7 +27,7 @@ export function createApp(options: AppOptions): { app: express.Express; heroes: 
     res.type("text/plain").set("Cache-Control", "no-store").send("ok");
   });
 
-  // ---- The API: everything needs a Heimdall 2 session on a plan that includes Angel Saga ------
+  // ---- The API: everything needs a Heimdall session on a plan that includes Angel Saga ------
 
   app.use("/api", auth.sameOriginWrites, auth.requireUser, (_req, res, next) => {
     res.set("Cache-Control", "no-store");
@@ -37,7 +37,7 @@ export function createApp(options: AppOptions): { app: express.Express; heroes: 
   // leaves room to grow.
   app.use("/api", express.json({ limit: "512kb" }));
 
-  /** Heimdall 2's id for whoever is signed in. Never sent to the page or shown. */
+  /** Heimdall's id for whoever is signed in. Never sent to the page or shown. */
   const owner = (req: Request) => auth.user(req).id;
 
   const heroView = (h: Hero) => ({ heroName: h.heroName, avatar: h.avatar });
@@ -48,7 +48,7 @@ export function createApp(options: AppOptions): { app: express.Express; heroes: 
     throw err;
   }
 
-  // Who is signed in, for their Account page: their Heimdall 2 account (name, username, plan, and
+  // Who is signed in, for their Account page: their Heimdall account (name, username, plan, and
   // where to manage it), and their hero, or null before they have made one.
   app.get("/api/me", (req, res) => {
     const user = auth.user(req);

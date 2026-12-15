@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { AlertTriangle, Download, Upload } from "lucide-react";
-import { SignedOutError } from "@axis2/heimdall2-client/browser";
+import { SignedOutError } from "@axis2/heimdall-client/browser";
 import {
   WORDS,
   applyImport,

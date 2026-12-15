@@ -7,7 +7,7 @@ import {
   signInUrl,
   watchForSignIn,
   type Me,
-} from "@axis2/heimdall2-client/browser";
+} from "@axis2/heimdall-client/browser";
 import type { Entry, EntrySummary, Group, Vault } from "../shared/protocol.ts";
 import { ApiFailure, api, describeError, setPageUser } from "./api.ts";
 import { CLEAR_AFTER_SECONDS, copy } from "./clipboard.ts";

@@ -11,13 +11,13 @@ export const DB_FILE = join(STATE_DIR, "notes.db");
 // Each entry upgrades the schema by one version; PRAGMA user_version records how far we got.
 // Add new steps to the end, never edit old ones.
 const migrations: ((db: DatabaseSync) => void)[] = [
-  // v1: notes, each owned by a Heimdall 2 user, and Loggbok's own values (the last deleted-users
+  // v1: notes, each owned by a Heimdall user, and Loggbok's own values (the last deleted-users
   // seq handled).
   (db) => {
     db.exec(`
       CREATE TABLE notes (
         id         TEXT PRIMARY KEY,
-        owner      TEXT NOT NULL,  -- Heimdall 2's id for the user
+        owner      TEXT NOT NULL,  -- Heimdall's id for the user
         title      TEXT NOT NULL DEFAULT '',
         content    TEXT NOT NULL DEFAULT '',
         created_at TEXT NOT NULL,

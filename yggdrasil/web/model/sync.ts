@@ -2,7 +2,7 @@
 // in a queue that is sent after a short pause, retried while the network is down, and saved in
 // localStorage so a closed tab's changes go out on the next load. Changes from other tabs and
 // devices arrive as "rev" events, then GET /api/changes.
-import { SignedOutError, fetchMe, signInUrl } from "@axis2/heimdall2-client/browser";
+import { SignedOutError, fetchMe, signInUrl } from "@axis2/heimdall-client/browser";
 import {
   FIELD_NAMES,
   USER_HEADER,

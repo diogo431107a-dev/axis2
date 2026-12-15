@@ -27,7 +27,7 @@
   },
   "dependencies": {
     "@axis2/data-exchange": "workspace:*",
-    "@axis2/heimdall2-client": "workspace:*",
+    "@axis2/heimdall-client": "workspace:*",
     "express": "^5.1.0"
   },
   "devDependencies": {

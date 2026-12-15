@@ -4,6 +4,7 @@ What changed in Star, newest first. Each version is tagged in git as `star-v<ver
 
 ## Unreleased
 
+- **Heimdall 2 is now called Heimdall.** Links to your account and to sign in go to `heimdall.gansoazul.com.br`.
 - **Your data.** A new **Your data** button, next to your account, downloads your whole sky as one JSON file in which every star and connection has its id. You can change that file with any tool and **import** it back: you first see how many stars and connections would be added, changed and deleted, then **Replace my data** makes your sky exactly what the file says. Stars you add in the file without a position are put next to their star.
 
 ## 0.0.2 — 2026-12-14

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import express from "express";
 import { dirname, join } from "node:path";
-import { heimdall2Auth, watchDeletedUsers } from "@axis2/heimdall2-client/server";
+import { heimdallAuth, watchDeletedUsers } from "@axis2/heimdall-client/server";
 import { createAttachmentArchives, dataRoutes } from "@axis2/data-exchange/server";
 import { IMAGE_TYPES, LIMITS, USER_HEADER, isUuid, type UploadedFile } from "../shared/protocol.ts";
 import { createDataExchange } from "./data.ts";
@@ -23,7 +23,7 @@ const events = createEvents();
 // (mail, say) share.
 const MIN_FREE_BYTES = Number(process.env.YGGDRASIL_MIN_FREE_MB ?? 2048) * 1024 * 1024;
 
-// The trees and files of users deleted from Heimdall 2 go for good: checked now and every hour.
+// The trees and files of users deleted from Heimdall go for good: checked now and every hour.
 // The last deletion seen is saved with the tree, so each one is handled once. VACUUM gives the
 // space back to the disk.
 const data = createDataExchange(db, tree);
@@ -42,7 +42,7 @@ const deletedUsers = watchDeletedUsers({
     const { removed, fileIds } = tree.forgetOwners(ids, seq);
     archives.forgetOwners(ids);
     for (const id of fileIds) files.remove(id);
-    for (const { owner, rows } of removed) console.log(`Deleted ${rows} bullets of ${owner}, deleted from Heimdall 2`);
+    for (const { owner, rows } of removed) console.log(`Deleted ${rows} bullets of ${owner}, deleted from Heimdall`);
     if (removed.length > 0 || fileIds.length > 0) db.exec("VACUUM");
   },
 });
@@ -63,7 +63,7 @@ setInterval(purge, 24 * 60 * 60_000).unref();
 const swept = files.sweep(tree.fileIds());
 if (swept > 0) console.log(`Deleted ${swept} files on disk that no longer belong to anyone`);
 
-const auth = heimdall2Auth({ module: "yggdrasil" });
+const auth = heimdallAuth({ module: "yggdrasil" });
 const app = express();
 app.disable("x-powered-by");
 
@@ -197,7 +197,7 @@ app.use("/api/data", express.json({ limit: "64mb" }));
 app.use(express.json({ limit: "10mb" }));
 app.use("/api", auth.sameOriginWrites, auth.requireUser, (req, res, next) => {
   res.set("Cache-Control", "no-store");
-  // A page names the user (their Heimdall 2 id) whose tree it shows. If someone else has signed in since (in another
+  // A page names the user (their Heimdall id) whose tree it shows. If someone else has signed in since (in another
   // tab), its changes must not land in their tree: 409 makes it reload as the new user.
   const expected = req.get(USER_HEADER) ?? req.query.user;
   if (typeof expected === "string" && expected !== auth.user(req).id) {
@@ -241,7 +241,7 @@ app.post("/api/ops", (req, res) => {
   }
 });
 
-// Sharing is switched off in Axis 2 for now: Heimdall 2 gives modules no list of users to share
+// Sharing is switched off in Axis 2 for now: Heimdall gives modules no list of users to share
 // with. The tree still understands shared bullets (see tree.ts), but none can be made.
 
 /** A file name for Content-Disposition (RFC 5987). */

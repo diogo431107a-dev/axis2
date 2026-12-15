@@ -98,12 +98,12 @@ export function createSky(db: DatabaseSync) {
   `);
   const deleteLink = db.prepare("DELETE FROM links WHERE id = ?");
 
-  // The last of Heimdall 2's user deletions handled: meta's 'deleted_seq', 0 until the first.
+  // The last of Heimdall's user deletions handled: meta's 'deleted_seq', 0 until the first.
   const getDeletedSeq = db.prepare("SELECT value FROM meta WHERE key = 'deleted_seq'");
   const setDeletedSeq = db.prepare(
     "INSERT INTO meta (key, value) VALUES ('deleted_seq', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
   );
-  // $ids: a JSON array of Heimdall 2 user ids.
+  // $ids: a JSON array of Heimdall user ids.
   const countDeletedOwners = db.prepare(`
     SELECT owner, count(*) AS stars FROM stars
     WHERE owner IN (SELECT value FROM json_each($ids)) GROUP BY owner ORDER BY owner
@@ -245,13 +245,13 @@ export function createSky(db: DatabaseSync) {
       });
     },
 
-    /** The last of Heimdall 2's user deletions handled, for watchDeletedUsers. */
+    /** The last of Heimdall's user deletions handled, for watchDeletedUsers. */
     lastDeletedSeq(): number {
       return Number((getDeletedSeq.get() as { value: number } | undefined)?.value ?? 0);
     },
 
     /**
-     * Deletes the skies of the users with these Heimdall 2 ids, deleted from Heimdall 2, and
+     * Deletes the skies of the users with these Heimdall ids, deleted from Heimdall, and
      * records `seq` as handled, in the same transaction. Says whose went.
      */
     forgetOwners(ids: readonly string[], seq: number): { owner: string; stars: number }[] {

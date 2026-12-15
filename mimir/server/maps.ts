@@ -1,5 +1,5 @@
 // The maps of each user: the sidebar's list, loading a map, catching up on changes, adding maps, and
-// the clean-up of deleted nodes and deleted users. Every query names the owner (a Heimdall 2
+// the clean-up of deleted nodes and deleted users. Every query names the owner (a Heimdall
 // user id) or a map already checked to be theirs, so nobody reaches another user's maps; a map
 // that belongs to someone else answers exactly like one that doesn't exist.
 import { randomUUID } from "node:crypto";
@@ -93,9 +93,9 @@ export function createMaps(db: DatabaseSync) {
   );
   const setPurged = db.prepare("UPDATE maps SET rev = rev + 1, purged_rev = rev + 1 WHERE id = ?");
 
-  // $ids: a JSON array of Heimdall 2 user ids.
+  // $ids: a JSON array of Heimdall user ids.
   const DELETED_OWNER = "owner IN (SELECT value FROM json_each($ids))";
-  // The last of Heimdall 2's user deletions handled: meta's 'deleted_seq', 0 until the first.
+  // The last of Heimdall's user deletions handled: meta's 'deleted_seq', 0 until the first.
   const getDeletedSeq = db.prepare("SELECT value FROM meta WHERE key = 'deleted_seq'");
   const setDeletedSeq = db.prepare(
     "INSERT INTO meta (key, value) VALUES ('deleted_seq', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
@@ -330,14 +330,14 @@ export function createMaps(db: DatabaseSync) {
       return maps.length;
     },
 
-    /** The last of Heimdall 2's user deletions handled, for watchDeletedUsers. */
+    /** The last of Heimdall's user deletions handled, for watchDeletedUsers. */
     lastDeletedSeq(): number {
       return Number((getDeletedSeq.get() as { value: number } | undefined)?.value ?? 0);
     },
 
     /**
-     * Deletes for good everything of the users with these Heimdall 2 ids, deleted from
-     * Heimdall 2, and records `seq` as handled, in the same transaction. Returns how much
+     * Deletes for good everything of the users with these Heimdall ids, deleted from
+     * Heimdall, and records `seq` as handled, in the same transaction. Returns how much
      * each of them had.
      */
     forgetOwners(ids: readonly string[], seq: number): { owner: string; maps: number }[] {

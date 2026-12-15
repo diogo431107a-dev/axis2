@@ -4,6 +4,7 @@ What changed in Mimir, newest first. Each version is tagged in git as `mimir-v<v
 
 ## Unreleased
 
+- **Heimdall 2 is now called Heimdall.** Links to your account and to sign in go to `heimdall.gansoazul.com.br`.
 - **Your data replaces Backup.** The sidebar's **Backup** is now **Your data…**, the one place to get your maps in and out. **Download** saves every map as one JSON file in which maps, nodes and arrows have their ids. You can change that file with any tool and **import** it back: you first see how many maps, nodes and arrows would be added, changed and deleted, then **Replace my data** makes your maps exactly what the file says. Nodes the file leaves out are deleted as when you delete them in a map; maps it leaves out are deleted.
 - **Importing OPML as a new map** moved from the button next to **Maps** into Your data. Saving a map as OPML or as a picture stays in the map's menu.
 - **Gone:** restoring an old backup (a JSON file saved by the old Backup, here or in Axis 1). **By hand:** if you still have such a backup to bring in, restore it **before** installing this update.

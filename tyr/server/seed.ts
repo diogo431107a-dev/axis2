@@ -1,5 +1,5 @@
 // Fills a development drawer with the UI pilot's example people, all of them made up:
-//   pnpm --filter tyr seed <user id>   (your Heimdall 2 id: the "id" in /api/me)
+//   pnpm --filter tyr seed <user id>   (your Heimdall id: the "id" in /api/me)
 // Only for the local data/ folder. It isn't built, so it never reaches a server.
 import { randomUUID } from "node:crypto";
 import type { CareLevel, Certainty, Outcome, Question, Setting, Source, Stamp } from "../shared/protocol.ts";
@@ -13,7 +13,7 @@ if (process.env.NODE_ENV === "production" || process.env.STATE_DIRECTORY) {
 
 const owner = process.argv[2] ?? "";
 if (!owner) {
-  console.error('Usage: pnpm --filter tyr seed <user id>, the id of your Heimdall 2 user (the "id" in /api/me).');
+  console.error('Usage: pnpm --filter tyr seed <user id>, the id of your Heimdall user (the "id" in /api/me).');
   process.exit(1);
 }
 const db = openDatabase(DB_FILE);

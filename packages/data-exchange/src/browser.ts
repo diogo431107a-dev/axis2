@@ -1,6 +1,6 @@
 // Browser side of "Your data": download the data file, preview and apply an import, and manage
 // the attachments zip. Calls the module's own /api/data routes (see ./routes.ts).
-import { SignedOutError, apiFetch } from "@axis2/heimdall2-client/browser";
+import { SignedOutError, apiFetch } from "@axis2/heimdall-client/browser";
 import { ARCHIVE_LIFETIME_MS, type ArchiveStatus, type Counts, type ImportResult, type ImportSummary } from "./file.ts";
 
 export type { ArchiveStatus, Counts, ImportResult, ImportSummary };

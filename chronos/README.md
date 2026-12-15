@@ -1,15 +1,15 @@
 # Chronos
 
-A calendar. Each user has any number of calendars (Personal, Harvest, Moon phases, Formula 1…), each with a colour, which can be shown or hidden; events are made here or imported from iCalendar (`.ics`) files. Chronos has no login of its own: it uses the sessions of [Heimdall 2](../heimdall2/README.md), and whoever is signed in there sees their own calendars and nobody else's. It is in the **Free** plan, so everyone who registers has it.
+A calendar. Each user has any number of calendars (Personal, Harvest, Moon phases, Formula 1…), each with a colour, which can be shown or hidden; events are made here or imported from iCalendar (`.ics`) files. Chronos has no login of its own: it uses the sessions of [Heimdall](../heimdall/README.md), and whoever is signed in there sees their own calendars and nobody else's. It is in the **Free** plan, so everyone who registers has it.
 
-Chronos began in Axis 1 (0.0.9). It came to Axis 2 without its sharing and started with no calendars: Heimdall 1 and Heimdall 2 accounts are separate.
+Chronos began in Axis 1 (0.0.9). It came to Axis 2 without its sharing and started with no calendars: Axis 1 and Axis 2 accounts are separate.
 
 | Layer    | Technology                                                                        |
 | -------- | --------------------------------------------------------------------------------- |
 | Frontend | React 19, Vite 8, Tailwind CSS 4                                                  |
 | Backend  | Express 5, SQLite through Node's built-in `node:sqlite`                           |
 | Database | `/var/lib/axis2-chronos/chronos.db` on a server, `data/chronos.db` in development |
-| Sign-in  | Heimdall 2, through `@axis2/heimdall2-client`                                     |
+| Sign-in  | Heimdall, through `@axis2/heimdall-client`                                        |
 
 ```
 shared/
@@ -78,20 +78,20 @@ The sidebar has **New event**, a small month (click a day to go to its month), *
 
 ## Sharing
 
-Sharing is off in Axis 2 for now: every calendar is its owner's alone. In Axis 1 an owner could share a calendar with other users, to read or to edit, and the store still knows how (`setShares` in `server/store.ts`), but no route reaches it: Heimdall 2 gives modules no list of users to choose from.
+Sharing is off in Axis 2 for now: every calendar is its owner's alone. In Axis 1 an owner could share a calendar with other users, to read or to edit, and the store still knows how (`setShares` in `server/store.ts`), but no route reaches it: Heimdall gives modules no list of users to choose from.
 
 ## Plans and users
 
-Chronos is in the Free plan, which every plan includes. It keeps Heimdall 2's **id** for each user, never the username or email, which can change. When a user is deleted in Heimdall 2, Chronos hears of it within the hour (and at start-up) and deletes their calendars, events and settings for good.
+Chronos is in the Free plan, which every plan includes. It keeps Heimdall's **id** for each user, never the username or email, which can change. When a user is deleted in Heimdall, Chronos hears of it within the hour (and at start-up) and deletes their calendars, events and settings for good.
 
 ## Development
 
 ```bash
-pnpm --filter heimdall2 dev    # Heimdall 2 on http://127.0.0.1:4000
+pnpm --filter heimdall dev    # Heimdall on http://127.0.0.1:4000
 pnpm --filter chronos dev      # Chronos at http://127.0.0.1:5178, the API on 127.0.0.1:4005
 ```
 
-Chronos needs Heimdall 2 running to sign in, and Heimdall 2 learns of it from `heimdall2/dev-modules/chronos.json`. Open it at `127.0.0.1`, not `localhost`: the cookie is set for the address Heimdall 2 is on.
+Chronos needs Heimdall running to sign in, and Heimdall learns of it from `heimdall/dev-modules/chronos.json`. Open it at `127.0.0.1`, not `localhost`: the cookie is set for the address Heimdall is on.
 
 ```bash
 pnpm --filter chronos test    # the server, .ics, time zone and browser tests (Vitest)
@@ -101,7 +101,7 @@ The database is created at `data/chronos.db` on first run. If `STATE_DIRECTORY` 
 
 ## API
 
-Every endpoint but `/healthz` requires a Heimdall 2 session on a plan that includes Chronos (`401 { error, loginUrl }` otherwise). Writes must be `application/json` and come from Chronos's own origin (`403` otherwise). Responses are never cached. Errors are `{ error, code? }`.
+Every endpoint but `/healthz` requires a Heimdall session on a plan that includes Chronos (`401 { error, loginUrl }` otherwise). Writes must be `application/json` and come from Chronos's own origin (`403` otherwise). Responses are never cached. Errors are `{ error, code? }`.
 
 | Method | Path                      | Description                                                                                                                      |
 | ------ | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
@@ -123,19 +123,19 @@ Every endpoint but `/healthz` requires a Heimdall 2 session on a plan that inclu
 | PUT    | /api/data                 | Replace them with such a file (`?preview=1`: only count)                                                                         |
 | GET    | /healthz                  | `ok` while the service runs (not served through Caddy)                                                                           |
 
-An event's `start` and `end` are instants in UTC (`2026-11-08T17:00:00Z`), or dates when `allDay` is true, the end then being the day after the last (as in iCalendar). Links must be `http://` or `https://` (an address without a scheme gets `https://`). Revisions come from one counter for the whole database. A change to a calendar you may only read, or to what only its owner may change, answers `403 forbidden`; a calendar or event you can't see answers `404`. The page sends `X-Chronos-User: <Heimdall 2 id>` with every request; the API answers `409 other-user` if someone else is signed in. The types are in [`shared/protocol.ts`](shared/protocol.ts).
+An event's `start` and `end` are instants in UTC (`2026-11-08T17:00:00Z`), or dates when `allDay` is true, the end then being the day after the last (as in iCalendar). Links must be `http://` or `https://` (an address without a scheme gets `https://`). Revisions come from one counter for the whole database. A change to a calendar you may only read, or to what only its owner may change, answers `403 forbidden`; a calendar or event you can't see answers `404`. The page sends `X-Chronos-User: <Heimdall id>` with every request; the API answers `409 other-user` if someone else is signed in. The types are in [`shared/protocol.ts`](shared/protocol.ts).
 
 ## Configuration
 
 Set by `deploy/install.sh` in `/etc/axis2/suite.env` and `/etc/axis2/chronos.env`:
 
-| Variable                 | What it is                                     |
-| ------------------------ | ---------------------------------------------- |
-| `HOST`, `PORT`           | Where the API listens (127.0.0.1:4005)         |
-| `AXIS_MODULE`            | `chronos`, the name Heimdall 2 checks plans by |
-| `HEIMDALL2_INTERNAL_URL` | Where the server reaches Heimdall 2            |
-| `HEIMDALL2_PUBLIC_URL`   | Where the browser signs in                     |
-| `STATE_DIRECTORY`        | The database's folder, set by systemd          |
+| Variable                | What it is                                   |
+| ----------------------- | -------------------------------------------- |
+| `HOST`, `PORT`          | Where the API listens (127.0.0.1:4005)       |
+| `AXIS_MODULE`           | `chronos`, the name Heimdall checks plans by |
+| `HEIMDALL_INTERNAL_URL` | Where the server reaches Heimdall            |
+| `HEIMDALL_PUBLIC_URL`   | Where the browser signs in                   |
+| `STATE_DIRECTORY`       | The database's folder, set by systemd        |
 
 ## Installing and data
 

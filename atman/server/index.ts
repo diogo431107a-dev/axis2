@@ -1,6 +1,6 @@
 // Starts Atman with the settings from the environment (see the README's Configuration).
 import { createServer } from "node:http";
-import { watchDeletedUsers } from "@axis2/heimdall2-client/server";
+import { watchDeletedUsers } from "@axis2/heimdall-client/server";
 import { createApp } from "./app.ts";
 import { openDb, Store } from "./store.ts";
 
@@ -19,7 +19,7 @@ const server = createServer((req, res) => {
   });
 });
 
-// Users deleted in Heimdall 2 lose their GTD system here too: now, and every hour.
+// Users deleted in Heimdall lose their GTD system here too: now, and every hour.
 watchDeletedUsers({
   lastSeq: () => store.lastDeletedSeq(),
   onDeleted: (ids, seq) => store.deleteOwners(ids, seq),

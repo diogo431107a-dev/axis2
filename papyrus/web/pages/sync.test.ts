@@ -1,4 +1,4 @@
-import { SignedOutError } from "@axis2/heimdall2-client/browser";
+import { SignedOutError } from "@axis2/heimdall-client/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Mood, Page, PageSaved, PageWrite } from "../../shared/protocol.ts";
 import { ApiFailure } from "../api.ts";

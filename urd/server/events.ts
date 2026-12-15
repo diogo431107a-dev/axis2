@@ -10,7 +10,7 @@ import type { EventMap } from "../shared/protocol.ts";
  * stream still works: one that stays silent much longer is dead, and the page reconnects.
  */
 const HEARTBEAT_MS = 25_000;
-/** Streams are closed after this long, so the browser reconnects and Heimdall 2 is asked again. */
+/** Streams are closed after this long, so the browser reconnects and Heimdall is asked again. */
 const MAX_STREAM_MS = 10 * 60_000;
 
 export function createEvents() {

@@ -6,7 +6,7 @@
 //
 // Every save names the revision it edited. If the page changed elsewhere since, the server says
 // so (409) and the doc stops saving until the writer picks: their version, the other one, or both.
-import { SignedOutError } from "@axis2/heimdall2-client/browser";
+import { SignedOutError } from "@axis2/heimdall-client/browser";
 import type { Mood, Page, PageSaved, PageWrite } from "../../shared/protocol.ts";
 import { ApiFailure } from "../api.ts";
 

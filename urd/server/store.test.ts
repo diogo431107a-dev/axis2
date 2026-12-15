@@ -471,7 +471,7 @@ it("keeps the sessions of Urd 1, and lets its running one run on", () => {
   }
 });
 
-it("deletes everything of users deleted from Heimdall 2", () => {
+it("deletes everything of users deleted from Heimdall", () => {
   session("2026-10-15T09:00", "2026-10-15T10:00", "Axis");
   at("2026-10-15T11:00");
   store.start("bob", { zone: UTC, project: "Bob's" });

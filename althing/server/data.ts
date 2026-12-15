@@ -3,7 +3,7 @@
 // user's profile and every nickname they have had, the rooms they have been in with their visits
 // and the messages they wrote there, and their direct conversations whole (both sides: they are
 // one of the two). Other people's messages in rooms are theirs, not the user's, and stay out.
-// People are named by their current nickname, never their Heimdall 2 id.
+// People are named by their current nickname, never their Heimdall id.
 import type { DatabaseSync } from "node:sqlite";
 import { dataFile } from "@axis2/data-exchange/server";
 import { LOBBY_ID } from "../shared/protocol.ts";

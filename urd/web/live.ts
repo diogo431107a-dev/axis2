@@ -1,7 +1,7 @@
 // The page's live connection: GET /api/events (server-sent events), as in Althing. The browser
 // reconnects by itself after a dropped connection; if the server refuses the stream (signed out,
 // or someone else signed in), it asks /api/me why. A stream that goes silent is replaced.
-import { SignedOutError, fetchMe } from "@axis2/heimdall2-client/browser";
+import { SignedOutError, fetchMe } from "@axis2/heimdall-client/browser";
 import type { EventMap } from "../shared/protocol.ts";
 
 const RETRY_MIN_MS = 1000;

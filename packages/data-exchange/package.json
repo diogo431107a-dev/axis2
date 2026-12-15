@@ -26,7 +26,7 @@
     "test": "node --test \"src/**/*.test.ts\""
   },
   "dependencies": {
-    "@axis2/heimdall2-client": "workspace:*"
+    "@axis2/heimdall-client": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "catalog:",

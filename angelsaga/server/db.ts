@@ -13,14 +13,14 @@ export const DB_FILE = join(STATE_DIR, "angelsaga.db");
 // Add new steps to the end, never edit old ones.
 const migrations: ((db: DatabaseSync) => void)[] = [
   // v1. A row of players is a hero. A user has one hero in play (retired_at NULL) and any number
-  // of legacies, kept when they started over. A hero whose user was deleted in Heimdall 2 keeps its
+  // of legacies, kept when they started over. A hero whose user was deleted in Heimdall keeps its
   // row with no owner. The record the Hall of Fame shows lives on the hero, so it outlives the game.
   // The game itself is a JSON blob, so changes to the game never need a migration here.
   (db) => {
     db.exec(`
       CREATE TABLE players (
         id           INTEGER PRIMARY KEY,
-        owner        TEXT,                                         -- Heimdall 2's id for the user, never shown; NULL once deleted
+        owner        TEXT,                                         -- Heimdall's id for the user, never shown; NULL once deleted
         retired_at   TEXT,                                         -- NULL for the hero in play; when it became a legacy
         hero_name    TEXT NOT NULL UNIQUE COLLATE NOCASE,          -- the name the Hall of Fame shows
         avatar       TEXT NOT NULL,

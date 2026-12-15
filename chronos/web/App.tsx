@@ -7,7 +7,7 @@ import {
   signInUrl,
   watchForSignIn,
   type Me,
-} from "@axis2/heimdall2-client/browser";
+} from "@axis2/heimdall-client/browser";
 import { addDays, addMonths, monthOf, monthWeeks } from "../shared/dates.ts";
 import { writeIcs } from "../shared/ics/write.ts";
 import {

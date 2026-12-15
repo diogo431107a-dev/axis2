@@ -24,7 +24,7 @@ function refusal(fn: () => unknown): HeroError {
 }
 
 let made = 0;
-/** A Heimdall 2 user's new hero, named after them unless told otherwise. */
+/** A Heimdall user's new hero, named after them unless told otherwise. */
 function hero(owner: string, heroName = owner) {
   now += 1000 * ++made; // the order heroes were made in breaks ranking ties
   return heroes.createHero(owner, heroName, "knight");
@@ -228,7 +228,7 @@ describe("starting over", () => {
   });
 });
 
-describe("users deleted in Heimdall 2", () => {
+describe("users deleted in Heimdall", () => {
   it("leave their legacies in the Hall of Fame, and their games go", () => {
     hero("odin", "Odin Crushing House Chores");
     playTo("odin", LEGACY_FRONT, { fame: 40 });

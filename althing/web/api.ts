@@ -1,6 +1,6 @@
 // fetch() for Althing's API. Like apiFetch from heimdall-client, but it names the page's user in
 // every request (USER_HEADER) and keeps the status, code and body of a refusal.
-import { SignedOutError } from "@axis2/heimdall2-client/browser";
+import { SignedOutError } from "@axis2/heimdall-client/browser";
 import { USER_HEADER, type ApiError, type ErrorCode } from "../shared/protocol.ts";
 
 /** The API refused a request, or couldn't be reached (status 0). */

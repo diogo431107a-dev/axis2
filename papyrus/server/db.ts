@@ -14,7 +14,7 @@ const migrations: ((db: DatabaseSync) => void)[] = [
     db.exec(`
       CREATE TABLE templates (
         id         TEXT PRIMARY KEY,
-        owner      TEXT NOT NULL,                     -- Heimdall 2 user id
+        owner      TEXT NOT NULL,                     -- Heimdall user id
         name       TEXT NOT NULL,
         text       TEXT NOT NULL,
         created_at TEXT NOT NULL,

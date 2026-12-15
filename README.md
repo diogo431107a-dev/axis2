@@ -1,28 +1,28 @@
 # Axis 2
 
-A suite of web modules behind one sign-in. It starts with **Heimdall 2**, the login manager: everyone registers and signs in there, and every other module asks it who is signed in and whether their tier lets them in.
+A suite of web modules behind one sign-in. It starts with **Heimdall**, the login manager: everyone registers and signs in there, and every other module asks it who is signed in and whether their tier lets them in.
 
-| Module                                                  | What it is                                                                            |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| [Heimdall 2](heimdall2/README.md)                       | Sign-in, registration, tiers, Bifrost (the list of modules) and the admin panel       |
-| [Atman](atman/README.md)                                | Getting Things Done: workspaces, Inbox clarifying, projects, weekly review (Tier 2)   |
-| [Angel Saga](angelsaga/README.md)                       | A habit tracker played as a pixel-art fantasy game, with a Hall of Fame (Tier 1)      |
-| [Loggbok](loggbok/README.md)                            | Notes, private to each user, with search (Free)                                       |
-| [Vinr](vinr/README.md)                                  | Contacts: phones, emails, addresses, birthdays, groups, vCard (Free)                  |
-| [Chronos](chronos/README.md)                            | Calendars and events, with .ics import and export (Free)                              |
-| [Yggdrasil](yggdrasil/README.md)                        | An outliner, with files and images (Tier 1)                                           |
-| [Janus](janus/README.md)                                | Passwords and two-factor codes, encrypted on the server (Tier 1)                      |
-| [Papyrus](papyrus/README.md)                            | A journal, one page a day, with moods and #tags (Tier 1)                              |
-| [Valkyrie](valkyrie/README.md)                          | Kanban boards: lists, cards, labels, checklists and due dates (Tier 1)                |
-| [Mimir](mimir/README.md)                                | Mind maps that lay themselves out, with arrows and OPML (Tier 1)                      |
-| [Urd](urd/README.md)                                    | A time tracker: one clock, one Play/Stop button, projects and interruptions (Tier 1)  |
-| [Every Man is a Star](star/README.md)                   | The people you know and their families, charted as a night sky (Tier 1)               |
-| [Fafnir Personal Finances](fafnir/README.md)            | What you have, what you owe and where your money goes, in US dollars (Tier 1)         |
-| [Tyr](tyr/README.md)                                    | A dossier of people: what they said, when and where, and how you know it (Tier 1)     |
-| [Althing](althing/README.md)                            | Real-time chat: a lobby, rooms and direct messages, under nicknames (Tier 1)          |
-| [Valhalla 2](valhalla2/README.md)                       | Companions you define, on Claude, Grok or GPT, who remember (Tier 3)                  |
-| [heimdall2-client](packages/heimdall2-client/README.md) | How a module learns who is signed in (a package, not a service)                       |
-| [data-exchange](packages/data-exchange/README.md)       | "Your data": export, import and attachment zips, the same in every module (a package) |
+| Module                                                | What it is                                                                            |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| [Heimdall](heimdall/README.md)                        | Sign-in, registration, tiers, Bifrost (the list of modules) and the admin panel       |
+| [Atman](atman/README.md)                              | Getting Things Done: workspaces, Inbox clarifying, projects, weekly review (Tier 2)   |
+| [Angel Saga](angelsaga/README.md)                     | A habit tracker played as a pixel-art fantasy game, with a Hall of Fame (Tier 1)      |
+| [Loggbok](loggbok/README.md)                          | Notes, private to each user, with search (Free)                                       |
+| [Vinr](vinr/README.md)                                | Contacts: phones, emails, addresses, birthdays, groups, vCard (Free)                  |
+| [Chronos](chronos/README.md)                          | Calendars and events, with .ics import and export (Free)                              |
+| [Yggdrasil](yggdrasil/README.md)                      | An outliner, with files and images (Tier 1)                                           |
+| [Janus](janus/README.md)                              | Passwords and two-factor codes, encrypted on the server (Tier 1)                      |
+| [Papyrus](papyrus/README.md)                          | A journal, one page a day, with moods and #tags (Tier 1)                              |
+| [Valkyrie](valkyrie/README.md)                        | Kanban boards: lists, cards, labels, checklists and due dates (Tier 1)                |
+| [Mimir](mimir/README.md)                              | Mind maps that lay themselves out, with arrows and OPML (Tier 1)                      |
+| [Urd](urd/README.md)                                  | A time tracker: one clock, one Play/Stop button, projects and interruptions (Tier 1)  |
+| [Every Man is a Star](star/README.md)                 | The people you know and their families, charted as a night sky (Tier 1)               |
+| [Fafnir Personal Finances](fafnir/README.md)          | What you have, what you owe and where your money goes, in US dollars (Tier 1)         |
+| [Tyr](tyr/README.md)                                  | A dossier of people: what they said, when and where, and how you know it (Tier 1)     |
+| [Althing](althing/README.md)                          | Real-time chat: a lobby, rooms and direct messages, under nicknames (Tier 1)          |
+| [Valhalla](valhalla/README.md)                        | Companions you define, on Claude, Grok or GPT, who remember (Tier 3)                  |
+| [heimdall-client](packages/heimdall-client/README.md) | How a module learns who is signed in (a package, not a service)                       |
+| [data-exchange](packages/data-exchange/README.md)     | "Your data": export, import and attachment zips, the same in every module (a package) |
 
 Axis 2 is separate from Axis 1 (`../axis-suite`, Heimdall and its modules). Both can run on the same machine: Axis 2 uses its own ports, cookie, folders and service names, all prefixed `axis2-`.
 
@@ -31,9 +31,9 @@ Axis 2 is separate from Axis 1 (`../axis-suite`, Heimdall and its modules). Both
 On Debian 13, from a clone of this repository, as root:
 
 ```bash
-sudo bash deploy/install.sh heimdall2 localhost           # WSL: https://localhost:9443
-sudo bash deploy/install.sh heimdall2 gansoazul.com.br    # a server: https://heimdall2.gansoazul.com.br
-sudo heimdall2 create-admin                          # once, for the first admin
+sudo bash deploy/install.sh heimdall localhost           # WSL: https://localhost:9443
+sudo bash deploy/install.sh heimdall gansoazul.com.br    # a server: https://heimdall.gansoazul.com.br
+sudo heimdall create-admin                          # once, for the first admin
 ```
 
 The installer builds the module into `/opt/axis2/<module>`, runs it as the service `axis2-<module>` under its own system user, keeps its data in `/var/lib/axis2-<module>`, writes its settings to `/etc/axis2/`, and adds a Caddy site in `/etc/caddy/sites.d/axis2-<module>.caddy`. It is safe to re-run. It never writes Caddy's main `Caddyfile`, which must import `/etc/caddy/sites.d/*.caddy` (Axis 1's does).
@@ -46,11 +46,11 @@ A module that encrypts its data with a key of the server's (its unit has `LoadCr
 
 1. Give it a line in `deploy/modules.conf` (the next free `port` and `local_port`, its `host` and its `tier`) and in `pnpm-workspace.yaml`.
 2. Its `package.json` has an `"axis2": { "name", "what", "about" }` block: what Bifrost says about it.
-3. It has `deploy/axis2-<module>.service` and `deploy/axis2-<module>.caddy`, like Heimdall 2's, and uses [`@axis2/heimdall2-client`](packages/heimdall2-client/README.md) for sign-in and for deleting the data of deleted users.
+3. It has `deploy/axis2-<module>.service` and `deploy/axis2-<module>.caddy`, like Heimdall's, and uses [`@axis2/heimdall-client`](packages/heimdall-client/README.md) for sign-in and for deleting the data of deleted users.
 
 4. It offers "Your data" with [`@axis2/data-exchange`](packages/data-exchange/README.md): its data as a JSON file the user can edit and import back, the import replacing what the file covers.
 
-Installing it tells Heimdall 2 about it, so it appears on Bifrost for everyone whose plan includes it.
+Installing it tells Heimdall about it, so it appears on Bifrost for everyone whose plan includes it.
 
 ## Your data
 

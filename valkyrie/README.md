@@ -1,13 +1,13 @@
 # Valkyrie
 
-A kanban. Each user has any number of boards (Work, Home, Garden…); a board has lists side by side, and the lists hold cards that move along as the work goes, with the mouse, a finger or the keyboard. Valkyrie has no login of its own: it uses the sessions of [Heimdall 2](../heimdall2/README.md), and whoever is signed in there sees their own boards and nobody else's. It is in the **Tier 1** plan: Heimdall 2 lets in only users on Tier 1 or above.
+A kanban. Each user has any number of boards (Work, Home, Garden…); a board has lists side by side, and the lists hold cards that move along as the work goes, with the mouse, a finger or the keyboard. Valkyrie has no login of its own: it uses the sessions of [Heimdall](../heimdall/README.md), and whoever is signed in there sees their own boards and nobody else's. It is in the **Tier 1** plan: Heimdall lets in only users on Tier 1 or above.
 
 | Layer    | Technology                                                                           |
 | -------- | ------------------------------------------------------------------------------------ |
 | Frontend | React 19, Vite 8, Tailwind CSS 4                                                     |
 | Backend  | Express 5, SQLite through Node's built-in `node:sqlite`                              |
 | Database | `/var/lib/axis2-valkyrie/valkyrie.db` on a server, `data/valkyrie.db` in development |
-| Sign-in  | Heimdall 2, through `@axis2/heimdall2-client`                                        |
+| Sign-in  | Heimdall, through `@axis2/heimdall-client`                                           |
 
 ```
 shared/
@@ -78,9 +78,9 @@ On a Mac, Cmd works where it says Ctrl. A picked-up card is put back if the focu
 
 ## Local development
 
-From Axis 2's root, `pnpm dev` starts every module. Open **http://127.0.0.1:5179**, not `localhost`: the cookie is set for the address Heimdall 2 is on. Heimdall 2 learns of Valkyrie from `heimdall2/dev-modules/valkyrie.json`.
+From Axis 2's root, `pnpm dev` starts every module. Open **http://127.0.0.1:5179**, not `localhost`: the cookie is set for the address Heimdall is on. Heimdall learns of Valkyrie from `heimdall/dev-modules/valkyrie.json`.
 
-`pnpm --filter valkyrie dev` starts only Valkyrie: the frontend on 127.0.0.1:5179 and the API on 127.0.0.1:4009. It still needs Heimdall 2 on 127.0.0.1:4000.
+`pnpm --filter valkyrie dev` starts only Valkyrie: the frontend on 127.0.0.1:5179 and the API on 127.0.0.1:4009. It still needs Heimdall on 127.0.0.1:4000.
 
 ```bash
 pnpm --filter valkyrie test    # the server, the board model, keys and saving (Vitest)
@@ -90,7 +90,7 @@ The database is created at `data/valkyrie.db` on first run. If `STATE_DIRECTORY`
 
 ## API
 
-Every endpoint but `/healthz` requires a Heimdall 2 session on Tier 1 or above (`401 { error, loginUrl }` without one). Writes must be `application/json` and come from Valkyrie's own origin (`403` otherwise). Responses are never cached. Errors are `{ error, code? }`.
+Every endpoint but `/healthz` requires a Heimdall session on Tier 1 or above (`401 { error, loginUrl }` without one). Writes must be `application/json` and come from Valkyrie's own origin (`403` otherwise). Responses are never cached. Errors are `{ error, code? }`.
 
 | Method | Path                 | Description                                                                                                             |
 | ------ | -------------------- | ----------------------------------------------------------------------------------------------------------------------- |
@@ -142,4 +142,4 @@ sudo systemctl start axis2-valkyrie
 
 Each user can also save their own boards (sidebar → **Your data…**), as described by [`@axis2/data-exchange`](../packages/data-exchange/README.md). The file is `{ "format": "valkyrie", "version": 2, "exportedAt", "boards": [ … ] }`: each board with its `labels` and its `lists`, each list with its `cards`, each card with its `labels` and checklist `items`, all in the order shown and each with its `id`. Importing such a file makes the boards exactly what it says: items with one of your ids are overwritten (and moved, if the file puts them elsewhere), items without an `id` are added, and whatever the file leaves out is deleted. A card's `labels` are ids of its board's labels; a script may also give a label by its name, or a nameless label by its colour. Board names must differ, ignoring case.
 
-Boards belong to a Heimdall 2 user **id**, so a user can change their username or email and keep them. When a user is deleted in Heimdall 2, Valkyrie deletes their boards, lists, cards and labels within the hour (it asks Heimdall 2 at start-up and then every hour).
+Boards belong to a Heimdall user **id**, so a user can change their username or email and keep them. When a user is deleted in Heimdall, Valkyrie deletes their boards, lists, cards and labels within the hour (it asks Heimdall at start-up and then every hour).

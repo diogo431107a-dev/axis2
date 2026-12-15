@@ -57,7 +57,7 @@ export interface AttachmentArchives {
   send(req: IncomingMessage, res: ServerResponse, owner: string): void;
   /** Deletes the owner's zip now, and drops a build that is under way. */
   remove(owner: string): void;
-  /** Deletes the zips of users deleted from Heimdall 2. */
+  /** Deletes the zips of users deleted from Heimdall. */
   forgetOwners(ids: readonly string[]): void;
   /** Deletes expired zips and leftovers of interrupted builds. Returns how many files went. */
   sweep(): number;

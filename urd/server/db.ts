@@ -16,7 +16,7 @@ const migrations: ((db: DatabaseSync) => void)[] = [
     db.exec(`
       CREATE TABLE projects (
         id          TEXT PRIMARY KEY,
-        owner       TEXT NOT NULL,                    -- Heimdall 2 user id
+        owner       TEXT NOT NULL,                    -- Heimdall user id
         name        TEXT NOT NULL,
         estimate_s  INTEGER,                          -- seconds; NULL = no estimate
         archived_at TEXT,
@@ -86,7 +86,7 @@ const migrations: ((db: DatabaseSync) => void)[] = [
       CREATE INDEX sessions_task ON sessions (owner, project_id, task COLLATE NOCASE);
     `);
   },
-  // v4: small values of the module's own. 'deleted_seq': the last Heimdall 2 user deletion handled.
+  // v4: small values of the module's own. 'deleted_seq': the last Heimdall user deletion handled.
   (db) => {
     db.exec("CREATE TABLE meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL)");
   },

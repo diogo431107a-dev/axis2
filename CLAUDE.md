@@ -9,12 +9,12 @@ Axis 2 is a new suite, separate from Axis 1 (`../axis-suite`). Never change Axis
 Work happens on one module at a time, on its own branch, merged into `main` when it is ready.
 
 - Edit only that module's folder. Registering a new module in `deploy/modules.conf` and `pnpm-workspace.yaml` is part of adding it.
-- Everything else needs the owner's explicit OK first: other modules (Heimdall 2, …), `packages/`, `deploy/`, and the shared root config (`package.json`, `tsconfig*.json`, `.oxlintrc.json`, `.prettierrc.json`, `.github/`).
+- Everything else needs the owner's explicit OK first: other modules (Heimdall, …), `packages/`, `deploy/`, and the shared root config (`package.json`, `tsconfig*.json`, `.oxlintrc.json`, `.prettierrc.json`, `.github/`).
 - If a module needs a change to a shared part, stop and propose it. It goes in its own commit and is checked against every module.
 
-## Heimdall 2 is the foundation
+## Heimdall is the foundation
 
-Every module depends on Heimdall 2 (`heimdall2/`) for sign-in, so its contract with the modules (`/whoami`, `/internal/deleted`, `packages/heimdall2-client`) changes only in ways that old modules keep working with. Add, never remove or rename, without the owner's OK.
+Every module depends on Heimdall (`heimdall/`) for sign-in, so its contract with the modules (`/whoami`, `/internal/deleted`, `packages/heimdall-client`) changes only in ways that old modules keep working with. Add, never remove or rename, without the owner's OK.
 
 - Modules store the user's **id**, never the username or email: those can change.
 - A module never deletes a user's data unless `/internal/deleted` lists that id.
@@ -45,6 +45,7 @@ Each module, and Axis 2 as a whole, has its own version and `CHANGELOG.md`.
 - Every change adds a line to its module's changelog under **Unreleased** before it is merged into `main`. Write it for the owner, not for a programmer: what they will notice, and **By hand:** before any step they must take besides the installer.
 - A version is made only when the owner deploys, in one release commit:
   - A module at 0.0.N: N = `git rev-list --count --no-merges main -- <module>` plus one (the release commit), counted just before it.
+    A renamed module counts its old folder too: `-- heimdall heimdall2`, `-- valhalla valhalla2`. Its old tags (`heimdall2-v…`, `valhalla2-v…`) stay as they are.
   - Axis 2: 0.0.N, N = `git rev-list --count --no-merges main` plus one. Add its entry to the root `CHANGELOG.md` with every module's version.
   - **Unreleased** becomes `## <version> — <date>`, both `package.json` files match, and the commit is tagged `<module>-v<version>` and `axis2-v<version>`, then pushed with `git push origin main --follow-tags`.
 - Only the owner moves a module to 1.0.0. Never invent a number. From 1.0.0 on, classify each change as **Major**, **Minor** or **Fix** and say why.
@@ -54,6 +55,6 @@ Each module, and Axis 2 as a whole, has its own version and `CHANGELOG.md`.
 
 - **Always**, from the root: `pnpm exec prettier --check .` and `pnpm exec oxlint`.
 - **A change inside one module:** `pnpm --filter <module> typecheck`, `pnpm --filter <module> test`, `pnpm --filter <module> build`.
-- **A change to Heimdall 2, `packages/`, `deploy/`, the root config or `pnpm-lock.yaml`:** everything: `pnpm check` and `pnpm build`, plus `bash -n deploy/install.sh`.
+- **A change to Heimdall, `packages/`, `deploy/`, the root config or `pnpm-lock.yaml`:** everything: `pnpm check` and `pnpm build`, plus `bash -n deploy/install.sh`.
 
 Every checkout has LF line endings, Windows included (`.gitattributes`), so write files with LF.

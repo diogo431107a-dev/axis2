@@ -13,7 +13,7 @@ const migrations: ((db: DatabaseSync) => void)[] = [
   (db) => {
     db.exec(`
       CREATE TABLE drawers (
-        owner      TEXT PRIMARY KEY,                 -- Heimdall 2 user id
+        owner      TEXT PRIMARY KEY,                 -- Heimdall user id
         next_no    INTEGER NOT NULL,                 -- a file's number is never used twice
         created_at TEXT NOT NULL
       );
@@ -248,7 +248,7 @@ const migrations: ((db: DatabaseSync) => void)[] = [
       CREATE INDEX corrections_person ON corrections (person_id);
     `);
   },
-  // v3: small values of the module's own. 'deleted_seq': the last Heimdall 2 user deletion handled.
+  // v3: small values of the module's own. 'deleted_seq': the last Heimdall user deletion handled.
   (db) => {
     db.exec("CREATE TABLE meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL)");
   },

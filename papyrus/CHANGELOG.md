@@ -4,6 +4,7 @@ What changed in Papyrus, newest first. Each version is tagged in git as `papyrus
 
 ## Unreleased
 
+- **Heimdall 2 is now called Heimdall.** Links to your account and to sign in go to `heimdall.gansoazul.com.br`.
 - **Your data replaces Export and import.** The sidebar's **Export and import** is now **Your data…**, the one place to get your journals in and out. **Download** saves every journal with its pages, your templates and settings as one JSON file, in which journals and templates have their ids and pages their dates. You can change that file with any tool and **import** it back: you first see how many journals, pages and templates would be added, changed and deleted, then **Replace my data** makes your journals exactly what the file says. Journals the file leaves out go to the recycle bin. The Markdown export is next to it.
 - **Gone:** importing an old backup (a JSON file saved by the old Export and import, here or in Axis 1). **By hand:** if you still have such a backup to bring in, import it **before** installing this update.
 

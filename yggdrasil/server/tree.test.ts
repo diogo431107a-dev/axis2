@@ -224,7 +224,7 @@ describe("changesSince", () => {
 });
 
 describe("forgetOwners", () => {
-  it("deletes every bullet of users deleted from Heimdall 2, and nobody else's", () => {
+  it("deletes every bullet of users deleted from Heimdall, and nobody else's", () => {
     const [a, b, c, f1, f2, f3] = [randomUUID(), randomUUID(), randomUUID(), randomUUID(), randomUUID(), randomUUID()];
     apply([
       { op: "create", id: a, parentId: null, rank: "a0", content: "A" },
@@ -366,7 +366,7 @@ describe("sharing", () => {
     expect(notify).toEqual(new Set([FREYA, ODIN]));
     expect(visible(ODIN)).toBe("Home(Shared!(Two(Added Deep)) Private)");
     expect(visible(FREYA)).toBe("Shared!(Two(Added Deep))");
-    // Added is Odin's: it stays when Freya is deleted from Heimdall 2.
+    // Added is Odin's: it stays when Freya is deleted from Heimdall.
     tree.forgetOwners([FREYA], 1);
     expect(visible(ODIN)).toBe("Home(Shared!(Two(Added Deep)) Private)");
   });
@@ -492,7 +492,7 @@ describe("sharing", () => {
     expect(result.rejected).toEqual([{ index: 1, reason: READ_ONLY }]);
   });
 
-  it("stops sharing with users deleted from Heimdall 2", () => {
+  it("stops sharing with users deleted from Heimdall", () => {
     share("write", THOR);
     apply([{ op: "update", id: ids.one, starred: true }], THOR);
     tree.forgetOwners([THOR], 1);
@@ -622,7 +622,7 @@ describe("files", () => {
     expect(tree.purgeFiles(in31Days())).toEqual([kept]);
   });
 
-  it("deletes the files of users deleted from Heimdall 2", () => {
+  it("deletes the files of users deleted from Heimdall", () => {
     const own = randomUUID();
     apply([{ op: "create", id: own, parentId: null, rank: "a0", content: "F" }], FREYA);
     const odins = upload(ODIN, ids.inside);

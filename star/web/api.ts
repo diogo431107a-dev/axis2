@@ -1,7 +1,7 @@
 // fetch() for Star's API. Like apiFetch from heimdall-client, but it names the page's user in
 // every request (USER_HEADER) and keeps the status of a refusal, so saving can tell "try again
 // later" from "this will never be accepted".
-import { SignedOutError } from "@axis2/heimdall2-client/browser";
+import { SignedOutError } from "@axis2/heimdall-client/browser";
 import { USER_HEADER, type ApiError } from "../shared/protocol.ts";
 
 /** The API refused a request, or couldn't be reached (status 0). */

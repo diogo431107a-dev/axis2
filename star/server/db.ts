@@ -13,7 +13,7 @@ const migrations: ((db: DatabaseSync) => void)[] = [
   (db) => {
     db.exec(`
       CREATE TABLE skies (
-        owner      TEXT PRIMARY KEY,                 -- Heimdall 2 user id
+        owner      TEXT PRIMARY KEY,                 -- Heimdall user id
         rev        INTEGER NOT NULL DEFAULT 0,       -- raised by every batch that changes something
         last_batch TEXT                              -- the batch applied last, in case it is sent again
       );
@@ -51,7 +51,7 @@ const migrations: ((db: DatabaseSync) => void)[] = [
       CREATE UNIQUE INDEX links_pair ON links (min(a_id, b_id), max(a_id, b_id));
     `);
   },
-  // v2: small values of the module's own. 'deleted_seq': the last Heimdall 2 user deletion handled.
+  // v2: small values of the module's own. 'deleted_seq': the last Heimdall user deletion handled.
   (db) => {
     db.exec("CREATE TABLE meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL)");
   },

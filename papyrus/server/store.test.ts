@@ -323,7 +323,7 @@ describe("templates and settings", () => {
 });
 
 describe("deleted users", () => {
-  it("deletes everything of users deleted from Heimdall 2, and nobody else's", () => {
+  it("deletes everything of users deleted from Heimdall, and nobody else's", () => {
     write("alice", diary.id, "2026-10-12", "mine #a");
     const bobs = store.createJournal("bob", { name: "B" });
     write("bob", bobs.id, "2026-10-12", "bob's #b");

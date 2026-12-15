@@ -5,7 +5,7 @@ import { state } from "../state.js";
 import { esc, noticeBar } from "./parts.js";
 
 // The hero screen (the first visit, and starting over), the page for when Angel Saga can't load,
-// and the Account page. Signing in and out is Heimdall 2's, and so is removing a player: there is no deleting
+// and the Account page. Signing in and out is Heimdall's, and so is removing a player: there is no deleting
 // a hero here.
 
 /** Whether the hero in play has beaten the first boss, and so may stay as a legacy. */
@@ -92,7 +92,7 @@ export function accountView() {
       <div>
         <h1 class="page-title">Account</h1>
         <p class="page-sub">You play as <b>${esc(me.name)}</b> (${esc(me.username)})${me.tierLabel ? `, on the ${esc(me.tierLabel)} plan` : ""}. Only you see it: the Hall of Fame knows you as ${esc(p.heroName)}. Your game is saved on the server as you play, so you can carry on from any device.</p>
-        ${me.accountUrl ? `<p class="page-sub"><a href="${esc(me.accountUrl)}">Your account and plan</a> are in Heimdall 2.</p>` : ""}
+        ${me.accountUrl ? `<p class="page-sub"><a href="${esc(me.accountUrl)}">Your account and plan</a> are in Heimdall.</p>` : ""}
       </div>
     </div>
     <section class="win">

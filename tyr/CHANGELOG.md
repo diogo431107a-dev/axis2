@@ -4,6 +4,7 @@ What changed in Tyr, newest first. Each version is tagged in git as `tyr-v<versi
 
 ## Unreleased
 
+- **Heimdall 2 is now called Heimdall.** Links to your account and to sign in go to `heimdall.gansoazul.com.br`.
 - **Your data.** **Your data…**, at the foot of the drawer, downloads your whole drawer as one JSON file to keep or read: every file, entry and place, every version of every answer, care notes, words given, concerns, corrections, what was said about you, and incidents with their history. It can't be imported back, because Tyr is written by hand and only added to. The file isn't encrypted, so keep it safe.
 
 ## 0.0.2 — 2026-12-14

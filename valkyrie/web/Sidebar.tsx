@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { Database, Keyboard, Plus, User } from "lucide-react";
-import type { Me } from "@axis2/heimdall2-client/browser";
+import type { Me } from "@axis2/heimdall-client/browser";
 import type { Board } from "../shared/protocol.ts";
 import { startSort } from "./board/dnd.ts";
 import { COLOR_CLASSES } from "./colors.ts";
@@ -109,7 +109,7 @@ export function Sidebar({ me, boards, activeId, onMoveBoard, onDialog, onNavigat
           <a
             href={me.accountUrl}
             className={navItem(false)}
-            title={`Your Heimdall 2 account${me.tierLabel ? ` (${me.tierLabel})` : ""}, where you sign out`}
+            title={`Your Heimdall account${me.tierLabel ? ` (${me.tierLabel})` : ""}, where you sign out`}
           >
             <User className="h-4 w-4" aria-hidden />
             <span className="truncate">{me.name}</span>

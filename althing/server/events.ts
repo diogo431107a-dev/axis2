@@ -9,7 +9,7 @@ import type { EventMap } from "../shared/protocol.ts";
  * stream still works: one that stays silent much longer is dead, and the page reconnects.
  */
 const HEARTBEAT_MS = 25_000;
-/** Streams are closed after this long, so the browser reconnects and Heimdall 2 is asked again. */
+/** Streams are closed after this long, so the browser reconnects and Heimdall is asked again. */
 const MAX_STREAM_MS = 10 * 60_000;
 
 interface Stream {
@@ -103,7 +103,7 @@ export function createEvents({ onConnect, onDisconnect }: EventsOptions = {}) {
       return [...streams.keys()];
     },
 
-    /** Ends every stream of a user (who was deleted from Heimdall 2). */
+    /** Ends every stream of a user (who was deleted from Heimdall). */
     endStreamsOf(username: string): void {
       for (const s of [...(streams.get(username) ?? [])]) end(s);
     },

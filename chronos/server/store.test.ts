@@ -294,7 +294,7 @@ describe("your data", () => {
   });
 });
 
-describe("users deleted in Heimdall 2", () => {
+describe("users deleted in Heimdall", () => {
   it("lose everything; the others keep theirs; the seq is kept", () => {
     store.createEvent("odin", timed());
     store.createCalendar("loki", { name: "Mischief" });

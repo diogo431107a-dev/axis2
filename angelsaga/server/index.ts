@@ -1,5 +1,5 @@
 // Starts Angel Saga's API with the settings from the environment (see the README's Configuration).
-import { watchDeletedUsers } from "@axis2/heimdall2-client/server";
+import { watchDeletedUsers } from "@axis2/heimdall-client/server";
 import { createApp } from "./app.ts";
 import { openDatabase } from "./db.ts";
 
@@ -9,7 +9,7 @@ const PORT = Number(process.env.PORT ?? 4002);
 const db = openDatabase();
 const { app, heroes } = createApp({ db });
 
-// Users deleted in Heimdall 2 are forgotten here too: now, and every hour. Their games go, and
+// Users deleted in Heimdall are forgotten here too: now, and every hour. Their games go, and
 // their heroes stay in the Hall of Fame with no owner, apart from one in play that hadn't beaten
 // the first boss.
 watchDeletedUsers({
@@ -20,7 +20,7 @@ watchDeletedUsers({
       const parts = [];
       if (kept.length > 0) parts.push(`${kept.join(", ")} stay in the Hall of Fame`);
       if (deleted.length > 0) parts.push(`${deleted.join(", ")} was deleted, not past the first boss`);
-      console.log(`Forgot user ${owner}, deleted in Heimdall 2: ${parts.join("; ")}`);
+      console.log(`Forgot user ${owner}, deleted in Heimdall: ${parts.join("; ")}`);
     }
     // VACUUM gives the space back to the disk.
     if (forgotten.length > 0) db.exec("VACUUM");

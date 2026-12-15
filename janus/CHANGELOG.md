@@ -4,6 +4,7 @@ What changed in Janus, newest first. Each version is tagged in git as `janus-v<v
 
 ## Unreleased
 
+- **Heimdall 2 is now called Heimdall.** Links to your account and to sign in go to `heimdall.gansoazul.com.br`.
 - **Your data replaces Export and import.** The sidebar's **Export and import** is now **Your data…**, the one place to get the vault in and out. **Download** saves every group and entry as one JSON file in which each has its id. You can change that file with any tool and **import** it back: you first see how many groups and entries would be added, changed and deleted, then **Replace my data** makes the vault exactly what the file says. Entries the file leaves out go to the recycle bin.
 - **KeePassXC CSV, both ways.** Your data also downloads the vault as the CSV KeePassXC exports, and imports such a CSV from KeePassXC (Database → Export → CSV File). That import only adds entries, skipping those already in the vault, and never changes or deletes anything.
 - **Gone:** importing an old backup (a JSON file saved by the old Export and import, here or in Axis 1). **By hand:** if you still have such a backup to bring in, import it **before** installing this update.
