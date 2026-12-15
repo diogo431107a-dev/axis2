@@ -18,19 +18,18 @@ export const hpBar = (u, cls = "thin") => bar(pct(u.hp, maxHpOf(u)), hpColor(u.h
 export const mpBar = (u, cls = "thin") => bar(pct(u.mp, maxMpOf(u)), "var(--mp)", cls);
 export const coin = '<span class="coin" aria-hidden="true"></span>';
 
-/* ---------- dates, in the player's own way of writing them ---------- */
-const DAY_FMT = { weekday: "short", day: "numeric", month: "short" };
+/* ---------- dates, the suite's way: YYYY-MM-DD and English day names, never the browser's language ---------- */
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const keyDate = (key) => {
   const [y, m, d] = key.split("-").map(Number);
   return new Date(y, m - 1, d);
 };
-// "14 Nov", with the year only when it isn't this one.
-export function shortDate(ms, opts = { day: "numeric", month: "short" }) {
-  const d = new Date(ms);
-  const year = d.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" };
-  return d.toLocaleDateString(undefined, { ...opts, ...year });
+// "2026-11-14", or "2026-11-14 Sat" with the weekday.
+export function shortDate(ms, { weekday = false } = {}) {
+  const key = dayKey(+ms);
+  return weekday ? `${key} ${WEEKDAYS[new Date(+ms).getDay()]}` : key;
 }
-// "today · 14 Nov", "yesterday · 13 Nov", "3 days ago · 11 Nov".
+// "today · 2026-11-14", "yesterday · 2026-11-13", "3 days ago · 2026-11-11".
 export function ago(ms, now = Date.now()) {
   const days = Math.round((keyDate(dayKey(now)) - keyDate(dayKey(ms))) / 86400000);
   return `${days <= 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`} · ${shortDate(ms)}`;
@@ -47,7 +46,7 @@ export function historyBox(src, total) {
     </div>
     ${
       days.length
-        ? `<ol class="days">${days.map((d) => `<li><span>${shortDate(keyDate(d.day), DAY_FMT)}</span><span class="num">×${d.n}</span></li>`).join("")}</ol>`
+        ? `<ol class="days">${days.map((d) => `<li><span>${shortDate(keyDate(d.day), { weekday: true })}</span><span class="num">×${d.n}</span></li>`).join("")}</ol>`
         : '<p class="foot-note">No dates yet. They are kept from now on.</p>'
     }
   </div>`;
