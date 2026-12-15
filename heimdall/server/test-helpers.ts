@@ -15,6 +15,7 @@ setPasswordCostForTests(1024);
 
 export const MODULES: ModuleEntry[] = [
   { key: "editor", name: "Editor", what: "Text editor", about: "", url: "http://editor.test", tier: "free" },
+  { key: "maps", name: "Maps", what: "Another free thing", about: "", url: "http://maps.test", tier: "free" },
   { key: "studio", name: "Studio", what: "Tier 2 thing", about: "", url: "http://studio.test", tier: "2" },
   { key: "secret", name: "Secret", what: "Admin thing", about: "", url: "http://secret.test", tier: "admin" },
 ];

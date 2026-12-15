@@ -582,29 +582,37 @@ describe("Bifrost and plans", () => {
     const page = await b.get("/bifrost");
     assert.match(page.text, /href="\/bifrost\/go\/editor"/);
     assert.doesNotMatch(page.text, /href="\/bifrost\/go\/studio"/);
-    assert.match(page.text, /Not in your plan[\s\S]*Studio/);
+    assert.match(page.text, /<h2[^>]*>Free<\/h2>[\s\S]*Not in your plan[\s\S]*<h3[^>]*>Tier 2<\/h3>[\s\S]*Studio/);
+    assert.doesNotMatch(page.text, /Favorites<\/h2>/, "no favorites row until there is a favorite");
     assert.doesNotMatch(page.text, /Secret/);
     assert.equal((await b.get("/bifrost/go/editor")).location, "http://editor.test");
     assert.equal((await b.get("/bifrost/go/studio")).location, "/upgrade?module=studio");
     assert.equal((await b.get("/bifrost/go/secret")).status, 404);
   });
 
-  test("favorites come first in Bifrost, and only modules the user may see can be marked", async () => {
+  test("Bifrost groups modules by plan, favorites in a row of their own on top", async () => {
     await t.makeUser("sif", PASSWORD, "2");
     const b = t.browser();
     await b.signIn("sif", PASSWORD);
-    await b.get("/bifrost/go/editor");
+    await b.get("/bifrost/go/maps");
     const order = async () =>
       [...(await b.get("/bifrost")).text.matchAll(/href="\/bifrost\/go\/([a-z]+)"/g)].map((m) => m[1]);
-    assert.deepEqual(await order(), ["editor", "studio"], "the one opened most first");
+    const headings = async () =>
+      [...(await b.get("/bifrost")).text.matchAll(/<h2 class="gap"[^>]*>([^<]+)<\/h2>/g)].map((m) => m[1]);
+    assert.deepEqual(await order(), ["maps", "editor", "studio"], "by plan, the one opened most first in each");
+    assert.deepEqual(await headings(), ["Free", "Tier 2"]);
     const csrf = await b.csrf("/bifrost");
     const r = await b.post("/bifrost/favorite", { csrf, module: "studio", on: "1" });
     assert.equal(r.status, 303);
     assert.equal(r.location, "/bifrost#app-studio");
-    assert.deepEqual(await order(), ["studio", "editor"], "the favorite first");
+    assert.deepEqual(await order(), ["studio", "maps", "editor"], "the favorite first");
+    assert.deepEqual(await headings(), ["Favorites", "Free"], "a plan whose modules are all favorites has no heading");
     assert.match((await b.get("/bifrost")).text, /aria-pressed="true"[^>]*>\s*★/);
+    await b.post("/bifrost/favorite", { csrf, module: "editor", on: "1" });
+    assert.deepEqual(await order(), ["editor", "studio", "maps"], "favorites in a row, by name when opened alike");
     await b.post("/bifrost/favorite", { csrf, module: "studio", on: "0" });
-    assert.deepEqual(await order(), ["editor", "studio"], "no longer a favorite");
+    await b.post("/bifrost/favorite", { csrf, module: "editor", on: "0" });
+    assert.deepEqual(await order(), ["maps", "editor", "studio"], "no longer favorites");
     assert.equal((await b.post("/bifrost/favorite", { csrf, module: "secret", on: "1" })).status, 404);
     assert.equal((await b.post("/bifrost/favorite", { csrf: "wrong", module: "editor", on: "1" })).status, 403);
   });

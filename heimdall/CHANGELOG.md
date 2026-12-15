@@ -1,5 +1,9 @@
 # Heimdall 2 changelog
 
+## Unreleased
+
+- **Bifrost by plan.** Bifrost now shows the modules under a heading for each plan: Free, Tier 1, Tier 2 and Tier 3 (and Admin, for admins), the ones you open most first under each. Your favorites (★) get a row of their own at the top. **Not in your plan** is split by plan the same way, so you can see which plan opens what.
+
 ## 0.0.47 — 2026-12-15
 
 - **Favorites in Bifrost.** Each module you can open has a star (☆) in its corner. Click it to make that module a favorite (★): favorites come first in Bifrost, so the important ones you seldom open are easy to find. The rest follow, the ones you open most first. Click the star again to take it off. Each person's favorites are their own.
