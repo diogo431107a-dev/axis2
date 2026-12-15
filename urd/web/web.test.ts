@@ -60,11 +60,16 @@ describe("formats", () => {
     expect([hours(30), hours(900), hours(7200), hours(5415)]).toEqual(["0m", "15m", "2h", "1h 30m"]);
   });
 
-  it("reads datetime-local values back, with or without seconds", () => {
+  it("reads the start and end fields back, with or without seconds", () => {
     const value = localInput("2026-10-15T09:12:03Z");
     expect(fromLocalInput(value)).toBe(Date.parse("2026-10-15T09:12:03Z"));
     expect(fromLocalInput(value.slice(0, 16))).toBe(Date.parse("2026-10-15T09:12:00Z"));
     expect(fromLocalInput("")).toBeNull();
+    expect(value).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
+    expect(fromLocalInput(value.replace(" ", "T"))).toBe(Date.parse("2026-10-15T09:12:03Z"));
+    expect(fromLocalInput("2026-02-30 10:00")).toBeNull();
+    expect(fromLocalInput("2026-10-15 24:00")).toBeNull();
+    expect(fromLocalInput("10/15/2026 9:12 AM")).toBeNull();
   });
 });
 

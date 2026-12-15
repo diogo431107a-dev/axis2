@@ -40,11 +40,11 @@ export function SessionDialog({ session, projects, tasks, tags, onChanged, onErr
   const latestEnd = running ? Date.now() : Date.parse(session.endedAt!);
   const problem =
     startMs === null
-      ? "Give the start a date and time."
+      ? "Write the start as YYYY-MM-DD HH:MM:SS."
       : startMs < Date.parse(session.startedAt)
         ? "The start can only move later: time can't be added."
         : end !== "" && endMs === null
-          ? "Give the end a date and time."
+          ? "Write the end as YYYY-MM-DD HH:MM:SS."
           : endMs !== null && endMs > latestEnd
             ? "The end can only move earlier: time can't be added."
             : startMs >= (endMs ?? latestEnd)
@@ -136,11 +136,10 @@ export function SessionDialog({ session, projects, tasks, tags, onChanged, onErr
             </label>
             <input
               id="session-start"
-              type="datetime-local"
-              step={1}
+              placeholder="YYYY-MM-DD HH:MM:SS"
+              spellCheck={false}
+              aria-invalid={startMs === null}
               value={start}
-              min={localInput(session.startedAt)}
-              max={running ? undefined : localInput(session.endedAt!)}
               onChange={(e) => setStart(e.target.value)}
               className={textInput}
             />
@@ -151,11 +150,10 @@ export function SessionDialog({ session, projects, tasks, tags, onChanged, onErr
             </label>
             <input
               id="session-end"
-              type="datetime-local"
-              step={1}
+              placeholder="YYYY-MM-DD HH:MM:SS"
+              spellCheck={false}
+              aria-invalid={end !== "" && endMs === null}
               value={end}
-              min={start}
-              max={running ? undefined : localInput(session.endedAt!)}
               onChange={(e) => setEnd(e.target.value)}
               className={textInput}
             />

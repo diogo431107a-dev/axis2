@@ -15,59 +15,58 @@ export function hours(seconds: number): string {
   return m % 60 ? `${h}h ${pad(m % 60)}m` : `${h}h`;
 }
 
-const DAY_TITLE = new Intl.DateTimeFormat(undefined, {
-  weekday: "short",
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
-const DAY_SHORT = new Intl.DateTimeFormat(undefined, {
-  weekday: "short",
-  day: "numeric",
-  month: "short",
-  timeZone: "UTC",
-});
-const TIME = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
-const DATE = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-/** "Thu, 15 Oct 2026" for a YYYY-MM-DD day. */
-export const dayTitle = (day: string) => DAY_TITLE.format(utcMidnight(day));
+// Dates the suite's way: YYYY-MM-DD and HH:MM on a 24-hour clock, English day names. Never Intl or
+// toLocaleString: they follow the browser's language.
 
-/** "Thu, 15 Oct" for a YYYY-MM-DD day. */
-export const dayShort = (day: string) => DAY_SHORT.format(utcMidnight(day));
+/** "2026-10-15 Thu" for a YYYY-MM-DD day. */
+export const dayTitle = (day: string) => `${day} ${WEEKDAYS[utcMidnight(day).getUTCDay()]}`;
+
+/** "2026-10-15" for a YYYY-MM-DD day. */
+export const dayShort = (day: string) => day;
 
 /** "09:12": an instant on this computer's clock. */
-export const timeOfDay = (instant: string) => TIME.format(Date.parse(instant));
+export function timeOfDay(instant: string): string {
+  const d = new Date(Date.parse(instant));
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
 
 /** "2026-10-15": an instant's date on this computer's clock. */
 export const localDay = (instant: string) => today(new Date(Date.parse(instant)));
 
-/** "15 Oct 2026": an instant's date on this computer's clock. */
-export const dateOf = (instant: string) => DATE.format(Date.parse(instant));
+/** "2026-10-15": an instant's date on this computer's clock. */
+export const dateOf = localDay;
 
-/** An instant as a datetime-local field's value, on this computer's clock: "2026-10-15T09:12:03". */
+/** An instant as the start and end fields show it, on this computer's clock: "2026-10-15 09:12:03". */
 export function localInput(instant: string): string {
   const d = new Date(Date.parse(instant));
   return (
     `${pad(d.getFullYear(), 4)}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` +
-    `T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+    ` ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
   );
 }
 
-/** A datetime-local field's value (seconds optional) → milliseconds since 1970, or null if it isn't one. */
+/**
+ * What was typed in a start or end field → milliseconds since 1970 on this computer's clock, or null
+ * if it isn't a date and time. "2026-10-15 09:12:03", "2026-10-15 09:12" and "2026-10-15T09:12" work.
+ */
 export function fromLocalInput(value: string): number | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(value);
+  const m = /^(\d{4})-(\d{1,2})-(\d{1,2})[T ]+(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(value.trim());
   if (!m) return null;
-  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6] ?? 0));
-  return Number.isNaN(d.getTime()) ? null : d.getTime();
+  const [y, mo, day, h, min, sec] = [m[1], m[2], m[3], m[4], m[5], m[6] ?? "0"].map(Number) as number[];
+  if (mo! < 1 || mo! > 12 || h! > 23 || min! > 59 || sec! > 59) return null;
+  const d = new Date(y!, mo! - 1, day!, h!, min!, sec!);
+  // 2026-02-30 would roll over into March.
+  if (d.getDate() !== day) return null;
+  return d.getTime();
 }
 
 /** "1 session", "3 sessions". */
-export const sessionsText = (n: number) => `${n.toLocaleString()} session${n === 1 ? "" : "s"}`;
+export const sessionsText = (n: number) => `${n.toLocaleString("en-US")} session${n === 1 ? "" : "s"}`;
 
 /** "1 interruption", "3 interruptions": every play/stop. */
-export const interruptionsText = (n: number) => `${n.toLocaleString()} interruption${n === 1 ? "" : "s"}`;
+export const interruptionsText = (n: number) => `${n.toLocaleString("en-US")} interruption${n === 1 ? "" : "s"}`;
 
 /** What a session is about, from its task and project: "Mount printhead · Assemble printer", "Unnamed". */
 export function sessionName({ project, task }: { project: string | null; task: string | null }): string {

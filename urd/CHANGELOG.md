@@ -2,6 +2,10 @@
 
 What changed in Urd, newest first. Each version is tagged in git as `urd-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
+## Unreleased
+
+- **Dates the suite's way.** Days read `2026-10-15 Thu`, times `09:12` on a 24-hour clock, whatever language your browser is set to. When you edit a session, its start and end are plain fields written `2026-10-15 09:12:03` (seconds may be left out) instead of the browser's own date and time pickers.
+
 ## 0.0.5 — 2026-12-15
 
 - **Heimdall 2 is now called Heimdall.** Links to your account and to sign in go to `heimdall.gansoazul.com.br`.
