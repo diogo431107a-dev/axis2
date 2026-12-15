@@ -1,6 +1,6 @@
 # Hermod changelog
 
-## Unreleased
+## 0.0.4 — 2026-12-15
 
 - **Letters are sealed.** Once you schedule a letter, it can't be read, changed, moved to another day or cancelled until it arrives in your inbox. The list shows only its date. Hermod asks before sealing it. Letters already waiting are sealed too.
 - **Show subject** on a sealed letter lets you peek at its subject, after a warning, and nothing more. It is hidden again when you open another letter.
