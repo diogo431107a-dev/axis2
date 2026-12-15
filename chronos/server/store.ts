@@ -10,12 +10,9 @@ import {
   type Color,
   type ErrorCode,
   type EventSaved,
-  type ExportCalendar,
-  type ExportFile,
   type ImportEvent,
   type ImportResult,
   type Permission,
-  type RestoreResult,
   type Role,
   type Settings,
   type Share,
@@ -58,7 +55,7 @@ interface CalendarRow {
   shared: number;
 }
 
-interface EventRow {
+export interface EventRow {
   id: string;
   owner: string;
   calendar_id: string;
@@ -81,7 +78,7 @@ interface EventRow {
 }
 
 /** What an event holds apart from its calendar and identity: what an import compares. */
-type Content = Omit<ImportEvent, "uid" | "recurrenceId">;
+export type Content = Omit<ImportEvent, "uid" | "recurrenceId">;
 
 function invalid(message: string): never {
   throw new StoreError(400, message, "invalid");
@@ -135,7 +132,7 @@ function webUrl(value: unknown): string {
 }
 
 /** An event's contents from a request, checked: the title, when, where, what. */
-function contentOf(b: Record<string, unknown>): Omit<Content, "sourceZone"> {
+export function contentOf(b: Record<string, unknown>): Omit<Content, "sourceZone"> {
   const title = text(b.title, "The title", LIMITS.titleChars);
   if (!title) invalid("An event needs a title");
   if (typeof b.allDay !== "boolean") invalid("allDay must be true or false");
@@ -159,7 +156,7 @@ function contentOf(b: Record<string, unknown>): Omit<Content, "sourceZone"> {
 }
 
 /** An event read from a file or a backup, checked. */
-function importEventOf(input: unknown): ImportEvent {
+export function importEventOf(input: unknown): ImportEvent {
   const b = objectBody(input);
   const uid = text(b.uid, "The UID", 1000);
   if (!uid) invalid("An event needs a UID");
@@ -176,16 +173,16 @@ function importEventOf(input: unknown): ImportEvent {
   return { uid, recurrenceId, ...content, sourceZone: content.allDay ? null : sourceZone };
 }
 
-function calendarName(value: unknown): string {
+export function calendarName(value: unknown): string {
   const name = text(value, "The calendar's name", LIMITS.calendarNameChars);
   if (!name) invalid("The calendar's name is empty");
   return name;
 }
 
 /** Names compare without case: "Work" and "work" are the same calendar. */
-const nameKey = (name: string) => name.normalize("NFC").toLowerCase();
+export const nameKey = (name: string) => name.normalize("NFC").toLowerCase();
 
-function settingsValue(input: unknown): Settings {
+export function settingsValue(input: unknown): Settings {
   const b = objectBody(input);
   const homeZone = b.homeZone ?? DEFAULT_SETTINGS.homeZone;
   if (homeZone !== "" && !isZone(homeZone)) invalid(`${String(homeZone)} isn't a time zone`);
@@ -205,7 +202,7 @@ function settingsValue(input: unknown): Settings {
   };
 }
 
-const sameContent = (a: Content, b: Content) =>
+export const sameContent = (a: Content, b: Content) =>
   a.title === b.title &&
   a.allDay === b.allDay &&
   a.start === b.start &&
@@ -777,81 +774,6 @@ export function createStore(db: DatabaseSync) {
     },
 
     /** Every calendar of the user's own with its events, and their settings. */
-    exportAll(owner: string): ExportFile {
-      const calendars = ownRows(owner).map((c): ExportCalendar => ({
-        name: c.name,
-        color: c.color,
-        visible: c.visible === 1,
-        events: (selectCalendarEvents.all(c.id) as unknown as EventRow[]).map((row) => {
-          const e = toEvent(row);
-          return { uid: e.uid, recurrenceId: e.recurrenceId, origin: e.origin, ...contentFrom(e) };
-        }),
-      }));
-      return {
-        format: "chronos",
-        version: 1,
-        exportedAt: new Date().toISOString(),
-        calendars,
-        settings: getSettings(owner),
-      };
-    },
-
-    /**
-     * Adds a backup to the owner's calendars: a calendar matches one here by name (ignoring case),
-     * or is made; its events are merged as an import does, keeping whether they were made here.
-     * Settings are taken only by a user who has none. A bad file changes nothing.
-     */
-    restore(owner: string, input: unknown): RestoreResult {
-      const b = objectBody(input);
-      if (b.format !== "chronos" || b.version !== 1)
-        invalid("This is not a Chronos backup (format chronos, version 1)");
-      if (!Array.isArray(b.calendars)) invalid("The file must have a calendars list");
-      if (b.calendars.length > LIMITS.calendars) invalid(`At most ${LIMITS.calendars} calendars`);
-      let total = 0;
-      const calendars = b.calendars.map((value, i) => {
-        try {
-          const c = objectBody(value);
-          if (!Array.isArray(c.events)) invalid("events must be a list");
-          total += c.events.length;
-          if (total > LIMITS.events) invalid(`At most ${LIMITS.events} events`);
-          return {
-            name: calendarName(c.name),
-            color: COLORS.includes(c.color as Color) ? (c.color as Color) : null,
-            visible: c.visible !== false,
-            events: c.events.map((e) => ({
-              ...importEventOf(e),
-              origin: (e as { origin?: unknown }).origin === "user" ? ("user" as const) : ("import" as const),
-            })),
-          };
-        } catch (err) {
-          if (err instanceof StoreError) invalid(`Calendar ${i + 1}: ${err.message}`);
-          throw err;
-        }
-      });
-      const settings = b.settings === undefined ? null : settingsValue(b.settings);
-
-      return transaction(() => {
-        const result: RestoreResult = { calendars: 0, added: 0, updated: 0, unchanged: 0 };
-        for (const c of calendars) {
-          let id = ownRows(owner).find((row) => nameKey(row.name) === nameKey(c.name))?.id;
-          if (!id) {
-            id = addCalendar(owner, { name: c.name, color: c.color ?? freeColor(owner), visible: c.visible });
-            result.calendars++;
-          }
-          const r = merge(owner, id, c.events, false);
-          result.added += r.added;
-          result.updated += r.updated;
-          result.unchanged += r.unchanged;
-        }
-        checkRoom(owner);
-        // Settings only where this user has none yet; a default calendar from elsewhere means nothing here.
-        if (settings && !selectSettings.get(owner)) {
-          upsertSettings.run(owner, JSON.stringify({ ...settings, defaultCalendarId: null }));
-        }
-        return result;
-      });
-    },
-
     /**
      * Deletes for good everything (calendars, events, settings) of users deleted in Heimdall 2, stops
      * sharing calendars with them, and remembers `seq`, in one transaction. The only place Chronos

@@ -172,30 +172,6 @@ export interface ImportResult {
   removed: number;
 }
 
-/** GET /api/export, POST /api/restore: every calendar with its events, and the settings. */
-export interface ExportFile {
-  format: "chronos";
-  version: 1;
-  exportedAt: string;
-  calendars: ExportCalendar[];
-  settings?: Settings;
-}
-
-export interface ExportCalendar {
-  name: string;
-  color: Color;
-  visible: boolean;
-  events: (ImportEvent & { origin: "user" | "import" })[];
-}
-
-/** POST /api/restore answers what it did. */
-export interface RestoreResult {
-  calendars: number;
-  added: number;
-  updated: number;
-  unchanged: number;
-}
-
 export type ErrorCode = "invalid" | "not-found" | "forbidden" | "conflict" | "exists" | "too-many" | "other-user";
 
 /** Every error answer: a sentence for people and, for the ones a page reacts to, a code. */

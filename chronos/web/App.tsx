@@ -24,7 +24,7 @@ import { isZone } from "../shared/zones.ts";
 import { Sidebar, type SidebarDialog } from "./Sidebar.tsx";
 import { AgendaView } from "./agenda/AgendaView.tsx";
 import { ApiFailure, api, describeError, query, setPageUser } from "./api.ts";
-import { BackupDialog } from "./dialogs/BackupDialog.tsx";
+import { YourDataDialog } from "./dialogs/YourDataDialog.tsx";
 import { CalendarDialog } from "./dialogs/CalendarDialog.tsx";
 import { DayDialog } from "./dialogs/DayDialog.tsx";
 import { ImportDialog } from "./dialogs/ImportDialog.tsx";
@@ -40,9 +40,9 @@ import { iconButton } from "./ui/buttons.ts";
 
 type DialogState =
   | { kind: "calendar"; calendar?: Calendar }
-  | { kind: "import"; into?: Calendar }
+  | { kind: "import"; into?: Calendar; /** opened from Your data, which closing it goes back to */ back?: boolean }
   | { kind: "settings" }
-  | { kind: "backup" }
+  | { kind: "data" }
   | { kind: "day"; date: string };
 
 interface Notice {
@@ -542,7 +542,7 @@ export default function App() {
           today={today}
           onImported={() => void reloadCalendars().catch(handleError)}
           onError={handleError}
-          onClose={() => setDialog(null)}
+          onClose={() => setDialog(dialog.back ? { kind: "data" } : null)}
         />
       )}
       {dialog?.kind === "settings" && (
@@ -553,12 +553,11 @@ export default function App() {
           onClose={() => setDialog(null)}
         />
       )}
-      {dialog?.kind === "backup" && (
-        <BackupDialog
-          onRestored={() => {
-            void attempt(() => api<Settings>("/api/settings")).then((s) => s && setSettings(s));
-            void reloadCalendars().catch(handleError);
-          }}
+      {dialog?.kind === "data" && (
+        <YourDataDialog
+          calendars={writable.filter((c) => c.role === "owner")}
+          onImportIcs={() => setDialog({ kind: "import", back: true })}
+          onExportIcs={(c) => void exportCalendar(c)}
           onError={handleError}
           onClose={() => setDialog(null)}
         />

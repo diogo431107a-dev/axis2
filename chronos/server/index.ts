@@ -1,7 +1,9 @@
 import express, { type ErrorRequestHandler } from "express";
 import { heimdall2Auth, watchDeletedUsers } from "@axis2/heimdall2-client/server";
+import { dataRoutes } from "@axis2/data-exchange/server";
 import { USER_HEADER, type ApiError } from "../shared/protocol.ts";
 import { DB_FILE, openDatabase } from "./db.ts";
+import { createDataExchange } from "./data.ts";
 import { StoreError, createStore } from "./store.ts";
 
 const HOST = process.env.HOST ?? "127.0.0.1";
@@ -10,6 +12,7 @@ const PORT = Number(process.env.PORT ?? 4005);
 const db = openDatabase(DB_FILE);
 console.log(`Calendars database: ${DB_FILE}`);
 const store = createStore(db);
+const data = createDataExchange(db);
 
 // The calendars of users deleted in Heimdall 2 go for good: now, and every hour. VACUUM gives the
 // space back to the disk.
@@ -43,9 +46,9 @@ app.use("/api", auth.sameOriginWrites, auth.requireUser, (req, res, next) => {
   }
   next();
 });
-// Bodies are read only once the user is known. An import or a restore sends a whole file; anything
+// Bodies are read only once the user is known. An .ics import or a data file sends a whole file; anything
 // else is at most one event (a 20,000-character description and a few short fields).
-app.use(["/api/import", "/api/restore"], express.json({ limit: "32mb" }));
+app.use(["/api/import", "/api/data"], express.json({ limit: "64mb" }));
 app.use(express.json({ limit: "1mb" }));
 
 /** Heimdall 2's id for whoever is signed in. */
@@ -100,13 +103,16 @@ app.put("/api/settings", (req, res) => {
 app.post("/api/import", (req, res) => {
   res.json(store.importEvents(owner(req), req.body));
 });
-app.get("/api/export", (req, res) => {
-  const file = store.exportAll(owner(req));
-  res.attachment(`chronos-${file.exportedAt.slice(0, 10)}.json`).json(file);
-});
-app.post("/api/restore", (req, res) => {
-  res.json(store.restore(owner(req), req.body));
-});
+// Your data: every calendar with its events, and the settings, as one JSON file, and that file
+// imported back in their place.
+app.use(
+  dataRoutes({
+    module: "chronos",
+    owner: (req) => auth.user(req).id,
+    exportData: (id) => data.exportData(id),
+    importData: (id, file, preview) => data.importData(id, file, preview),
+  }),
+);
 
 app.use("/api", (_req, res) => {
   res.status(404).json({ error: "No such API" } satisfies ApiError);

@@ -8,7 +8,6 @@ import {
   Plus,
   Settings as SettingsIcon,
   Share2,
-  Upload,
   User,
   Users,
 } from "lucide-react";
@@ -21,7 +20,7 @@ import { AboutButton } from "./ui/About.tsx";
 import { iconButton, primaryButton } from "./ui/buttons.ts";
 import { Link } from "./ui/Link.tsx";
 
-export type SidebarDialog = "calendar" | "import" | "settings" | "backup";
+export type SidebarDialog = "calendar" | "import" | "settings" | "data";
 
 interface SidebarProps {
   me: Me;
@@ -177,18 +176,13 @@ export function Sidebar(props: SidebarProps) {
 
       <ul className="mt-auto space-y-0.5 px-2">
         <li>
-          <button type="button" className={navItem(false)} onClick={() => onDialog("import")}>
-            <Upload className="h-4 w-4" aria-hidden /> Import .ics
-          </button>
-        </li>
-        <li>
           <button type="button" className={navItem(false)} onClick={() => onDialog("settings")}>
             <SettingsIcon className="h-4 w-4" aria-hidden /> Settings
           </button>
         </li>
         <li>
-          <button type="button" className={navItem(false)} onClick={() => onDialog("backup")}>
-            <Database className="h-4 w-4" aria-hidden /> Backup
+          <button type="button" className={navItem(false)} onClick={() => onDialog("data")}>
+            <Database className="h-4 w-4" aria-hidden /> Your data…
           </button>
         </li>
         <li>

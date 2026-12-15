@@ -2,6 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { ImportEvent } from "../shared/protocol.ts";
 import { openDatabase } from "./db.ts";
+import { createDataExchange, type DataCalendar } from "./data.ts";
 import { StoreError, createStore, type Store } from "./store.ts";
 
 /** The StoreError a call throws (fails the test if it doesn't throw one). */
@@ -206,19 +207,90 @@ describe("import", () => {
   });
 });
 
-describe("backup", () => {
-  it("restores for another user, and again changes nothing", () => {
+describe("your data", () => {
+  const data = () => createDataExchange(db);
+  const exported = (owner = "odin") => structuredClone(data().exportData(owner));
+  const apply = (file: unknown, owner = "odin", preview = false) => data().importData(owner, file, preview).summary;
+  const titles = (owner = "odin") =>
+    store
+      .calendars(owner)
+      .map(
+        (c) =>
+          `${c.name}: ${store
+            .calendarEvents(owner, c.id)
+            .map((e) => e.title)
+            .join(", ")}`,
+      )
+      .join(" | ");
+
+  beforeEach(() => {
     store.createEvent("odin", timed());
     store.importEvents("odin", { newCalendar: { name: "Moon" }, sourceName: "", events: [imported("full")] });
     store.putSettings("odin", { homeZone: "Europe/London", defaultCalendarId: cal });
-    const file = JSON.parse(JSON.stringify(store.exportAll("odin")));
-    expect(store.restore("freya", file)).toEqual({ calendars: 2, added: 2, updated: 0, unchanged: 0 });
-    expect(store.restore("freya", file)).toEqual({ calendars: 0, added: 0, updated: 0, unchanged: 2 });
-    expect(store.calendars("freya").map((c) => c.name)).toEqual(["Personal", "Moon"]);
-    expect(store.settings("freya")).toMatchObject({ homeZone: "Europe/London", defaultCalendarId: null });
-    const personal = store.calendars("freya")[0]!.id;
-    expect(store.calendarEvents("freya", personal)[0]!.origin).toBe("user");
-    expect(refusal(() => store.restore("freya", { format: "vinr", version: 1 })).code).toBe("invalid");
+  });
+
+  it("exports calendars, events and settings with ids, and the same file imports as no change", () => {
+    const file = exported();
+    expect(file).toMatchObject({ format: "chronos", version: 2, settings: { homeZone: "Europe/London" } });
+    expect(file.calendars.map((c) => c.name)).toEqual(["Personal", "Moon"]);
+    expect(file.calendars[1]!.events[0]).toMatchObject({ uid: "full", origin: "import", allDay: true });
+    expect(apply(file)).toEqual({
+      calendars: { added: 0, changed: 0, deleted: 0, unchanged: 2 },
+      events: { added: 0, changed: 0, deleted: 0, unchanged: 2 },
+      settings: { added: 0, changed: 0, deleted: 0, unchanged: 1 },
+    });
+  });
+
+  it("overwrites, moves, adds and deletes as the file says; a preview changes nothing", () => {
+    const file = exported();
+    const [personal, moon] = file.calendars as [DataCalendar, DataCalendar];
+    const lunch = personal.events[0]!;
+    lunch.title = "Long lunch";
+    moon.events = [lunch]; // "full" goes; lunch moves to Moon
+    personal.events = [{ title: "Dentist", allDay: true, start: "2026-12-01", end: "2026-12-02" } as never];
+    file.calendars = [moon, personal];
+    file.calendars.push({ name: "Work", color: "teal", events: [] } as never);
+    file.settings.defaultDuration = 30;
+
+    const before = titles();
+    expect(apply(file, "odin", true)).toEqual({
+      calendars: { added: 1, changed: 2, deleted: 0, unchanged: 0 },
+      events: { added: 1, changed: 1, deleted: 1, unchanged: 0 },
+      settings: { added: 0, changed: 1, deleted: 0, unchanged: 0 },
+    });
+    expect(titles()).toBe(before);
+
+    apply(file);
+    expect(titles()).toBe("Moon: Long lunch | Personal: Dentist | Work: ");
+    expect(store.settings("odin").defaultDuration).toBe(30);
+    const moved = store.calendarEvents("odin", moon.id)[0]!;
+    expect(moved).toMatchObject({ id: lunch.id, origin: "user" });
+    expect(moved.rev).toBeGreaterThan(0);
+
+    // Leaving a calendar out deletes it with its events.
+    const again = exported();
+    again.calendars = again.calendars.filter((c) => c.name !== "Moon");
+    expect(apply(again).events!.deleted).toBe(1);
+    expect(titles()).toBe("Personal: Dentist | Work: ");
+  });
+
+  it("refuses a bad file whole, saying where, and someone else's ids", () => {
+    let file = exported();
+    file.calendars[0]!.events[0]!.end = "2020-01-01T00:00:00Z";
+    expect(() => apply(file)).toThrow(/^calendars\[0\]\.events\[0\]: An event can't end before it starts/);
+    file = exported();
+    file.calendars[1]!.name = "personal";
+    expect(() => apply(file)).toThrow(/^calendars\[1\]\.name: calendars\[0\] is also called personal/);
+    file = exported();
+    file.calendars[1]!.events.push({ ...file.calendars[1]!.events[0]!, id: undefined } as never);
+    expect(() => apply(file)).toThrow(/calendars\[1\]\.events\[1\]\.uid: .* same UID/);
+    file = exported();
+    file.settings.defaultCalendarId = "00000000-0000-4000-8000-000000000000";
+    expect(() => apply(file)).toThrow(/^settings\.defaultCalendarId/);
+    expect(() => apply(exported(), "freya")).toThrow(/belongs to someone else/);
+    expect(() => apply({ format: "chronos", version: 1, calendars: [] })).toThrow(/old backup/);
+    expect(titles()).toBe("Personal: Lunch | Moon: full");
+    expect(store.calendars("freya")).toEqual([]);
   });
 });
 
@@ -350,7 +422,11 @@ describe("sharing", () => {
   it("keeps shared calendars out of the backup, and drops shares with deleted users", () => {
     share([{ username: "freya", permission: "read" }]);
     store.createCalendar("freya", { name: "Personal" });
-    expect(store.exportAll("freya").calendars.map((c) => c.name)).toEqual(["Personal"]);
+    expect(
+      createDataExchange(db)
+        .exportData("freya")
+        .calendars.map((c) => c.name),
+    ).toEqual(["Personal"]);
     expect(store.calendars("freya").map((c) => c.owner)).toEqual(["freya", "odin"]);
     store.forgetOwners(["freya"], 1);
     expect(store.calendars("odin")[0]!.shared).toBe(false);

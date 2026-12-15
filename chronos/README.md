@@ -26,7 +26,7 @@ web/
   agenda/            the days from today on, with their events
   event/             an event, and the form that edits it
   inputs/            date and time fields that write YYYY-MM-DD and HH:MM, and the small month
-  dialogs/           calendars, import, settings, backup, a day's events
+  dialogs/           calendars, import, settings, your data, a day's events
   format.ts          every date and time the page shows is written here
 deploy/
   axis2-chronos.service  systemd unit (sandboxed)
@@ -49,7 +49,7 @@ deploy/
 
 ## Importing .ics files
 
-**Import .ics** (sidebar, or a calendar's pencil → _Import .ics into it_) reads the file in the browser, shows how many events it has and the days they span, and imports them into a new calendar (named after the file's `X-WR-CALNAME`) or an existing one.
+**Import .ics** (sidebar → **Your data…**, or a calendar's pencil → _Import .ics into it_) reads the file in the browser, shows how many events it has and the days they span, and imports them into a new calendar (named after the file's `X-WR-CALNAME`) or an existing one.
 
 - **Importing again updates.** Events are matched by their `UID` (and `RECURRENCE-ID`): changed ones are updated, new ones added, nothing is added twice. Importing the same file twice changes nothing. Changes made here to an imported event are replaced by the file's version.
 - **Remove events no longer in the file** (when importing into an existing calendar) deletes the calendar's imported events the file doesn't have; events made here stay.
@@ -57,13 +57,13 @@ deploy/
 - **Repeating events** (`RRULE`, `RDATE`, with `EXDATE` and changed occurrences) are unrolled into separate events, from 2 years before the import to 5 years after, at most 500 per event. A rule is followed on the clock of its own zone, so a weekly 09:00 in London stays at 09:00 after the clocks change. Importing the file again later fills in the years that have come into the window.
 - **Left out**, and counted in the dialog: cancelled events, to-dos, journal entries and alarms.
 
-A calendar's pencil → **Export .ics** writes it as an iCalendar file for other apps: times in UTC, all-day events as dates. Each occurrence of an unrolled repeating event gets a UID of its own (other apps would merge events that share one); `X-CHRONOS-*` properties keep the originals, so importing the file into Chronos again matches the same events.
+A calendar's pencil → **Export .ics**, or its line in **Your data…**, writes it as an iCalendar file for other apps: times in UTC, all-day events as dates. Each occurrence of an unrolled repeating event gets a UID of its own (other apps would merge events that share one); `X-CHRONOS-*` properties keep the originals, so importing the file into Chronos again matches the same events.
 
-**Backup** (sidebar) saves every calendar and event, and the settings, as one JSON file, which Chronos restores here or for another user: calendars match by name, events by UID, and restoring the same file twice changes nothing.
+**Your data…** (sidebar) is the one place to get data in and out: the `.ics` import and exports above, and every calendar and event, with the settings, as one JSON file, `{ "format": "chronos", "version": 2, "exportedAt", "settings", "calendars": [ … ] }`, described by [`@axis2/data-exchange`](../packages/data-exchange/README.md). Each calendar has its `id`, `name`, `color`, `visible` and `events`, in the sidebar's order; each event its `id`, `uid`, `recurrenceId`, `origin`, `title`, `allDay`, `start`, `end` (as the API has them), `sourceZone`, `location`, `description` and `url`. Importing such a file makes your calendars exactly what it says: calendars and events with one of your ids are overwritten (an event moves to the calendar the file puts it in), those without an `id` are added (an event without a `uid` gets one), and whatever the file leaves out is deleted. Calendar names must differ, ignoring case; `settings.defaultCalendarId` must be one of the file's calendars, or null.
 
 ## Using it
 
-The sidebar has **New event**, a small month (click a day to go to its month), **Month** and **Agenda**, the **calendars** (click one to show or hide it; the pencil renames, recolours, exports, imports into or deletes it; + makes one), and **Import .ics**, **Settings** and **Backup**.
+The sidebar has **New event**, a small month (click a day to go to its month), **Month** and **Agenda**, the **calendars** (click one to show or hide it; the pencil renames, recolours, exports, imports into or deletes it; + makes one), and **Settings** and **Your data…**.
 
 **Month** shows weeks with their ISO numbers. Clicking an empty part of a day makes an event on it; clicking the day's number, or "+N more", lists everything on it. **Agenda** lists the days with events from today on, 60 days at a time, up to two years ahead; events over several days show on each ("day 2/3").
 
@@ -119,8 +119,8 @@ Every endpoint but `/healthz` requires a Heimdall 2 session on a plan that inclu
 | GET    | /api/settings             | `{ homeZone, defaultCalendarId, defaultDuration }`                                                                               |
 | PUT    | /api/settings             | The same                                                                                                                         |
 | POST   | /api/import               | `{ calendarId \| newCalendar, sourceName, removeMissing, events }` → `{ calendarId, added, updated, unchanged, removed }`        |
-| GET    | /api/export               | Your own calendars, their events and your settings as a backup file                                                              |
-| POST   | /api/restore              | A backup file → `{ calendars, added, updated, unchanged }`                                                                       |
+| GET    | /api/data                 | Your data: your calendars, their events and your settings, as one JSON file                                                      |
+| PUT    | /api/data                 | Replace them with such a file (`?preview=1`: only count)                                                                         |
 | GET    | /healthz                  | `ok` while the service runs (not served through Caddy)                                                                           |
 
 An event's `start` and `end` are instants in UTC (`2026-11-08T17:00:00Z`), or dates when `allDay` is true, the end then being the day after the last (as in iCalendar). Links must be `http://` or `https://` (an address without a scheme gets `https://`). Revisions come from one counter for the whole database. A change to a calendar you may only read, or to what only its owner may change, answers `403 forbidden`; a calendar or event you can't see answers `404`. The page sends `X-Chronos-User: <Heimdall 2 id>` with every request; the API answers `409 other-user` if someone else is signed in. The types are in [`shared/protocol.ts`](shared/protocol.ts).
@@ -154,4 +154,4 @@ sudo install -m 600 -o "$USER" /var/lib/axis2-chronos/chronos.db ~/chronos-backu
 sudo systemctl start axis2-chronos
 ```
 
-Each user can also save their own calendars (sidebar → Backup), and restore them here or in another Chronos.
+Each user can also save their own calendars (sidebar → Your data…) and import them back.
