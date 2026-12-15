@@ -2,6 +2,11 @@
 
 Each module has its own changelog in its folder. This file lists the releases of Axis 2 as a whole, with every module's version at the time.
 
+## 0.0.152 — 2026-12-15
+
+- **Atman:** mail to `gtd@` from your own `@gansoazul.com.br` address counts too, when sent from Roundcube or a mail app logged in to this server. See Atman's changelog. **By hand**, once: `sudo bash ~/postfix-sender-login.sh`, which lets each mailbox send only as its own addresses on port 587.
+- Modules: Heimdall 0.0.45, Atman 0.0.19, Angel Saga 0.0.8, Loggbok 0.0.10, Vinr 0.0.8, Chronos 0.0.8, Yggdrasil 0.0.11, Janus 0.0.12, Papyrus 0.0.9, Valkyrie 0.0.7, Mimir 0.0.5, Urd 0.0.8, Every Man is a Star 0.0.5, Fafnir Personal Finances 0.0.8, Tyr 0.0.5, Althing 0.0.5, Valhalla 0.0.7, Hermod 0.0.2.
+
 ## 0.0.150 — 2026-12-15
 
 - **Atman: capture by email.** Mail sent to `gtd@gansoazul.com.br` from your account's address becomes an item in your Inbox within a minute: in your first workspace, or in the one a `#tag` in the subject names (`#work`, `#personal`, any workspace you made). Only genuine mail (DKIM/DMARC checked by Atman) from an Atman user counts; anything else is deleted without a reply. See Atman's changelog. **By hand**, once: the `gtd` mailbox password in `/etc/axis2/atman-imap.password`, then restart axis2-atman; until then mail waits in that mailbox.

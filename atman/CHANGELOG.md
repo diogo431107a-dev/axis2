@@ -1,6 +1,6 @@
 # Atman changelog
 
-## Unreleased
+## 0.0.19 — 2026-12-15
 
 - **Capture by email from @gansoazul.com.br addresses.** Mail to `gtd@` from your own `@gansoazul.com.br` address now counts too, when you send it from Roundcube or a mail app that logs in to this server. Before, it was dropped, because mail that stays on the server isn't signed.
 - **By hand**, once, before trying it: `sudo bash ~/postfix-sender-login.sh` (asks for `yes`). On port 587 it lets each mailbox send only as its own addresses and aliases (diogo as diogo@, dsilva@ and the others), so no one can pose as someone else. Mail to other servers still goes through Mailgun as before. It backs up `master.cf` and says how to undo.
