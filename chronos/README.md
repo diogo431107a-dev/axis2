@@ -35,7 +35,7 @@ deploy/
 
 ## How it works
 
-**ISO 8601, never the browser's language.** Dates are `2026-10-13`, times `14:00` on a 24-hour clock, weeks start on Monday and are numbered the ISO way (`2026-W42`; the week with the year's first Thursday is week 1, so 2027-01-01 is in 2026-W53). The date and time fields are plain text fields with a small month to pick from, not the browser's own pickers, which would show `13/10/2026` or `2:00 PM` in some languages.
+**ISO 8601, never the browser's language.** Dates are `2026-10-13`, times `14:00` on a 24-hour clock, weeks start on Monday and are numbered the ISO way (`2026-W42`; the week with the year's first Thursday is week 1, so 2027-01-01 is in 2026-W53). A day's heading gives its week and day of the week the ISO way, Monday being 1, followed by the English name: `2026-10-13 W42-2 Tue`. The date and time fields are plain text fields with a small month to pick from, not the browser's own pickers, which would show `13/10/2026` or `2:00 PM` in some languages.
 
 **Time zones.** A timed event is kept as two instants in UTC. Everything is shown on the clock of one **home zone**, set in Settings (the first time, the device's own). Changing it moves timed events on the screen, not in time: a Formula 1 race at 17:00 UTC shows at 14:00 in America/Sao_Paulo and at 17:00 in Europe/London. **All-day events** are plain dates, with no zone at all, so a full moon or a holiday stays on its day whatever the home zone. An event read from a file remembers the zone the file gave it, and when that zone's clock differs from the home zone, the event shows that time too ("In UTC: 2026-11-08 17:00–19:00"). Changing an event's times here drops it.
 

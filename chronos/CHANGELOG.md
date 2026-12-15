@@ -1,5 +1,9 @@
 # Chronos changelog
 
+## Unreleased
+
+- **Days of the week the ISO way.** A day's heading (the agenda, a day's events) reads `2026-10-13 W42-2 Tue`: the date, then its ISO week and day of the week (Monday is 1), then the day's name. Near New Year the week has its year: `2027-01-01 2026-W53-5 Fri`.
+
 ## 0.0.6 — 2026-12-15
 
 - **Heimdall 2 is now called Heimdall.** Links to your account and to sign in go to `heimdall.gansoazul.com.br`.

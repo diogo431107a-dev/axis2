@@ -30,7 +30,10 @@ const ev = (over: Partial<CalEvent>): CalEvent => ({
 
 describe("format", () => {
   it("writes dates and times the ISO way", () => {
-    expect(dayHeading("2026-10-13")).toBe("2026-10-13 Tue · W42");
+    expect(dayHeading("2026-10-13")).toBe("2026-10-13 W42-2 Tue");
+    expect(dayHeading("2026-10-18")).toBe("2026-10-18 W42-7 Sun");
+    expect(dayHeading("2027-01-01")).toBe("2027-01-01 2026-W53-5 Fri");
+    expect(dayHeading("2024-12-30")).toBe("2024-12-30 2025-W01-1 Mon");
     expect(whenText(ev({}), Z)).toBe("2026-10-14 09:00–10:00");
     expect(whenText(ev({ end: "2026-10-14T12:00:00Z" }), Z)).toBe("2026-10-14 09:00");
     expect(whenText(ev({ end: "2026-10-15T12:00:00Z" }), Z)).toBe("2026-10-14 09:00 – 2026-10-15 09:00");
