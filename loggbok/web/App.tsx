@@ -63,16 +63,13 @@ function errorBody(e: unknown): { error?: string; note?: Note } | null {
   }
 }
 
-// One formatter for the whole page. toLocaleString() builds a new one on every call, which is
-// slow when the list formats a date for every note.
-const dateFormat = new Intl.DateTimeFormat("en-US", {
-  year: "numeric",
-  month: "short",
-  day: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-});
-const fmt = (iso: string) => dateFormat.format(new Date(iso));
+// Dates the suite's way: YYYY-MM-DD HH:MM on a 24-hour clock, in this device's time zone, never in
+// the browser's language.
+const pad = (n: number) => String(n).padStart(2, "0");
+const fmt = (iso: string) => {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
 
 /** Unsaved changes, by draft key. Kept while other notes are open, and on this device across reloads. */
 type Kept = Record<string, Draft>;
