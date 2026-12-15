@@ -159,6 +159,35 @@ export async function userEmail(
   return { email: body.email, name: body.name };
 }
 
+export interface UserByEmail {
+  /** Heimdall's id for the account: store this, never the address. */
+  id: string;
+  /** Whether the account's plan includes the module that asked. */
+  allowed: boolean;
+}
+
+/**
+ * The confirmed account that has this email address (case ignored), and whether its plan includes
+ * `module`, for a module that takes mail from its users (Atman). null when no confirmed account has
+ * it. Throws when Heimdall can't be reached or answers anything else, so the caller tries again
+ * later. Only works from a server on Heimdall's machine.
+ */
+export async function userByEmail(
+  email: string,
+  module: string,
+  options: { internalUrl?: string; timeoutMs?: number } = {},
+): Promise<UserByEmail | null> {
+  const url = new URL("/internal/user-by-email", options.internalUrl ?? defaultUrl(process.env.HEIMDALL_INTERNAL_URL));
+  url.searchParams.set("email", email);
+  url.searchParams.set("module", module);
+  const r = await fetch(url, { signal: AbortSignal.timeout(options.timeoutMs ?? 10_000) });
+  const body = (await r.json().catch(() => null)) as { id?: unknown; allowed?: unknown; gone?: unknown } | null;
+  if (r.status === 404 && body?.gone === true) return null;
+  if (!r.ok || typeof body?.id !== "string" || typeof body.allowed !== "boolean")
+    throw new Error(`Heimdall /internal/user-by-email answered ${r.status}`);
+  return { id: body.id, allowed: body.allowed };
+}
+
 export interface DeletedUsersOptions {
   /** Where this server reaches Heimdall. Default: $HEIMDALL_INTERNAL_URL, else http://127.0.0.1:4000. */
   internalUrl?: string;
