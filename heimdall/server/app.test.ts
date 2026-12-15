@@ -842,6 +842,41 @@ describe("for the modules", () => {
     }
   });
 
+  test("/internal/user-by-email finds a confirmed account by email, case ignored, and says whether its plan includes the module", async () => {
+    const local = await startApp();
+    try {
+      const id = await local.makeUser("hana", PASSWORD, "free", "Hana@Example.com");
+      const b = local.browser();
+      const ask = (email: string, module: string, headers: Record<string, string> = {}) =>
+        b.get(`/internal/user-by-email?email=${encodeURIComponent(email)}&module=${module}`, headers);
+      const free = await ask("hana@example.COM", "studio");
+      assert.equal(free.status, 200);
+      assert.deepEqual(JSON.parse(free.text), { id, allowed: false });
+      assert.deepEqual(JSON.parse((await ask(" hana@example.com ", "editor")).text), { id, allowed: true });
+      local.app.users.setTier(id, "2");
+      assert.deepEqual(JSON.parse((await ask("hana@example.com", "studio")).text), { id, allowed: true });
+      assert.equal((await ask("hana@example.com", "studio", { "x-forwarded-for": "203.0.113.9" })).status, 404);
+      assert.equal((await ask("hana@example.com", "nosuch")).status, 400);
+      assert.equal((await b.get("/internal/user-by-email?module=studio")).status, 400);
+      const unknown = await ask("nobody@example.com", "studio");
+      assert.equal(unknown.status, 404);
+      assert.deepEqual(JSON.parse(unknown.text), { error: "No such user", gone: true });
+      local.app.users.create({
+        username: "ivo",
+        name: "Ivo",
+        email: "ivo@example.com",
+        passwordHash: "x",
+        tier: "2",
+        confirmed: false,
+        country: "BR",
+        currency: "BRL",
+      });
+      assert.equal((await ask("ivo@example.com", "studio")).status, 404);
+    } finally {
+      await local.close();
+    }
+  });
+
   test("/healthz answers ok", async () => {
     assert.equal((await t.browser().get("/healthz")).text, "ok");
   });

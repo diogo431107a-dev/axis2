@@ -1339,6 +1339,24 @@ export function createApp(cfg: AppConfig) {
     sendJson(ctx.res, 200, { id: user.id, email: user.email, name: user.name });
   }
 
+  /**
+   * Which confirmed account has this email address (case ignored), and whether its plan includes
+   * ?module=, for a module that takes mail from its users (Atman's gtd@ address). Only for the
+   * modules' servers on this machine, like /internal/email. 404 { gone: true } when no confirmed
+   * account has it.
+   */
+  function getUserByEmail(ctx: Ctx): void {
+    if (!fromThisMachine(ctx)) return notFound(ctx);
+    const email = (ctx.url.searchParams.get("email") ?? "").trim();
+    const key = ctx.url.searchParams.get("module") ?? "";
+    if (!email || !key) return sendJson(ctx.res, 400, { error: "email and module are needed" });
+    const module = cfg.modules.get(key);
+    if (!module) return sendJson(ctx.res, 400, { error: "No such module" });
+    const user = users.byEmail(email);
+    if (!user || user.emailConfirmedAt === null) return sendJson(ctx.res, 404, { error: "No such user", gone: true });
+    sendJson(ctx.res, 200, { id: user.id, allowed: canOpen(user.tier, module.tier) });
+  }
+
   /** A request from a module's server here: loopback, and not through Caddy (it adds X-Forwarded-For). */
   function fromThisMachine(ctx: Ctx): boolean {
     const remote = ctx.req.socket.remoteAddress ?? "";
@@ -1370,6 +1388,7 @@ export function createApp(cfg: AppConfig) {
     "/whoami": getWhoami,
     "/internal/deleted": getDeleted,
     "/internal/email": getEmail,
+    "/internal/user-by-email": getUserByEmail,
     "/healthz": (ctx) => sendText(ctx.res, 200, "ok"),
   };
   const POST: Record<string, Route> = {
