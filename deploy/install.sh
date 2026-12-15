@@ -13,6 +13,11 @@
 # axis2-<module> under its own system user, keeps its data in /var/lib/axis2-<module>, and is
 # served by Caddy through /etc/caddy/sites.d/axis2-<module>.caddy.
 #
+# A module with deploy/axis2-<module>.socket starts on demand: systemd listens on its port and
+# starts the service at the first request, and the service stops itself once it has been idle.
+# Its deploy/axis2-<module>.timer, if it has one, wakes it now and then for work it must do even
+# when nobody visits.
+#
 # Everything is named axis2-… or lives under /etc/axis2, /opt/axis2 and /var/cache/axis2, so
 # nothing else on the server is touched. Caddy's main Caddyfile is not ours: it only has to
 # import /etc/caddy/sites.d/*.caddy.
@@ -52,6 +57,8 @@ read -r HEIMDALL_PORT HEIMDALL_LOCAL_PORT HEIMDALL_HOST < <(registry | awk '$1 =
 for f in "$SERVICE.service" "$SERVICE.caddy"; do
   [[ -f $MODULE_DIR/deploy/$f ]] || die "Missing $MODULE/deploy/$f."
 done
+ON_DEMAND=""
+[[ -f $MODULE_DIR/deploy/$SERVICE.socket ]] && ON_DEMAND=1
 # The module's version, from its package.json (what CHANGELOG.md and the git tag call it).
 VERSION=$(sed -n 's/^  "version": "\([^"]*\)".*/\1/p' "$MODULE_DIR/package.json")
 
@@ -280,12 +287,32 @@ fi
 
 echo "==> Installing $MODULE ${VERSION:-(no version)} to $APP_DIR and (re)starting $SERVICE"
 install -m 644 "$MODULE_DIR/deploy/$SERVICE.service" "/etc/systemd/system/$SERVICE.service"
+if [[ -n $ON_DEMAND ]]; then
+  # Its port comes from deploy/modules.conf, as the Caddy site's does.
+  sed -e "s|@PORT@|$PORT|" "$MODULE_DIR/deploy/$SERVICE.socket" >"/etc/systemd/system/$SERVICE.socket"
+  chmod 644 "/etc/systemd/system/$SERVICE.socket"
+  if [[ -f $MODULE_DIR/deploy/$SERVICE.timer ]]; then
+    install -m 644 "$MODULE_DIR/deploy/$SERVICE.timer" "/etc/systemd/system/$SERVICE.timer"
+  fi
+fi
 rm -rf "$APP_DIR.old"
 if [[ -d $APP_DIR ]]; then mv "$APP_DIR" "$APP_DIR.old"; fi
 mv "$APP_DIR.new" "$APP_DIR"
 systemctl daemon-reload
-systemctl enable "$SERVICE" >/dev/null
-systemctl restart "$SERVICE"
+if [[ -n $ON_DEMAND ]]; then
+  # What starts with the server is the socket, not the service. The service stops now, and the
+  # new version starts at the next visit (the health check below is one).
+  systemctl stop "$SERVICE"
+  systemctl enable "$SERVICE.socket" >/dev/null
+  systemctl restart "$SERVICE.socket"
+  if [[ -f /etc/systemd/system/$SERVICE.timer ]]; then
+    systemctl enable "$SERVICE.timer" >/dev/null
+    systemctl restart "$SERVICE.timer"
+  fi
+else
+  systemctl enable "$SERVICE" >/dev/null
+  systemctl restart "$SERVICE"
+fi
 rm -rf "$APP_DIR.old"
 
 # Heimdall's server command, run as the service's own user against the same database.
@@ -337,6 +364,9 @@ for _ in $(seq 10); do
     code=$(curl -sk -o /dev/null -w '%{http_code}' --resolve "$host:$PUBLIC_PORT:127.0.0.1" "$URL/" || true)
     if [[ $code =~ ^[23] ]]; then
       echo "$MODULE ${VERSION:-} is running. Open: $URL"
+      if [[ -n $ON_DEMAND ]]; then
+        echo "It starts on demand: at the first visit, and it stops again once it has been idle a while."
+      fi
     else
       # With a real domain, the certificate may still be on its way (or DNS not set up yet).
       echo "$MODULE is running on port $PORT, but $URL answered '$code' through Caddy. Check: journalctl -u caddy -n 50" >&2

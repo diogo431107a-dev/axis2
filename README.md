@@ -22,6 +22,7 @@ A suite of web modules behind one sign-in. It starts with **Heimdall**, the logi
 | [Althing](althing/README.md)                          | Real-time chat: a lobby, rooms and direct messages, under nicknames (Tier 1)          |
 | [Valhalla](valhalla/README.md)                        | Companions you define, on Claude, Grok or GPT, who remember (Tier 3)                  |
 | [Hermod](hermod/README.md)                            | Letters to your future self, emailed on the day you choose (Tier 2)                   |
+| [Jörmungandr](jormungandr/README.md)                  | A card battler: summon, grow and battle cards; starts when someone opens it (Tier 2)  |
 | [heimdall-client](packages/heimdall-client/README.md) | How a module learns who is signed in (a package, not a service)                       |
 | [data-exchange](packages/data-exchange/README.md)     | "Your data": export, import and attachment zips, the same in every module (a package) |
 
@@ -40,6 +41,8 @@ sudo heimdall create-admin                          # once, for the first admin
 The installer builds the module into `/opt/axis2/<module>`, runs it as the service `axis2-<module>` under its own system user, keeps its data in `/var/lib/axis2-<module>`, writes its settings to `/etc/axis2/`, and adds a Caddy site in `/etc/caddy/sites.d/axis2-<module>.caddy`. It is safe to re-run. It never writes Caddy's main `Caddyfile`, which must import `/etc/caddy/sites.d/*.caddy`.
 
 With a real domain, each module is at `https://<host>.<domain>`, `host` being its column in [deploy/modules.conf](deploy/modules.conf), which needs a DNS record. On `localhost` or an IP address, each module has its own port instead.
+
+A heavier module can start on demand instead of with the server: it has `deploy/axis2-<module>.socket` beside its `.service`. systemd then listens on the module's port and starts the service at the first request, which waits a moment rather than failing; the service stops itself after an hour with no visits (`IDLE_MINUTES` in its unit), and the memory is free until the next one. A `deploy/axis2-<module>.timer` wakes it now and then for work it must do even when nobody visits, such as forgetting deleted users. The installer enables the socket and the timer, not the service, and `restore.sh` stops the socket during a restore. `systemctl status axis2-<module>.socket` shows it waiting; the service shows as inactive while nobody uses the module, which is how it should be. Jörmungandr is the first.
 
 A module that encrypts its data with a key of the server's (its unit has `LoadCredential=…:/etc/axis2/<module>.key`, as Janus's does) gets that key on its first install: random, readable by root only, and never replaced. Back it up apart from the server: without it, that module's data can't be read.
 

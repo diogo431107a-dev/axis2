@@ -1,0 +1,8 @@
+{
+  "key": "jormungandr",
+  "name": "Jörmungandr",
+  "what": "Card battler",
+  "about": "Jörmungandr's dev server (pnpm dev): the game on port 5191, its API on 4018.",
+  "url": "http://127.0.0.1:5191",
+  "tier": "2"
+}

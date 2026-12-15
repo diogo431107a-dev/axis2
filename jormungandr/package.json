@@ -1,0 +1,42 @@
+{
+  "name": "jormungandr",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Jörmungandr — a collectible card battler",
+  "type": "module",
+  "engines": {
+    "node": ">=24.11"
+  },
+  "axis2": {
+    "name": "Jörmungandr",
+    "what": "Card battler",
+    "about": "Summon cards, grow them with stars and evolutions, and send a team of five against rivals. Starts when you open it."
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b && vite build",
+    "typecheck": "tsc -b",
+    "test": "node --conditions=development --test \"server/**/*.test.ts\" \"shared/**/*.test.ts\"",
+    "start": "node dist/server/index.js",
+    "dev": "concurrently -k -n web,server -c blue,green \"pnpm dev:web\" \"pnpm dev:server\"",
+    "dev:web": "vite",
+    "dev:server": "node --env-file=dev.env --conditions=development --watch server/index.ts"
+  },
+  "dependencies": {
+    "@axis2/data-exchange": "workspace:*",
+    "@axis2/heimdall-client": "workspace:*",
+    "express": "^5.1.0"
+  },
+  "devDependencies": {
+    "@fontsource/alegreya-sans": "^5.3.1",
+    "@fontsource/cinzel": "^5.3.1",
+    "@tabler/icons": "^3.59.0",
+    "@types/express": "^5.0.6",
+    "@types/node": "catalog:",
+    "concurrently": "^9.1.2",
+    "typescript": "catalog:",
+    "vite": "^8.1.0"
+  }
+}
