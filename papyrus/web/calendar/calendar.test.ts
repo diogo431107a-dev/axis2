@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DaySummary } from "../../shared/protocol.ts";
 import { promptFor } from "../prompts/prompts.ts";
+import { longDate } from "../format.ts";
 import { dayMood, monthGrid } from "./calendar.ts";
 
 describe("monthGrid", () => {
@@ -19,6 +20,14 @@ describe("monthGrid", () => {
     const days = monthGrid("2024-02-10").flat();
     expect(days).toContain("2024-02-29");
     expect(days.length % 7).toBe(0);
+  });
+});
+
+describe("longDate", () => {
+  it("gives the ISO week and day of the week, with the week's year near New Year", () => {
+    expect(longDate("2026-12-15")).toBe("2026-12-15 W51-2 Tue");
+    expect(longDate("2027-01-01")).toBe("2027-01-01 2026-W53-5 Fri");
+    expect(longDate("2024-12-30")).toBe("2024-12-30 2025-W01-1 Mon");
   });
 });
 

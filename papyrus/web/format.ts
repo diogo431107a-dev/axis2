@@ -5,8 +5,25 @@ import { addDays, daysBetween, weekday } from "../shared/dates.ts";
 const pad = (n: number) => String(n).padStart(2, "0");
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
-/** "2026-10-12, Monday" */
-export const longDate = (date: string) => `${date}, ${weekdayName(date)}`;
+const ISO_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+/**
+ * "W42-2 Tue": a YYYY-MM-DD date's ISO week and day of the week (Monday is 1), then the day's English
+ * name. The week has its year when it isn't the date's: 2027-01-01 is "2026-W53-5 Fri".
+ */
+export function isoWeekDay(date: string): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  const day = (d.getUTCDay() + 6) % 7;
+  // The week belongs to the year its Thursday is in.
+  d.setUTCDate(d.getUTCDate() + 3 - day);
+  const year = d.getUTCFullYear();
+  const week = Math.floor((d.getTime() - Date.UTC(year, 0, 1)) / 86_400_000 / 7) + 1;
+  const text = `W${String(week).padStart(2, "0")}-${day + 1} ${ISO_DAYS[day]}`;
+  return year === Number(date.slice(0, 4)) ? text : `${year}-${text}`;
+}
+
+/** "2026-10-12 W42-1 Mon" */
+export const longDate = (date: string) => `${date} ${isoWeekDay(date)}`;
 /** "Monday" */
 export const weekdayName = (date: string) => DAY_NAMES[weekday(date)]!;
 /** "2026-10", for a YYYY-MM-DD in that month */
