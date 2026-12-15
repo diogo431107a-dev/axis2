@@ -1,5 +1,10 @@
 # Vinr changelog
 
+## Unreleased
+
+- **Your data replaces Export and import.** The sidebar's **Export and import** is now **Your data…**, the one place to get your contacts in and out. **Download** saves every contact, group and setting as one JSON file in which everything has its id. You can change that file with any tool and **import** it back: you first see how many contacts and groups would be added, changed and deleted, then **Replace my data** makes your contacts exactly what the file says. Contacts the file leaves out go to the recycle bin. vCard export and import sit next to it, and work as before: importing vCard still only adds and fills in.
+- **Gone:** importing an old backup (a JSON file saved by the old Export and import, here or in Axis 1). **By hand:** if you still have such a backup to bring in, import it **before** installing this update.
+
 ## 0.0.2 — 2026-12-14
 
 - **Vinr joins Axis 2.** It is Vinr from Axis 1 (0.0.8), the same contacts app. Users sign in with their Heimdall 2 account, and it is in the **Free** plan, so everyone has it. It starts with no contacts; a JSON backup exported earlier from Vinr in Axis 1 can be imported (sidebar → Export and import). Vinr in Axis 1 is switched off, and its address now opens this one; its contacts stay on the server, unopened.

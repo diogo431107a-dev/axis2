@@ -195,17 +195,7 @@ export interface ApiError {
   contact?: Contact;
 }
 
-/** GET /api/export, POST /api/import: every contact (recycle bin left out), the groups and settings. */
-export interface ExportFile {
-  format: "vinr";
-  version: 1;
-  exportedAt: string;
-  groups: GroupFields[];
-  contacts: ExportContact[];
-  settings?: Settings;
-}
-
-/** A contact in an export file: groups by name instead of id. */
+/** A contact as vCard files carry it: its fields, with its groups by name. */
 export interface ExportContact extends Omit<ContactFields, "groupIds"> {
   favorite: boolean;
   groups: string[];

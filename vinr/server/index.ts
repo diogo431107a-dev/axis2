@@ -1,7 +1,9 @@
 import express, { type ErrorRequestHandler } from "express";
 import { heimdall2Auth, watchDeletedUsers } from "@axis2/heimdall2-client/server";
+import { dataRoutes } from "@axis2/data-exchange/server";
 import { USER_HEADER, type ApiError } from "../shared/protocol.ts";
 import { DB_FILE, openDatabase } from "./db.ts";
+import { createDataExchange } from "./data.ts";
 import { StoreError, createStore } from "./store.ts";
 
 const HOST = process.env.HOST ?? "127.0.0.1";
@@ -10,6 +12,7 @@ const PORT = Number(process.env.PORT ?? 4004);
 const db = openDatabase(DB_FILE);
 console.log(`Contacts database: ${DB_FILE}`);
 const store = createStore(db);
+const data = createDataExchange(db);
 
 // The contacts of users deleted in Heimdall 2 go for good: now, and every hour. VACUUM gives the
 // space back to the disk.
@@ -53,7 +56,7 @@ app.use("/api", auth.sameOriginWrites, auth.requireUser, (req, res, next) => {
 });
 // Bodies are read only once the user is known. An import sends every contact at once; anything
 // else is at most one contact (a 20,000-character memo and a few hundred short fields).
-app.use("/api/import", express.json({ limit: "32mb" }));
+app.use(["/api/import", "/api/data"], express.json({ limit: "64mb" }));
 app.use(express.json({ limit: "1mb" }));
 
 /** Heimdall 2's id for whoever is signed in. */
@@ -108,10 +111,17 @@ app.put("/api/settings", (req, res) => {
   res.json(store.putSettings(owner(req), req.body));
 });
 
-app.get("/api/export", (req, res) => {
-  const file = store.exportAll(owner(req));
-  res.attachment(`vinr-${file.exportedAt.slice(0, 10)}.json`).json(file);
-});
+// Your data: every contact, the groups and the settings as one JSON file, and that file imported
+// back in their place.
+app.use(
+  dataRoutes({
+    module: "vinr",
+    owner: (req) => auth.user(req).id,
+    exportData: (id) => data.exportData(id),
+    importData: (id, file, preview) => data.importData(id, file, preview),
+  }),
+);
+// Contacts read from a vCard file by the page, added to those here (matching ones filled in).
 app.post("/api/import", (req, res) => {
   res.json(store.importAll(owner(req), req.body));
 });

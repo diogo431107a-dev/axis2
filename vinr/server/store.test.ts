@@ -1,7 +1,9 @@
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
-import type { ContactCreate, ExportFile } from "../shared/protocol.ts";
+import type { ContactCreate, ExportContact, GroupFields } from "../shared/protocol.ts";
 import { openDatabase } from "./db.ts";
+import { displayName } from "../shared/contact.ts";
+import { createDataExchange } from "./data.ts";
 import { StoreError, createStore, type Store } from "./store.ts";
 
 /** The StoreError a call throws (fails the test if it doesn't throw one). */
@@ -293,40 +295,14 @@ describe("settings", () => {
   });
 });
 
-describe("export and import", () => {
-  const file = (
-    contacts: Partial<ExportFile["contacts"][number]>[],
-    groups: ExportFile["groups"] = [],
-  ): ExportFile => ({
-    format: "vinr",
-    version: 1,
-    exportedAt: new Date().toISOString(),
+describe("vCard import", () => {
+  const file = (contacts: Partial<ExportContact>[], groups: GroupFields[] = []) => ({
+    format: "vcard",
     groups,
     contacts: contacts.map((c) => {
       const { groupIds: _, ...fields } = only({});
       return { ...fields, favorite: false, groups: [], ...c };
     }),
-  });
-
-  it("round-trips everything to another user, and a second import changes nothing", () => {
-    const family = store.createGroup("alice", { name: "Family", color: "rose" });
-    const { id } = store.create("alice", { ...maria, groupIds: [family.id] });
-    store.patch("alice", id, { favorite: true });
-    store.create("alice", only({ company: "Padaria" }));
-    store.putSettings("alice", { sortBy: "last", countryCode: "55" });
-    const exported = store.exportAll("alice");
-
-    expect(store.importAll("bob", exported)).toEqual({ added: 2, merged: 0, unchanged: 0, groups: 1 });
-    const again = store.exportAll("bob");
-    // Both were made in the same millisecond, so their order is the ids'.
-    const strip = (f: ExportFile) => ({
-      ...f,
-      exportedAt: "",
-      contacts: f.contacts.toSorted((a, b) => a.company.localeCompare(b.company)),
-    });
-    expect(strip(again)).toEqual(strip(exported));
-    expect(store.importAll("bob", exported)).toEqual({ added: 0, merged: 0, unchanged: 2, groups: 0 });
-    expect(store.groups("bob")).toEqual([expect.objectContaining({ name: "Family", color: "rose", members: 1 })]);
   });
 
   it("fills a matching contact with what it lacks", () => {
@@ -421,12 +397,81 @@ describe("export and import", () => {
     expect(refusal(() => store.importAll("alice", { format: "papyrus", version: 1 })).code).toBe("invalid");
   });
 
-  it("keeps the user's own settings", () => {
-    store.putSettings("alice", { sortBy: "first", countryCode: "351" });
-    store.importAll("alice", { ...file([]), settings: { sortBy: "last", countryCode: "55" } });
-    expect(store.settings("alice")).toEqual({ sortBy: "first", countryCode: "351" });
-    store.importAll("bob", { ...file([]), settings: { sortBy: "last", countryCode: "55" } });
-    expect(store.settings("bob")).toEqual({ sortBy: "last", countryCode: "55" });
+  it("refuses an old backup file", () => {
+    expect(refusal(() => store.importAll("alice", { format: "vinr", version: 1, contacts: [] })).code).toBe("invalid");
+  });
+});
+
+describe("your data", () => {
+  const data = () => createDataExchange(db);
+  const exported = (owner = "alice") => structuredClone(data().exportData(owner));
+  const apply = (file: unknown, owner = "alice", preview = false) => data().importData(owner, file, preview).summary;
+  const names = (owner = "alice", bin = false) =>
+    store
+      .list(owner, bin ? { bin: "1" } : {})
+      .map(displayName)
+      .sort();
+
+  it("exports contacts, groups and settings with ids, and the same file imports as no change", () => {
+    const family = store.createGroup("alice", { name: "Family", color: "rose" });
+    const { id } = store.create("alice", { ...maria, groupIds: [family.id] });
+    store.patch("alice", id, { favorite: true });
+    store.create("alice", only({ company: "Padaria" }));
+    const file = exported();
+    expect(file).toMatchObject({ format: "vinr", version: 2, groups: [{ id: family.id, name: "Family" }] });
+    expect(file.contacts.find((c) => c.id === id)).toMatchObject({ favorite: true, groups: [family.id] });
+    expect(apply(file)).toEqual({
+      contacts: { added: 0, changed: 0, deleted: 0, unchanged: 2 },
+      groups: { added: 0, changed: 0, deleted: 0, unchanged: 1 },
+      settings: { added: 0, changed: 0, deleted: 0, unchanged: 1 },
+    });
+  });
+
+  it("overwrites, adds, and sends what the file leaves out to the recycle bin; a preview changes nothing", () => {
+    const { id } = store.create("alice", maria);
+    store.create("alice", only({ company: "Padaria" }));
+    const original = exported();
+    const file = exported();
+    const m = file.contacts.find((c) => c.id === id)!;
+    m.memo = "Edited by a script";
+    m.groups = ["Work"]; // by name
+    file.contacts = [m, { firstName: "Zé", phones: [{ number: "11 5555-0000" }] } as never];
+    file.groups.push({ name: "Work", color: "teal" } as never);
+    file.settings.countryCode = "351";
+
+    const before = names();
+    expect(apply(file, "alice", true)).toEqual({
+      contacts: { added: 1, changed: 1, deleted: 1, unchanged: 0 },
+      groups: { added: 1, changed: 0, deleted: 0, unchanged: 0 },
+      settings: { added: 0, changed: 1, deleted: 0, unchanged: 0 },
+    });
+    expect(names()).toEqual(before);
+
+    apply(file);
+    expect(names()).toEqual(["Maria Souza", "Zé"]);
+    expect(names("alice", true)).toEqual(["Padaria"]);
+    expect(store.get("alice", id)).toMatchObject({ memo: "Edited by a script" });
+    expect(store.get("alice", id).groupIds).toEqual([store.groups("alice")[0]!.id]);
+    expect(store.settings("alice").countryCode).toBe("351");
+
+    // The older file brings Padaria back from the recycle bin, and sends Zé there.
+    expect(apply(original).contacts).toEqual({ added: 1, changed: 1, deleted: 1, unchanged: 0 });
+    expect(names()).toEqual(["Maria Souza", "Padaria"]);
+    expect(names("alice", true)).toEqual(["Zé"]);
+  });
+
+  it("refuses a bad file whole, saying where, and someone else's ids", () => {
+    store.create("alice", maria);
+    let file = exported();
+    file.contacts[0]!.emails = [{ label: "home", address: "not an email" }];
+    expect(() => apply(file)).toThrow(/^contacts\[0\]: Emails 1: "not an email" isn't an email address/);
+    file = exported();
+    file.contacts[0]!.groups = ["Nobody"];
+    expect(() => apply(file)).toThrow(/^contacts\[0\]\.groups\[0\]: isn't the id or name/);
+    expect(() => apply(exported(), "bob")).toThrow(/belongs to someone else/);
+    expect(() => apply({ format: "vinr", version: 1, contacts: [] })).toThrow(/old backup/);
+    expect(names()).toEqual(["Maria Souza"]);
+    expect(names("bob")).toEqual([]);
   });
 });
 

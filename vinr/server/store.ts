@@ -19,8 +19,6 @@ import {
   type ContactSummary,
   type Email,
   type ErrorCode,
-  type ExportContact,
-  type ExportFile,
   type Group,
   type GroupFields,
   type ImportResult,
@@ -97,7 +95,7 @@ interface GroupRow {
   members: number;
 }
 
-type Fields = Omit<ContactFields, "groupIds">;
+export type Fields = Omit<ContactFields, "groupIds">;
 
 function invalid(message: string): never {
   throw new StoreError(400, message, "invalid");
@@ -181,7 +179,7 @@ function contactDate(o: Record<string, unknown>, at: string): ContactDate | null
 }
 
 /** A contact's fields from a request, checked and tidied (blank rows dropped), groups aside. */
-function fieldsOf(input: unknown, what?: string): Fields {
+export function fieldsOf(input: unknown, what?: string): Fields {
   const b = objectBody(input, what);
   const fields: Fields = {
     firstName: text(b.firstName, "The first name", LIMITS.nameChars),
@@ -207,20 +205,20 @@ function fieldsOf(input: unknown, what?: string): Fields {
   return fields;
 }
 
-function groupName(value: unknown): string {
+export function groupName(value: unknown): string {
   const name = text(value, "The group name", LIMITS.groupNameChars);
   if (!name) invalid("The group name is empty");
   return name;
 }
 
-function color(value: unknown): Color {
+export function color(value: unknown): Color {
   return oneOf(value, COLORS, "The colour");
 }
 
 /** Names compare without case: "Family" and "family" are the same group. */
-const nameKey = (name: string) => name.normalize("NFC").toLowerCase();
+export const nameKey = (name: string) => name.normalize("NFC").toLowerCase();
 
-function settingsValue(input: unknown): Settings {
+export function settingsValue(input: unknown): Settings {
   const b = objectBody(input);
   const sortBy = b.sortBy ?? DEFAULT_SETTINGS.sortBy;
   if (sortBy !== "first" && sortBy !== "last") invalid('sortBy must be "first" or "last"');
@@ -707,30 +705,9 @@ export function createStore(db: DatabaseSync) {
       });
     },
 
-    /** Every contact (recycle bin left out), the groups and the settings. */
-    exportAll(owner: string): ExportFile {
-      const groups = groupRows(owner);
-      const groupName = new Map(groups.map((g) => [g.id, g.name]));
-      const contacts = (selectLiveContacts.all(owner) as unknown as ContactRow[]).map(toContact);
-      return {
-        format: "vinr",
-        version: 1,
-        exportedAt: new Date().toISOString(),
-        groups: groups.map((g) => ({ name: g.name, color: g.color })),
-        contacts: contacts.map((c): ExportContact => ({
-          ...fieldsFrom(c),
-          favorite: c.favorite,
-          groups: c.groupIds.map((id) => groupName.get(id)!),
-          createdAt: c.createdAt,
-          updatedAt: c.updatedAt,
-        })),
-        settings: getSettings(owner),
-      };
-    },
-
     /**
-     * Adds an export file (or contacts read from vCard by the page, in the same shape) to the
-     * owner's contacts. Groups are matched by name, ignoring case. A contact matches one already
+     * Adds contacts read from a vCard file by the page, `{ format: "vcard", contacts }`, to the
+     * owner's contacts (Your data's JSON import, which replaces them, is in data.ts). Groups are matched by name, ignoring case. A contact matches one already
      * here (outside the recycle bin) when their names are the same, ignoring case and accents, and
      * they share a phone number or an email address (or neither has any); it then fills what that
      * one lacks (see merged). Anything else is a new contact. So importing the same file twice
@@ -738,7 +715,7 @@ export function createStore(db: DatabaseSync) {
      */
     importAll(owner: string, input: unknown): ImportResult {
       const b = objectBody(input);
-      if (b.format !== "vinr" || b.version !== 1) invalid("This is not a Vinr export file (format vinr, version 1)");
+      if (b.format !== "vcard") invalid("This is not a list of contacts read from a vCard file");
       if (!Array.isArray(b.contacts)) invalid("The file must have a contacts list");
       if (b.contacts.length > LIMITS.importContacts) {
         invalid(`At most ${LIMITS.importContacts} contacts can be imported at once`);
@@ -770,7 +747,6 @@ export function createStore(db: DatabaseSync) {
           };
         }),
       );
-      const settings = b.settings === undefined ? null : within("Settings", () => settingsValue(b.settings));
 
       return transaction(() => {
         const result: ImportResult = { added: 0, merged: 0, unchanged: 0, groups: 0 };
@@ -823,7 +799,6 @@ export function createStore(db: DatabaseSync) {
         // Too many now? The transaction undoes it all.
         checkRoom(owner, 0);
         // Settings only where this user has none yet.
-        if (settings && !selectSettings.get(owner)) upsertSettings.run(owner, JSON.stringify(settings));
         return result;
       });
     },

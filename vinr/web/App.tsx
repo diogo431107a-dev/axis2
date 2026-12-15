@@ -26,7 +26,7 @@ import { ApiFailure, api, describeError, query, setPageUser } from "./api.ts";
 import { copy } from "./clipboard.ts";
 import { ContactEditor, type SaveOutcome } from "./contact/ContactEditor.tsx";
 import { ContactView } from "./contact/ContactView.tsx";
-import { BackupDialog } from "./dialogs/BackupDialog.tsx";
+import { YourDataDialog } from "./dialogs/YourDataDialog.tsx";
 import { GroupDialog } from "./dialogs/GroupDialog.tsx";
 import { SettingsDialog } from "./dialogs/SettingsDialog.tsx";
 import { download, fileName } from "./download.ts";
@@ -39,7 +39,7 @@ import { iconButton } from "./ui/buttons.ts";
 import { upcoming } from "./upcoming/upcoming.ts";
 import { UpcomingView } from "./upcoming/UpcomingView.tsx";
 
-type DialogState = { kind: "group"; group?: Group } | { kind: "settings" } | { kind: "backup" };
+type DialogState = { kind: "group"; group?: Group } | { kind: "settings" } | { kind: "data" };
 
 interface Notice {
   text: string;
@@ -501,8 +501,8 @@ export default function App() {
       {dialog?.kind === "settings" && (
         <SettingsDialog settings={settings} onSave={saveSettings} onClose={() => setDialog(null)} />
       )}
-      {dialog?.kind === "backup" && (
-        <BackupDialog
+      {dialog?.kind === "data" && (
+        <YourDataDialog
           group={group}
           onImported={() => void afterImport()}
           onError={handleError}

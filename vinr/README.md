@@ -63,11 +63,11 @@ A contact's page has one-click links: call (`tel:`), WhatsApp, email (`mailto:`)
 | Ctrl+S | Save (in the form)               |
 | Esc    | Cancel the form (asks if needed) |
 
-**Export and import** (sidebar).
+**Your data…** (sidebar) is the one place to get contacts in and out, each format's export and import side by side.
 
-- The **JSON backup** holds every contact (not the recycle bin), with favourites, WhatsApp marks, groups and settings. Vinr imports it again, here or for another user.
+- **Everything, as JSON**: every contact (not the recycle bin), with favourites, WhatsApp marks, groups and settings, as `{ "format": "vinr", "version": 2, "exportedAt", "settings", "groups": [ … ], "contacts": [ … ] }`, described by [`@axis2/data-exchange`](../packages/data-exchange/README.md). Each group has its `id`, `name` and `color`; each contact its `id`, the fields of `POST /api/contacts`, `favorite` and `groups` (group ids; a script may give a group's name instead). Importing such a file makes your contacts exactly what it says: contacts and groups with one of your ids are overwritten, those without an `id` are added, contacts the file leaves out go to the recycle bin (one there whose id is in the file comes back), and groups it leaves out are deleted. Group names must differ, ignoring case.
 - **vCard** (`.vcf`) is for other apps: phones, Google Contacts, iCloud, Outlook. Vinr writes vCard 3.0, which all of them read, and reads 2.1 (older Android phones), 3.0 and 4.0. Groups go out and come back as categories. Favourites and WhatsApp marks aren't in a vCard, and photos aren't kept. Viewing a group, the dialog also exports just that group.
-- **Importing** either kind adds to what is there. A contact matches one already here when the names are the same (ignoring case and accents) and they share a phone number (however written) or an email, or neither has any. The one here is then filled in: empty fields, phones, emails and other rows it lacks (up to the limits), and a memo it doesn't already contain. Anything else is added as a new contact, and groups are matched by name. Importing the same file twice changes nothing. A file with an error imports nothing.
+- **Importing vCard** adds to what is there. A contact matches one already here when the names are the same (ignoring case and accents) and they share a phone number (however written) or an email, or neither has any. The one here is then filled in: empty fields, phones, emails and other rows it lacks (up to the limits), and a memo it doesn't already contain. Anything else is added as a new contact, and groups are matched by name. Importing the same file twice changes nothing. A file with an error imports nothing.
 - Vinr puts a Brazilian address's number and district on the vCard's single street line ("Avenida Paulista, 1000 - Bela Vista") and splits such a line back when reading.
 
 **Plans and users.** Vinr is in the Free plan, which every plan includes. It keeps Heimdall 2's **id** for each user, never the username or email, which can change. When a user is deleted in Heimdall 2, Vinr hears of it within the hour (and at start-up) and deletes their contacts, groups and settings for good, recycle bin included.
@@ -107,8 +107,9 @@ Every endpoint but `/healthz` requires a Heimdall 2 session on a plan that inclu
 | DELETE | /api/groups/:id                         | Delete a group (its contacts stay)                                                                                                            |
 | GET    | /api/settings                           | `{ sortBy: "first" \| "last", countryCode }`                                                                                                  |
 | PUT    | /api/settings                           | The same                                                                                                                                      |
-| GET    | /api/export                             | Every contact, group and setting as an export file                                                                                            |
-| POST   | /api/import                             | An export file → `{ added, merged, unchanged, groups }`                                                                                       |
+| GET    | /api/data                               | Your data: every contact, group and setting as one JSON file                                                                                  |
+| PUT    | /api/data                               | Replace them with such a file (`?preview=1`: only count)                                                                                      |
+| POST   | /api/import                             | `{ format: "vcard", contacts }`, contacts the page read from a vCard file → `{ added, merged, unchanged, groups }`                            |
 | GET    | /healthz                                | `ok` while the service runs (not served through Caddy)                                                                                        |
 
 Revisions come from one counter for the whole database. A `PUT` of exactly what is stored always succeeds, so a save whose answer got lost can simply be sent again. Websites must be `http://` or `https://` (an address without a scheme gets `https://`). The page sends `X-Vinr-User: <Heimdall 2 id>` with every request; the API answers `409 other-user` if someone else is signed in. The types are in [`shared/protocol.ts`](shared/protocol.ts).
@@ -140,4 +141,4 @@ sudo install -m 600 -o "$USER" /var/lib/axis2-vinr/vinr.db ~/vinr-backup-$(date 
 sudo systemctl start axis2-vinr
 ```
 
-Each user can also export their own contacts (sidebar → Export and import), and import them again, here or in another Vinr.
+Each user can also export their own contacts (sidebar → Your data…), and import them back.
