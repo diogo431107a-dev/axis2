@@ -99,7 +99,8 @@ describe("dates", () => {
     expect(dateLabel("2026-10-11", TODAY)).toBe("Today");
     expect(dateLabel("2026-10-12", TODAY)).toBe("Tomorrow");
     expect(dateLabel("2026-10-10", TODAY)).toBe("Yesterday");
-    expect(dateLabel("2026-10-14", TODAY)).toBe("Wed");
+    expect(dateLabel("2026-10-14", TODAY)).toBe("W42-3 Wed");
+    expect(dateLabel("2027-01-01", "2026-12-29")).toBe("2026-W53-5 Fri");
     expect(dateLabel("2026-10-30", TODAY)).toBe("2026-10-30");
     expect(dateLabel("2027-03-01", TODAY)).toBe("2027-03-01");
   });
