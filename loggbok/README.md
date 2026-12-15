@@ -20,6 +20,7 @@ server/
 web/
   App.tsx         the whole UI
   About.tsx       the About box, opened from the name at the top left
+  YourData.tsx    the "Your data" box: JSON export and import, text-file import
 deploy/
   axis2-loggbok.service  systemd unit (sandboxed)
   axis2-loggbok.caddy    Caddy site: /api to the service, everything else from dist/web
@@ -34,6 +35,10 @@ deploy/
 **Plans.** Loggbok is in the Free plan, which every plan includes. If someone's plan changes, nothing of theirs is deleted.
 
 **Deleted users.** When a user is deleted in Heimdall, Loggbok hears of it within the hour (and at start-up) and deletes their notes for good.
+
+**Unsaved changes.** Only **Update** (or **Save Entry**) saves. Until then, a changed entry's draft is kept in the page and in the browser's `localStorage` (`loggbok.unsaved.<user id>`), so it survives opening another entry, a reload or a closed tab, on that device only. The list marks entries with unsaved changes and shows unsaved new entries at the top. **Revert** goes back to the saved version; for a new entry, **Discard** throws it away. A kept draft remembers the version it was edited from, so if the entry was saved elsewhere since, opening it shows the conflict banner below.
+
+**Text files.** _Your data_ imports any number of text files, each as a new entry titled with the file name minus its extension. The page reads them (UTF-8, or Windows-1252 if a file isn't valid UTF-8) and creates each through `POST /api/notes`, so a file can hold up to 900,000 characters.
 
 **Two tabs or devices.** Each save names the version it was edited from (`baseUpdatedAt`). If the note was saved elsewhere since, the page offers to load that version (dropping the changes on screen) or keep its own (replacing the other).
 

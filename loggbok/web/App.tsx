@@ -1,5 +1,5 @@
-import { memo, useCallback, useEffect, useRef, useState } from "react";
-import { Trash2, Plus, Search, Clock, UserRound, X, Menu, Download } from "lucide-react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Trash2, Plus, Search, Clock, UserRound, X, Menu, Download, RotateCcw } from "lucide-react";
 import {
   SignedOutError,
   apiFetch,
@@ -28,6 +28,8 @@ interface Note extends NoteSummary {
 }
 
 interface Draft {
+  /** The note's id, or a made-up one for a new entry that hasn't been saved yet. */
+  key: string;
   id: string | null;
   title: string;
   content: string;
@@ -39,9 +41,10 @@ interface Draft {
 }
 
 const API = "/api/notes";
-const NEW_DRAFT: Draft = { id: null, title: "", content: "", dirty: false };
+const newDraft = (): Draft => ({ key: `new-${crypto.randomUUID()}`, id: null, title: "", content: "", dirty: false });
 
 const draftOf = (note: Note): Draft => ({
+  key: note.id,
   id: note.id,
   title: note.title,
   content: note.content,
@@ -71,6 +74,38 @@ const dateFormat = new Intl.DateTimeFormat("en-US", {
 });
 const fmt = (iso: string) => dateFormat.format(new Date(iso));
 
+/** Unsaved changes, by draft key. Kept while other notes are open, and on this device across reloads. */
+type Kept = Record<string, Draft>;
+
+// A draft worth keeping: changed, and for a new entry, not empty.
+const worthKeeping = (d: Draft) => d.dirty && (d.id !== null || d.title.trim() !== "" || d.content.trim() !== "");
+
+const keptStorage = (userId: string) => `loggbok.unsaved.${userId}`;
+
+function readKept(userId: string): Kept {
+  try {
+    const kept = JSON.parse(localStorage.getItem(keptStorage(userId)) ?? "{}") as Kept;
+    return kept && typeof kept === "object" ? kept : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeKept(userId: string, kept: Kept) {
+  try {
+    if (Object.keys(kept).length > 0) localStorage.setItem(keptStorage(userId), JSON.stringify(kept));
+    else localStorage.removeItem(keptStorage(userId));
+  } catch (e) {
+    console.error("Could not keep unsaved changes on this device", e); // full: they stay until the tab closes
+  }
+}
+
+function without(kept: Kept, key: string): Kept {
+  if (!(key in kept)) return kept;
+  const { [key]: _gone, ...rest } = kept;
+  return rest;
+}
+
 // What the list keeps of a note it just saved.
 function summaryOf({ content: _content, ...summary }: Note): NoteSummary {
   return summary;
@@ -79,7 +114,11 @@ function summaryOf({ content: _content, ...summary }: Note): NoteSummary {
 export default function Loggbok() {
   const [me, setMe] = useState<Me | null>(null);
   const [notes, setNotes] = useState<NoteSummary[]>([]);
-  const [draft, setDraft] = useState<Draft>(NEW_DRAFT);
+  const [draft, setDraft] = useState<Draft>(newDraft);
+  const [kept, setKept] = useState<Kept>({});
+  // The same, for callbacks that shouldn't change on every keystroke.
+  const keptRef = useRef(kept);
+  keptRef.current = kept;
   const [search, setSearch] = useState("");
   const [loadError, setLoadError] = useState("");
   // Set when the session ends mid-use. Holds the sign-in URL; the draft is kept.
@@ -105,7 +144,12 @@ export default function Loggbok() {
     // Both at once. If nobody is signed in, either one fails with SignedOutError.
     Promise.all([fetchMe(), apiFetch<NoteSummary[]>(API)])
       .then(([user, list]) => {
+        const ids = new Set((list ?? []).map((n) => n.id));
+        const restored = Object.fromEntries(
+          Object.entries(readKept(user.id)).filter(([, d]) => d.id === null || ids.has(d.id)),
+        );
         setNotes(list ?? []);
+        setKept(restored);
         setMe(user);
       })
       .catch((e) => {
@@ -113,6 +157,31 @@ export default function Loggbok() {
         else setLoadError("Could not load your notes. Try again in a moment.");
       });
   }, []);
+
+  // Whatever is on screen joins the kept drafts as soon as it's changed, and leaves them once
+  // it's saved or discarded.
+  useEffect(() => {
+    setKept((prev) => {
+      if (!worthKeeping(draft)) return without(prev, draft.key);
+      return prev[draft.key] === draft ? prev : { ...prev, [draft.key]: draft };
+    });
+  }, [draft]);
+
+  // Kept drafts go to this device's storage a moment after typing stops, and when the page closes.
+  useEffect(() => {
+    if (!me) return;
+    const save = () => writeKept(me.id, kept);
+    const t = setTimeout(save, 400);
+    addEventListener("pagehide", save);
+    return () => {
+      clearTimeout(t);
+      removeEventListener("pagehide", save);
+    };
+  }, [kept, me]);
+  useEffect(() => {
+    if (!me) return;
+    return () => writeKept(me.id, keptRef.current);
+  }, [me]);
 
   // Debounced search — re-queries the server
   useEffect(() => {
@@ -149,6 +218,24 @@ export default function Loggbok() {
   const saveNote = async (overwrite = false) => {
     if (!draft.title.trim() && !draft.content.trim()) return;
     const title = draft.title.trim() || "Untitled";
+    const sent = draft;
+    // The save's result goes to this note's draft wherever it is by then: on screen, or kept
+    // because another note was opened meanwhile. Anything typed since it was sent stays unsaved.
+    const settle = (changes: Partial<Draft>) => {
+      const apply = (d: Draft): Draft => ({
+        ...d,
+        ...changes,
+        dirty: d.title !== sent.title || d.content !== sent.content,
+      });
+      setDraft((d) => (d.key === sent.key ? apply(d) : d));
+      setKept((prev) => {
+        const k = prev[sent.key];
+        if (!k) return prev;
+        const next = apply(k);
+        const rest = without(prev, sent.key);
+        return worthKeeping(next) ? { ...rest, [next.key]: next } : rest;
+      });
+    };
     try {
       if (draft.id) {
         const updated = await apiFetch<Note>(`${API}/${draft.id}`, {
@@ -161,7 +248,7 @@ export default function Loggbok() {
         });
         if (updated) {
           listSaved(updated);
-          setDraft((d) => ({ ...d, updatedAt: updated.updatedAt }));
+          settle({ updatedAt: updated.updatedAt });
         }
       } else {
         const created = await apiFetch<Note>(API, {
@@ -170,15 +257,14 @@ export default function Loggbok() {
         });
         if (created) {
           setNotes((prev) => [summaryOf(created), ...prev]);
-          setDraft((d) => ({
-            ...d,
+          settle({
+            key: created.id,
             id: created.id,
             createdAt: created.createdAt,
             updatedAt: created.updatedAt,
-          }));
+          });
         }
       }
-      setDraft((d) => ({ ...d, dirty: false }));
       setSignedOut(null);
       setConflict(null);
       setProblem("");
@@ -196,17 +282,21 @@ export default function Loggbok() {
     setConflict(null);
   }
 
-  // The list only has a preview of each note, so opening one fetches all of it.
+  // The list only has a preview of each note, so opening one fetches all of it. A note with
+  // unsaved changes opens with them at once; if it has been saved elsewhere since they began,
+  // the conflict banner offers that version.
   const openNote = useCallback(
     async (noteId: string) => {
       opening.current = noteId;
+      const unsaved = keptRef.current[noteId];
+      if (unsaved) setDraft(unsaved);
+      setConflict(null);
+      setProblem("");
       try {
         const note = await apiFetch<Note>(`${API}/${noteId}`);
-        if (note && opening.current === noteId) {
-          setDraft(draftOf(note));
-          setConflict(null);
-          setProblem("");
-        }
+        if (!note || opening.current !== noteId) return;
+        if (!unsaved) setDraft(draftOf(note));
+        else if (note.updatedAt !== unsaved.updatedAt) setConflict(note);
       } catch (e) {
         handleError(e);
       }
@@ -214,12 +304,24 @@ export default function Loggbok() {
     [handleError],
   );
 
+  // A new entry that hasn't been saved yet, listed above the saved ones.
+  const openUnsavedNew = useCallback((key: string) => {
+    const unsaved = keptRef.current[key];
+    if (!unsaved) return;
+    opening.current = null;
+    setNavOpen(false);
+    setDraft(unsaved);
+    setConflict(null);
+    setProblem("");
+  }, []);
+
   const removeNote = useCallback(
     async (note: NoteSummary) => {
       try {
         await apiFetch(`${API}/${note.id}`, { method: "DELETE" });
         setNotes((prev) => prev.filter((n) => n.id !== note.id));
-        setDraft((d) => (d.id === note.id ? NEW_DRAFT : d));
+        setKept((prev) => without(prev, note.id));
+        setDraft((d) => (d.id === note.id ? newDraft() : d));
       } catch (e) {
         handleError(e);
       }
@@ -235,15 +337,50 @@ export default function Loggbok() {
     [openNote],
   );
 
+  // Throws away a new entry that was never saved.
+  const dropUnsavedNew = useCallback((key: string) => {
+    setKept((prev) => without(prev, key));
+    setDraft((d) => (d.key === key ? newDraft() : d));
+  }, []);
+
   const savedVersion = draft.id ? notes.find((n) => n.id === draft.id) : null;
+
+  // Which notes have unsaved changes. Rebuilt only when that set changes, not on every keystroke.
+  const unsavedKeys = Object.keys(kept).sort().join("\n");
+  const unsavedIds = useMemo(() => new Set(unsavedKeys.split("\n")), [unsavedKeys]);
+  const unsavedNew = Object.values(kept).filter((d) => d.id === null);
 
   function newNote() {
     opening.current = null;
     setNavOpen(false);
-    setDraft(NEW_DRAFT);
+    setDraft(newDraft());
     setConflict(null);
     setProblem("");
   }
+
+  // Drops the changes on screen: a saved note goes back to how it was saved, a new entry goes away.
+  async function discardChanges() {
+    const what = draft.id ? "Go back to the saved version of this entry?" : "Throw away this new entry?";
+    if (!confirm(`${what} Your unsaved changes will be lost.`)) return;
+    if (!draft.id) return dropUnsavedNew(draft.key);
+    const noteId = draft.id;
+    try {
+      const note = await apiFetch<Note>(`${API}/${noteId}`);
+      if (note) {
+        listSaved(note);
+        setDraft((d) => (d.id === noteId ? draftOf(note) : d));
+        setConflict(null);
+        setProblem("");
+      }
+    } catch (e) {
+      handleError(e);
+    }
+  }
+
+  // Notes made by importing text files, in "Your data".
+  const listAdded = useCallback((added: Note[]) => {
+    setNotes((prev) => [...added.map(summaryOf).reverse(), ...prev]);
+  }, []);
   function patch(field: "title" | "content", value: string) {
     setDraft((d) => ({ ...d, [field]: value, dirty: true }));
   }
@@ -330,16 +467,25 @@ export default function Loggbok() {
         </div>
 
         <div className="flex-1 overflow-y-auto">
+          {unsavedNew.length > 0 && (
+            <UnsavedNewList
+              drafts={unsavedNew}
+              selectedKey={draft.key}
+              onOpen={openUnsavedNew}
+              onRemove={dropUnsavedNew}
+            />
+          )}
           <NoteList
             notes={notes}
             selectedId={draft.id}
+            unsavedIds={unsavedIds}
             searching={search !== ""}
             onOpen={pickNote}
             onRemove={removeNote}
           />
         </div>
         <div className="p-2 border-t border-gray-200">
-          <YourDataButton />
+          <YourDataButton onNotesAdded={listAdded} />
         </div>
       </aside>
 
@@ -409,12 +555,23 @@ export default function Loggbok() {
         <div className="px-4 md:px-6 py-3 border-t border-gray-200 bg-white flex justify-between items-center">
           <span className="text-xs text-gray-400">
             {draft.dirty
-              ? "Unsaved changes"
+              ? "Unsaved changes, kept on this device"
               : savedVersion
                 ? `Saved ${fmt(savedVersion.updatedAt)}`
                 : "New entry — not yet saved"}
           </span>
           <div className="flex items-center gap-2">
+            {draft.dirty && (
+              <button
+                onClick={() => void discardChanges()}
+                title={draft.id ? "Go back to the saved version" : "Throw away this new entry"}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm text-gray-500
+                           hover:text-gray-700 hover:bg-gray-50 transition-colors"
+              >
+                <RotateCcw className="w-4 h-4" />
+                {draft.id ? "Revert" : "Discard"}
+              </button>
+            )}
             {(draft.title.trim() || draft.content.trim()) && (
               <button
                 onClick={downloadNote}
@@ -444,13 +601,15 @@ export default function Loggbok() {
 interface NoteListProps {
   notes: NoteSummary[];
   selectedId: string | null;
+  /** Notes with unsaved changes. */
+  unsavedIds: Set<string>;
   searching: boolean;
   onOpen: (noteId: string) => void;
   onRemove: (note: NoteSummary) => void;
 }
 
 // Memoized, so typing in the editor doesn't redraw every note in the list.
-const NoteList = memo(function NoteList({ notes, selectedId, searching, onOpen, onRemove }: NoteListProps) {
+const NoteList = memo(function NoteList({ notes, selectedId, unsavedIds, searching, onOpen, onRemove }: NoteListProps) {
   if (notes.length === 0) {
     return (
       <p className="p-6 text-center text-sm text-gray-400">{searching ? "No matching entries." : "No entries yet."}</p>
@@ -481,7 +640,44 @@ const NoteList = memo(function NoteList({ notes, selectedId, searching, onOpen, 
       <div className="flex items-center gap-1 text-xs text-gray-300">
         <Clock className="w-3 h-3" />
         {fmt(note.updatedAt)}
+        {unsavedIds.has(note.id) && <span className="ml-auto text-amber-600">Unsaved changes</span>}
       </div>
     </div>
   ));
 });
+
+interface UnsavedNewListProps {
+  drafts: Draft[];
+  selectedKey: string;
+  onOpen: (key: string) => void;
+  onRemove: (key: string) => void;
+}
+
+// New entries with something written in them that haven't been saved yet, above the notes.
+function UnsavedNewList({ drafts, selectedKey, onOpen, onRemove }: UnsavedNewListProps) {
+  return drafts.map((d) => (
+    <div
+      key={d.key}
+      onClick={() => onOpen(d.key)}
+      className={`group p-4 border-b border-gray-100 cursor-pointer transition-colors
+      ${selectedKey === d.key ? "bg-indigo-50 border-l-2 border-l-indigo-500" : "hover:bg-gray-50"}`}
+    >
+      <div className="flex justify-between items-start gap-2 mb-1">
+        <h3 className="font-medium text-sm text-gray-800 truncate leading-snug">{d.title.trim() || "Untitled"}</h3>
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            if (confirm("Throw away this new entry? It has never been saved.")) onRemove(d.key);
+          }}
+          title="Throw away this new entry"
+          className="text-gray-200 hover:text-red-400 transition-colors shrink-0
+                   md:opacity-0 md:group-hover:opacity-100"
+        >
+          <Trash2 className="w-3.5 h-3.5" />
+        </button>
+      </div>
+      <p className="text-xs text-gray-400 truncate mb-2 leading-snug">{d.content.slice(0, 160) || "No content"}</p>
+      <div className="text-xs text-amber-600">New entry, not saved yet</div>
+    </div>
+  ));
+}

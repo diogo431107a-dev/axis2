@@ -1,5 +1,12 @@
 # Loggbok changelog
 
+## Unreleased
+
+- **Switching entries no longer loses what you typed.** Changes stay unsaved until you press **Update** (or **Save Entry**), but they are kept when you open another entry, and also when you reload the page or close the browser. They are kept on that device only. An entry with unsaved changes says so in the list, and new entries you haven't saved yet are listed at the top.
+- **Revert.** Next to **Update**, while an entry has unsaved changes: it goes back to the saved version, after asking. For a new entry that was never saved, the button is **Discard** and throws the entry away.
+- If an entry with unsaved changes was saved meanwhile in another tab or on another device, opening it shows the usual choice: load that version or keep yours.
+- **Import text files.** In **Your data…**, **Import text files…** takes one or more text files. Each becomes a new entry, titled with the file's name without its extension (`Shopping list.txt` becomes "Shopping list"). Your other entries stay as they are.
+
 ## 0.0.6 — 2026-12-15
 
 - **Heimdall 2 is now called Heimdall.** Links to your account and to sign in go to `heimdall.gansoazul.com.br`.
