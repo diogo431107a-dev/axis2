@@ -2,6 +2,10 @@
 
 What changed in Papyrus, newest first. Each version is tagged in git as `papyrus-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
+## Unreleased
+
+- **Dates the suite's way.** A page's heading reads `2026-10-12, Monday`, months read `2026-10` (the year view's columns `01` to `12`), times are on a 24-hour clock, and day names are in English, whatever language your browser is set to; so are the day names in the Markdown export. The calendar button on a page opens the same small month as the sidebar's, instead of the browser's own date picker.
+
 ## 0.0.5 — 2026-12-15
 
 - **Heimdall 2 is now called Heimdall.** Links to your account and to sign in go to `heimdall.gansoazul.com.br`.

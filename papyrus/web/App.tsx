@@ -356,6 +356,7 @@ export default function App() {
         journals={live}
         date={route.date}
         today={today}
+        weekStart={weekStart}
         templates={templates}
         prompts={prompts}
         revision={revision}

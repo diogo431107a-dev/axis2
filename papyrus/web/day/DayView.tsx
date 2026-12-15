@@ -1,9 +1,10 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
-import { addDays, isDate } from "../../shared/dates.ts";
+import { addDays } from "../../shared/dates.ts";
 import type { Journal, Template } from "../../shared/protocol.ts";
 import { tagsOf } from "../../shared/tags.ts";
 import { countWords } from "../../shared/words.ts";
+import { MiniCalendar } from "../calendar/MiniCalendar.tsx";
 import { JOURNAL_COLORS } from "../colors.ts";
 import { longDate, nearDay, savedAt } from "../format.ts";
 import { go } from "../nav.ts";
@@ -19,6 +20,8 @@ interface DayViewProps {
   journals: Journal[];
   date: string;
   today: string;
+  /** the day weeks start on, 0 = Sunday */
+  weekStart: number;
   templates: Template[];
   prompts: readonly string[];
   revision: number;
@@ -26,10 +29,33 @@ interface DayViewProps {
 }
 
 /** One journal's page for one day: the date, the mood, the text, and earlier years' pages. */
-export function DayView({ sync, journal, journals, date, today, templates, prompts, revision, onError }: DayViewProps) {
+export function DayView({
+  sync,
+  journal,
+  journals,
+  date,
+  today,
+  weekStart,
+  templates,
+  prompts,
+  revision,
+  onError,
+}: DayViewProps) {
   const key = pageKey(journal.id, date);
   const editor = useRef<HTMLTextAreaElement>(null);
-  const datePicker = useRef<HTMLInputElement>(null);
+  const pickerBox = useRef<HTMLDivElement>(null);
+  const [picking, setPicking] = useState(false);
+
+  // The day picker closes on a click anywhere else, and when the day changes.
+  useEffect(() => {
+    if (!picking) return;
+    const onDown = (e: MouseEvent) => {
+      if (!pickerBox.current?.contains(e.target as Node)) setPicking(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [picking]);
+  useEffect(() => setPicking(false), [date, journal.id]);
 
   useEffect(() => {
     const opened = sync.open(journal.id, date);
@@ -113,26 +139,38 @@ export function DayView({ sync, journal, journals, date, today, templates, promp
           >
             <ChevronRight className="h-5 w-5" />
           </button>
-          <div className="relative">
+          <div ref={pickerBox} className="relative">
             <button
               type="button"
               className={iconButton}
               aria-label="Choose a day"
+              aria-expanded={picking}
               title="Choose a day"
-              onClick={() => datePicker.current?.showPicker?.()}
+              onClick={() => setPicking((p) => !p)}
             >
               <CalendarDays className="h-5 w-5" />
             </button>
-            <input
-              ref={datePicker}
-              type="date"
-              value={date}
-              max={today}
-              onChange={(e) => isDate(e.target.value) && e.target.value <= today && goTo(e.target.value)}
-              className="sr-only"
-              tabIndex={-1}
-              aria-hidden
-            />
+            {picking && (
+              <div
+                className="absolute top-full right-0 z-20 mt-1 w-64 rounded-lg border border-stone-200 bg-white py-2 shadow-lg"
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    e.stopPropagation();
+                    setPicking(false);
+                  }
+                }}
+              >
+                <MiniCalendar
+                  journalId={journal.id}
+                  date={date}
+                  today={today}
+                  weekStart={weekStart}
+                  revision={revision}
+                  onPick={() => setPicking(false)}
+                  onError={onError}
+                />
+              </div>
+            )}
           </div>
         </div>
         <h1 className="font-serif text-2xl text-stone-900 sm:text-3xl">
