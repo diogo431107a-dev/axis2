@@ -81,14 +81,26 @@ echo "and puts the data from snapshot $snapshot in its place."
 read -r -p "Type yes to go on: " answer
 [[ $answer == yes ]] || die "Nothing was changed. The restored copy is in $restored."
 
-systemctl stop "$part"
+# A module that starts on demand would be started again by the next visit: its socket stops too.
+on_demand=""
+systemctl cat "$part.socket" >/dev/null 2>&1 && on_demand=1
+if [[ -n $on_demand ]]; then
+  systemctl stop "$part.socket" "$part"
+else
+  systemctl stop "$part"
+fi
 if [[ -e $live ]]; then mv "$live" "$aside"; fi
 mv "$restored" "$live"
 chown -R "$part:$part" "$live"
 chmod 700 "$live"
 rm -rf "$tmp"
-systemctl start "$part"
-systemctl --no-pager --lines=0 status "$part" || true
+if [[ -n $on_demand ]]; then
+  systemctl start "$part.socket"
+  echo "$part starts again at its next visit."
+else
+  systemctl start "$part"
+  systemctl --no-pager --lines=0 status "$part" || true
+fi
 echo
 echo "Restored $part from snapshot $snapshot."
 [[ -e $aside ]] && echo "The data it replaced is in $aside: remove it when you're sure."
