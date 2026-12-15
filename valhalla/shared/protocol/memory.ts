@@ -48,8 +48,6 @@ export interface MemoryPage {
   rebuilding: boolean;
   /** How many chats a rebuild would read. */
   chats: number;
-  /** The database's daily backups, newest first. */
-  backups: { day: string; bytes: number }[];
   /** The moments pinned for this companion, oldest first, as they are sent. */
   pins: Pin[];
   /** The topics it leaves alone, oldest first, as they are sent. */

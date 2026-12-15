@@ -160,7 +160,6 @@ default.
 | `VALHALLA_MEMORY_ITERATIONS`    | `16`                                             | The most requests one run of the memory model may make.            |
 | `VALHALLA_CLEANUP_EVERY`        | `10`                                             | Consolidations between two tidy-ups of a companion's memory.       |
 | `VALHALLA_CLEANUP_DAYS`         | `7`                                              | …or days, if memory changed at all in that time.                   |
-| `VALHALLA_BACKUPS_KEPT`         | `14`                                             | How many daily backups of the database are kept.                   |
 | `PICTURE_MODEL`                 | `urn:air:sdxl:checkpoint:civitai:827184@2883731` | The CivitAI checkpoint a new companion starts on, as an AIR.       |
 | `PICTURE_PROMPT_MODEL`          | `claude-sonnet-5-5`                              | The model that writes a picture's prompt.                          |
 | `GROK_PICTURE_MODEL`            | `grok-imagine-image-2.0`                         | The xAI image model a companion on Grok Imagine makes pictures on. |
@@ -220,34 +219,10 @@ Everyone on Tier 3 in Heimdall can talk to companions on this key, so give Axis 
 its own and set a monthly spend limit for it in the Claude Console. The same goes for the xAI key,
 in the xAI Console.
 
-Valhalla backs its database up by itself once a day, while it runs, into
-`/var/lib/axis2-valhalla/backups/valhalla-YYYY-MM-DD.db`, and keeps the newest 14. **Back up now** on any Memory page makes today's at once. They are
-made with SQLite's `VACUUM INTO`, which writes a consistent copy without stopping anything; never
-copy the live `.db` file itself.
-
-Those copies sit on the same disk as the database: they guard against a bad change or a broken
-memory, not a lost disk. They hold everyone's private chats, so copy them elsewhere where only you
-can read them:
-
-```
-sudo install -m 600 -o "$USER" /var/lib/axis2-valhalla/backups/valhalla-$(date +%F).db ~/
-```
-
-**The daily backups don't hold the pictures** (nor the audio, which is simply read again when it is
-missing), only the database that lists them. To keep them,
-copy the folder elsewhere now and then:
-
-```
-sudo tar -czf ~/valhalla-pictures-$(date +%F).tar.gz -C /var/lib/axis2-valhalla pictures && sudo chown "$USER" ~/valhalla-pictures-*.tar.gz
-```
-
-To go back to one: stop the service, put the copy in place of `valhalla.db`, start it again.
-
-```
-sudo systemctl stop axis2-valhalla
-sudo install -m 600 -o axis2-valhalla -g axis2-valhalla /var/lib/axis2-valhalla/backups/valhalla-<day>.db /var/lib/axis2-valhalla/valhalla.db
-sudo systemctl start axis2-valhalla
-```
+Axis 2's nightly backup keeps everything Valhalla has, its database, pictures and speech, on this
+server and in pCloud, and restores it with `sudo /opt/axis2/backup/restore.sh valhalla`: see
+[Backups](../README.md#backups). Valhalla keeps no backups of its own. To make one before something
+risky, such as rebuilding a companion's memory, run `sudo systemctl start axis2-backup`.
 
 Companions belong to a Heimdall user **id**, so a user can change their username or email and keep
 them. When a user is deleted in Heimdall, Valhalla deletes their companions, chats and memory

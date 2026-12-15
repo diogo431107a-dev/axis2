@@ -5,9 +5,9 @@
 // here when the server has no key for it.
 import type { Request } from "express";
 import { heimdallAuth } from "@axis2/heimdall-client/server";
+import { rmSync } from "node:fs";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import { startDailyBackups } from "./backup.ts";
 import { createBusy } from "./busy.ts";
 import { createChats } from "./chat/chats.ts";
 import { readOnItsApi, runMemoryFor } from "./chat/write.ts";
@@ -48,8 +48,9 @@ export function createServices(db: DatabaseSync) {
   });
   scheduler.start();
 
-  const backupDir = join(STATE_DIR, "backups");
-  const stopBackups = startDailyBackups(db, backupDir, config.backupsKept);
+  // Until 2026-12-15 Valhalla kept daily copies of its database here, on the same disk. Axis 2's
+  // nightly backup (deploy/backup/) keeps it now, off the server too, so the old copies go.
+  rmSync(join(STATE_DIR, "backups"), { recursive: true, force: true });
 
   const pictures = startPictures(db);
   // A deleted user's pictures go with their companions; their files go right after.
@@ -107,7 +108,6 @@ export function createServices(db: DatabaseSync) {
     memory,
     memoryService,
     scheduler,
-    backupDir,
     pictureFiles: pictures.files,
     painter: pictures.painter,
     checkpoints: pictures.checkpoints,
@@ -127,7 +127,6 @@ export function createServices(db: DatabaseSync) {
     stop() {
       stopDeletedUsers();
       scheduler.stop();
-      stopBackups();
     },
   };
 }
