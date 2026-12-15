@@ -1,8 +1,10 @@
 import express, { type ErrorRequestHandler } from "express";
+import { dataRoutes } from "@axis2/data-exchange/server";
 import { heimdall2Auth, watchDeletedUsers } from "@axis2/heimdall2-client/server";
 import { USER_HEADER, type ApiError } from "../shared/protocol.ts";
 import { DB_FILE, openDatabase } from "./db.ts";
 import { StoreError } from "./errors.ts";
+import { createDataExchange } from "./data.ts";
 import { createSky } from "./sky.ts";
 
 const HOST = process.env.HOST ?? "127.0.0.1";
@@ -11,6 +13,7 @@ const PORT = Number(process.env.PORT ?? 4012);
 const db = openDatabase(DB_FILE);
 console.log(`Sky database: ${DB_FILE}`);
 const sky = createSky(db);
+const data = createDataExchange(db);
 
 // What belongs to users deleted from Heimdall 2 goes for good: checked now and every hour. The
 // last deletion seen is saved with the data, so each one is handled once. VACUUM gives the
@@ -46,6 +49,7 @@ app.use("/api", auth.sameOriginWrites, auth.requireUser, (req, res, next) => {
   next();
 });
 // Bodies are read only once the user is known.
+app.use("/api/data", express.json({ limit: "64mb" }));
 app.use("/api", express.json({ limit: "2mb" }));
 
 const owner = (req: express.Request) => auth.user(req).id;
@@ -59,6 +63,16 @@ app.get("/api/sky", (req, res) => {
 app.post("/api/sky/ops", (req, res) => {
   res.json(sky.applyOps(owner(req), req.body));
 });
+
+// Your data: the whole sky as one JSON file, and that file imported back in its place.
+app.use(
+  dataRoutes({
+    module: "star",
+    owner: (req) => auth.user(req).id,
+    exportData: (id) => data.exportData(id),
+    importData: (id, file, preview) => data.importData(id, file, preview),
+  }),
+);
 
 app.use("/api", (_req, res) => {
   res.status(404).json({ error: "No such API" } satisfies ApiError);

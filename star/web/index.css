@@ -869,15 +869,16 @@ textarea.txt {
   .brand h1 {
     font-size: 18px;
   }
-  /* Two rows: the name and the account, then search and the add button. */
+  /* Two rows: the name, Your data and the account, then search and the add button. */
   .brand {
-    flex: 1 1 calc(100% - 64px);
+    flex: 1 1 calc(100% - 112px);
     margin-right: 0;
   }
   .tools {
     display: contents;
   }
-  .btn.account {
+  .btn.account,
+  .btn.data {
     order: 2;
   }
   .search {
@@ -975,7 +976,8 @@ img {
   height: 24px;
   flex: none;
 }
-.btn.account {
+.btn.account,
+.btn.data {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -986,7 +988,8 @@ img {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.btn.account svg {
+.btn.account svg,
+.btn.data svg {
   width: 14px;
   height: 14px;
   flex: none;
@@ -1116,11 +1119,90 @@ dialog::backdrop {
 }
 
 @media (max-width: 767px) {
-  .btn.account span {
+  .btn.account span,
+  .btn.data span {
     display: none;
   }
   .notice {
     bottom: auto;
     top: calc(env(safe-area-inset-top, 0px) + 118px);
   }
+}
+
+/* ---------- Your data ---------- */
+.yd h3 {
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.yd-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.yd-row .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.yd-row svg {
+  width: 14px;
+  height: 14px;
+}
+.yd-end {
+  justify-content: flex-end;
+}
+.yd-check {
+  margin-top: 16px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.yd-file {
+  margin: 0 0 8px;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.yd-counts {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.yd-counts th,
+.yd-counts td {
+  padding: 3px 0;
+  text-align: right;
+}
+.yd-counts thead th {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--ink-faint);
+}
+.yd-counts tbody th {
+  text-align: left;
+  font-weight: 400;
+}
+.yd-gone {
+  color: var(--danger);
+  font-weight: 600;
+}
+.yd-same {
+  color: var(--ink-faint);
+}
+.yd-error {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--danger);
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }

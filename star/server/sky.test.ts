@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { LIMITS, type Op, type Star } from "../shared/protocol.ts";
 import { openDatabase } from "./db.ts";
 import { StoreError } from "./errors.ts";
+import { createDataExchange } from "./data.ts";
 import { createSky, type SkyStore } from "./sky.ts";
 
 /** The StoreError a call throws (fails the test if it doesn't throw one). */
@@ -234,5 +235,108 @@ describe("batches", () => {
     expect(refusal(() => sky.applyOps("odin", { ops: [] })).status).toBe(400);
     const ops = Array.from({ length: LIMITS.opsPerBatch + 1 }, () => ({ op: "removeLink", id: "x" }));
     expect(refusal(() => sky.applyOps("odin", { batch: "b", ops })).message).toContain("at most");
+  });
+});
+
+describe("your data", () => {
+  let data: ReturnType<typeof createDataExchange>;
+  beforeEach(() => {
+    data = createDataExchange(db);
+    addStar("odin", star("bob", null, { hue: 2 }));
+    addStar("odin", star("carla", "bob"));
+    addStar("odin", star("diego"));
+    addStar("odin", star("laura", "diego"));
+    apply("odin", { op: "addLink", link: { id: "l1", a: "carla", b: "laura", relation: "cousin" } });
+  });
+  interface File {
+    format: string;
+    version: number;
+    stars: { id?: string; name: string; hue?: number; stars: { id?: string; name: string; relation?: string }[] }[];
+    links: { id?: string; a: string; b: string; relation: string }[];
+  }
+  const exported = (owner = "odin") => structuredClone(data.exportData(owner)) as unknown as File;
+  const save = (file: unknown, owner = "odin", preview = false) => data.importData(owner, file, preview).summary;
+  const none = { added: 0, changed: 0, deleted: 0 };
+
+  it("exports relatives nested in their star; the same file changes nothing", () => {
+    const file = exported();
+    expect(file).toMatchObject({ format: "star", version: 2 });
+    expect(file.stars).toEqual([
+      {
+        id: "bob",
+        name: "bob",
+        memo: "",
+        relation: "",
+        hue: 2,
+        x: 1,
+        y: 2,
+        stars: [{ id: "carla", name: "carla", memo: "", relation: "brother", x: 1, y: 2, stars: [] }],
+      },
+      expect.objectContaining({ id: "diego", stars: [expect.objectContaining({ id: "laura" })] }),
+    ]);
+    expect(file.links).toEqual([{ id: "l1", a: "carla", b: "laura", relation: "cousin" }]);
+    expect(save(file)).toEqual({ stars: { ...none, unchanged: 4 }, connections: { ...none, unchanged: 1 } });
+  });
+
+  it("edits, reties, adds and deletes as the file says; open pages see a new revision", () => {
+    const rev = sky.load("odin").rev;
+    const file = exported();
+    const [bob, diego] = file.stars;
+    bob!.name = "Bob";
+    // Laura is tied to Bob now, and Diego goes; a new relative without a place gets one.
+    bob!.stars.push({ ...diego!.stars[0]!, relation: "wife" }, { name: "Mia", relation: "daughter" } as never);
+    file.stars = [bob!];
+    file.links = [];
+    expect(save(file, "odin", true)).toEqual({
+      stars: { added: 1, changed: 2, deleted: 1, unchanged: 1 },
+      connections: { ...none, deleted: 1, unchanged: 0 },
+    });
+    expect(names("odin")).toEqual(["bob", "carla", "diego", "laura"]);
+    save(file);
+    const after = sky.load("odin");
+    expect(after.rev).toBe(rev + 1);
+    expect(after.stars.map((s) => [s.name, s.parent, s.relation])).toEqual([
+      ["Bob", null, ""],
+      ["carla", "bob", "brother"],
+      ["laura", "bob", "wife"],
+      ["Mia", "bob", "daughter"],
+    ]);
+    expect(after.links).toEqual([]);
+    const mia = after.stars.find((s) => s.name === "Mia")!;
+    expect(Math.hypot(mia.x - 1, mia.y - 2)).toBeCloseTo(80);
+    expect(mia.hue).toBe(2);
+  });
+
+  it("swaps two connections' ends, and makes a relative a main star", () => {
+    const file = exported();
+    const laura = file.stars[1]!.stars.pop()!;
+    file.stars.push({ ...laura, hue: 4 } as never);
+    file.links = [
+      { id: "l1", a: "bob", b: "laura", relation: "friend" },
+      { a: "carla", b: "diego", relation: "aunt" },
+    ];
+    expect(save(file)).toEqual({
+      stars: { ...none, changed: 1, unchanged: 3 },
+      connections: { added: 1, changed: 1, deleted: 0, unchanged: 0 },
+    });
+    expect(sky.load("odin").stars.find((s) => s.id === "laura")).toMatchObject({ parent: null, hue: 4 });
+  });
+
+  it("refuses a bad file whole, saying where, and someone else's ids", () => {
+    let file = exported();
+    file.links[0]!.b = "nobody";
+    expect(() => save(file)).toThrow(/^links\[0\]\.b: must be the id of a star in the file/);
+    file = exported();
+    file.links.push({ a: "laura", b: "carla", relation: "" });
+    expect(() => save(file)).toThrow(/^links\[1\]: those two stars are already connected/);
+    file = exported();
+    file.links = [{ a: "bob", b: "carla", relation: "" }];
+    expect(() => save(file)).toThrow(/already tied together/);
+    file = exported();
+    file.stars[0]!.stars[0]!.name = 5 as never;
+    expect(() => save(file)).toThrow(/^stars\[0\]\.stars\[0\]\.name: /);
+    expect(() => save(exported(), "freya")).toThrow(/belongs to someone else/);
+    expect(() => save({ format: "star", version: 1, stars: [] })).toThrow(/old backup/);
+    expect(names("odin")).toEqual(["bob", "carla", "diego", "laura"]);
   });
 });

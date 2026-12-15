@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Maximize, Minus, Plus, User } from "lucide-react";
+import { Database, Maximize, Minus, Plus, User } from "lucide-react";
 import {
   SignedOutError,
   fetchMe,
@@ -19,6 +19,7 @@ import { Scene, type SceneEvents } from "./sky/scene.ts";
 import { SkyStore } from "./sky/store.ts";
 import { Sync, type SyncState } from "./sync.ts";
 import { AboutButton } from "./ui/About.tsx";
+import { YourDataDialog } from "./ui/YourDataDialog.tsx";
 
 const RELATIONS = [
   "mother",
@@ -132,6 +133,7 @@ function SkyPage({ me, initial }: { me: Me; initial: Sky }) {
   const [connectProblem, setConnectProblem] = useState("");
   const [pending, setPending] = useState<{ a: string; b: string } | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
+  const [yourData, setYourData] = useState(false);
   const [collapsed, setCollapsed] = useState(isNarrow);
 
   const sceneRef = useRef<Scene | null>(null);
@@ -358,6 +360,10 @@ function SkyPage({ me, initial }: { me: Me; initial: Sky }) {
           >
             + Someone I know
           </button>
+          <button type="button" className="btn data" onClick={() => setYourData(true)} title="Your data">
+            <Database aria-hidden />
+            <span>Your data</span>
+          </button>
           <a
             className="btn account"
             href={me.accountUrl}
@@ -371,6 +377,12 @@ function SkyPage({ me, initial }: { me: Me; initial: Sky }) {
           </a>
         </div>
       </header>
+      {yourData && (
+        <YourDataDialog
+          onSignedOut={(err) => setSignedOut(signInUrl(err.loginUrl))}
+          onClose={() => setYourData(false)}
+        />
+      )}
 
       {connectName && (
         <div className="banner">

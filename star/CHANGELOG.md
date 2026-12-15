@@ -2,6 +2,10 @@
 
 What changed in Star, newest first. Each version is tagged in git as `star-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
+## Unreleased
+
+- **Your data.** A new **Your data** button, next to your account, downloads your whole sky as one JSON file in which every star and connection has its id. You can change that file with any tool and **import** it back: you first see how many stars and connections would be added, changed and deleted, then **Replace my data** makes your sky exactly what the file says. Stars you add in the file without a position are put next to their star.
+
 ## 0.0.2 — 2026-12-14
 
 - **Every Man is a Star joins Axis 2.** It is Star from Axis 1 (0.0.6), the same sky of people and their families. Users sign in with their Heimdall 2 account, and it is in the **Tier 1** plan. It starts with an empty sky. Star in Axis 1 is switched off when this one is installed.
