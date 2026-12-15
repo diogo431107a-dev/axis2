@@ -39,11 +39,11 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
     ["review", "Weekly review"],
     ["done", "Done"],
     ["trash", "Trash"],
-    ["data", "Export / import"],
+    ["data", "Your data"],
   ];
   const LEAD = {
     trash: "Deleted things wait here until you empty the trash. Restore anything you still need.",
-    data: "Back up everything to a JSON file, or restore from one.",
+    data: "Everything you keep in Atman as one file: to back up, or to edit with any tool and import again.",
     review: "Once a week, get clear, get current and get creative, so you can trust the system again.",
     inbox: "Everything captured lands here. Process it to empty: decide what each thing is and where it goes.",
     next: "The very next physical, visible actions, sorted by the context you need to do them.",
@@ -418,26 +418,48 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
     if (msg) toast(msg);
   };
 
-  // ---- Export and import (the Export / import page) ----------------------------------------
-  // Import accepts Atman's own exports and the Atman GTD artifact's, which wrap the system the
-  // same way ({ data: {...} }). The first click checks the file, the second replaces everything.
-  let imArmed = false,
-    imMsg = "";
+  // ---- Your data (the Your data page) ------------------------------------------------------
+  // Everything as one JSON file, the same as GET /api/data writes, and such a file imported back:
+  // the server first counts what would change (PUT /api/data?preview=1), then, once confirmed,
+  // puts the file's system in place of this one. Files from the old Export and from the Atman GTD
+  // artifact ({ data: {...} }) still import.
+  let imMsg = "",
+    imCheck = null; // { name, text, summary } once a file has been checked
+  const KIND_NAMES = {
+    workspaces: "Workspaces",
+    items: "Items",
+    projects: "Projects",
+    agendas: "Agendas",
+    reference: "Reference",
+    other: "Horizons, contexts, review",
+  };
   const exportJson = () =>
-    JSON.stringify({ app: "atman", format: 2, exported: new Date().toISOString(), data: S }, null, 2);
+    JSON.stringify({ format: "atman", version: 2, exportedAt: new Date().toISOString(), system: S }, null, 2) + "\n";
   const exName = () => "atman-" + today() + ".json";
   const exMsg = (m) => {
     const e = $("#exMsg");
     if (e) e.textContent = m;
   };
+  /** PUT /api/data with the file's text; resolves to the answer, or throws an Error to show. */
+  const putData = async (text, preview) => {
+    const r = await fetch("/api/data" + (preview ? "?preview=1" : ""), {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: text,
+    });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401) throw new SignedOutError(j.loginUrl || "");
+    if (!r.ok) throw new Error(j.error || "The server couldn’t read that file.");
+    return j;
+  };
   const dataAct = async (a) => {
-    if (S.ws.some(isLocked) && a !== "import") return render();
+    if (S.ws.some(isLocked) && (a === "exdl" || a === "excopy")) return render();
     if (a === "excopy") {
       try {
         await navigator.clipboard.writeText(exportJson());
         exMsg("Copied. Paste it into a .json file to keep it.");
       } catch {
-        exMsg("Copy was blocked here. Use Download JSON instead.");
+        exMsg("Copy was blocked here. Use Download instead.");
       }
       return;
     }
@@ -452,42 +474,69 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
       exMsg("Download started: " + exName() + ".");
       return;
     }
-    if (a === "import") {
-      let txt = pv("imText").trim();
-      const f = $("#imFile")?.files?.[0];
-      if (!txt && f) txt = await f.text();
-      const fail = (m) => {
-        imMsg = m;
-        imArmed = false;
-        render();
-      };
-      if (!txt) return fail("Choose a file or paste JSON first.");
-      let o;
-      try {
-        o = JSON.parse(txt);
-      } catch {
-        return fail("That isn’t valid JSON.");
-      }
-      const d = o && o.data && o.data.ws ? o.data : o;
-      if (!isState(d)) return fail("This doesn’t look like an Atman export.");
-      if (!imArmed) {
-        imArmed = true;
-        imMsg = "";
-        // Redrawing the page empties the box, so what was pasted goes back in.
-        const keep = pv("imText");
-        render();
-        const t = $("#imText");
-        if (t) t.value = keep;
-        return;
-      }
-      imArmed = false;
+    const fail = (e) => {
+      if (e instanceof SignedOutError) return signOut(e);
+      imMsg = e.message;
+      imCheck = null;
+      render();
+    };
+    if (a === "imcancel") {
+      imCheck = null;
       imMsg = "";
-      unlocked.clear();
-      change("Imported " + d.items.length + " items from backup", () => {
-        S = load(d);
-        C = null;
-      });
+      return render();
     }
+    if (a === "import") {
+      let text = pv("imText").trim(),
+        name = "Pasted JSON";
+      const f = $("#imFile")?.files?.[0];
+      if (!text && f) {
+        text = await f.text();
+        name = f.name;
+      }
+      if (!text) return fail(new Error("Choose a file or paste JSON first."));
+      try {
+        JSON.parse(text);
+      } catch {
+        return fail(new Error("That isn’t valid JSON."));
+      }
+      try {
+        // Anything still waiting to be saved goes first, so the counts compare with it.
+        await flush();
+        imCheck = { name, text, summary: (await putData(text, true)).summary };
+        imMsg = "";
+        render();
+      } catch (e) {
+        fail(e);
+      }
+      return;
+    }
+    if (a === "imapply" && imCheck) {
+      try {
+        await flush();
+        await putData(imCheck.text, false);
+        imCheck = null;
+        imMsg = "";
+        unlocked.clear();
+        adopt(await apiFetch("/api/state"), "Imported: Atman now holds what the file says.");
+      } catch (e) {
+        fail(e);
+      }
+    }
+  };
+  const importChecked = () => {
+    if (!imCheck) return "";
+    const rows = Object.entries(imCheck.summary)
+      .map(
+        ([k, c]) =>
+          `<tr><th scope="row">${esc(KIND_NAMES[k] || k)}</th><td>${c.added}</td><td>${c.changed}</td><td${c.deleted ? ' class="danger"' : ""}>${c.deleted}</td><td class="hint2">${c.unchanged}</td></tr>`,
+      )
+      .join("");
+    const changes = Object.values(imCheck.summary).some((c) => c.added + c.changed + c.deleted > 0);
+    return `<p class="hint2">${esc(imCheck.name)}</p><table class="counts"><thead><tr><th></th><th>Added</th><th>Changed</th><th>Deleted</th><th>Unchanged</th></tr></thead><tbody>${rows}</tbody></table>${
+      changes
+        ? `<div class="clbtns"><button class="btn ghost" data-act="imcancel">Cancel</button><button class="btn" data-act="imapply">Replace my data</button></div>`
+        : `<p class="hint2">The file matches your data: nothing would change.</p><div class="clbtns"><button class="btn ghost" data-act="imcancel">Close</button></div>`
+    }`;
   };
 
   // ---- Trash ---------------------------------------------------------------------------------
@@ -1374,12 +1423,15 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
     },
     data: () => {
       const locked = S.ws.filter(isLocked);
-      return `<section class="np"><h2>Export</h2><p class="hint2">A full backup of every workspace: lists, projects, plans, reference, horizons, contexts and review history.</p>${
+      return `<section class="np"><h2>Everything, as JSON</h2><p class="hint2">Everything you keep in Atman as one JSON file you can read, edit with any tool and import again: every workspace, with its lists, projects, plans, reference, horizons, contexts and review history. Importing replaces your Atman data with the file: items are matched by their id, items without an id are added, and anything not in the file is deleted.</p>${
         locked.length
           ? `<p class="err">Unlock ${locked.map((w) => esc(w.name)).join(", ")} first. Locked workspaces can’t be exported.</p>`
-          : `<div class="clbtns"><button class="btn" data-act="exdl">Download JSON</button><button class="btn ghost" data-act="excopy">Copy JSON</button></div><p class="hint2" id="exMsg" role="status"></p>`
-      }</section>
-    <section class="np"><h2>Import</h2><p class="hint2">Choose a JSON file exported from Atman or the Atman GTD artifact, or paste its contents. Importing replaces all current data in every workspace; Undo brings it back.</p><div class="pinrow start"><input type="file" id="imFile" accept=".json,application/json" aria-label="JSON file"></div><textarea id="imText" class="refb" rows="6" placeholder="Or paste exported JSON here" aria-label="JSON to import"></textarea><div class="clbtns"><button class="btn" data-act="import">${imArmed ? "Click again to replace all data" : "Import"}</button></div><p class="err" role="alert">${esc(imMsg)}</p></section>`;
+          : `<div class="clbtns"><button class="btn" data-act="exdl">Download</button><button class="btn ghost" data-act="excopy">Copy</button></div><p class="hint2" id="exMsg" role="status"></p>`
+      }${
+        imCheck
+          ? importChecked()
+          : `<p class="hint2">To import, choose a file saved here (or by the Atman GTD artifact), or paste its contents. You see what would change before anything does.</p><div class="pinrow start"><input type="file" id="imFile" accept=".json,application/json" aria-label="JSON file"></div><textarea id="imText" class="refb" rows="6" placeholder="Or paste exported JSON here" aria-label="JSON to import"></textarea><div class="clbtns"><button class="btn ghost" data-act="import">Import…</button></div>`
+      }<p class="err" role="alert">${esc(imMsg)}</p></section>`;
     },
   };
   const count = (v) => {
@@ -1515,7 +1567,7 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
         go("projects");
       }
     } else if (["trrestore", "trkill", "trempty"].includes(a)) trAct(a, b);
-    else if (["exdl", "excopy", "import"].includes(a)) dataAct(a);
+    else if (["exdl", "excopy", "import", "imapply", "imcancel"].includes(a)) dataAct(a);
     else if (["lockpanel", "locknow", "unlock", "pinset", "pinchange", "pinremove"].includes(a)) lockAct(a);
     else if (a === "cl" && b.dataset.v === "start") startClar();
     else if (a === "clcx") {

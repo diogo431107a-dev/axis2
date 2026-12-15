@@ -197,6 +197,94 @@ describe("the API", () => {
   });
 });
 
+describe("your data", () => {
+  const putData = (user: string, body: unknown, preview = false) =>
+    fetch(
+      `${base}/api/data${preview ? "?preview=1" : ""}`,
+      as(user, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", Origin: base },
+        body: JSON.stringify(body),
+      }),
+    );
+  const full = {
+    ws: [{ id: "w", name: "Work", view: "inbox" }],
+    items: [
+      { id: "a", ws: "w", list: "inbox", title: "Call Ana" },
+      { id: "b", ws: "w", list: "next", title: "Buy milk" },
+    ],
+    projects: [{ id: "p", ws: "w", title: "Move house" }],
+    agendas: [],
+    refs: [],
+    hz: { w: { purpose: "" } },
+  };
+
+  test("exports the whole system; the same file changes nothing", async () => {
+    assert.equal(
+      (await put("ana", { rev: (await (await fetch(`${base}/api/state`, as("ana"))).json()).rev, data: full })).status,
+      200,
+    );
+    const r = await fetch(`${base}/api/data`, as("ana"));
+    assert.match(r.headers.get("content-disposition") ?? "", /atman-\d{4}-\d\d-\d\d\.json/);
+    const file = (await r.json()) as { format: string; version: number; system: typeof full };
+    assert.equal(file.format, "atman");
+    assert.equal(file.version, 2);
+    assert.deepEqual(file.system, full);
+    const same = (await (await putData("ana", file)).json()) as { summary: Record<string, { changed: number }> };
+    assert.ok(Object.values(same.summary).every((c) => c.changed === 0));
+  });
+
+  test("counts by id, previews without saving, then replaces the system", async () => {
+    const file = (await (await fetch(`${base}/api/data`, as("ana"))).json()) as { system: typeof full };
+    const edited = structuredClone(file);
+    edited.system.items = [
+      { ...full.items[0]!, title: "Call Ana back" },
+      { ws: "w", list: "inbox", title: "New" } as never,
+    ];
+    edited.system.ws[0]!.view = "next"; // where a workspace is looking isn't a change
+    const before = await (await fetch(`${base}/api/state`, as("ana"))).json();
+    const preview = await (await putData("ana", edited, true)).json();
+    assert.deepEqual(preview, {
+      preview: true,
+      summary: {
+        workspaces: { added: 0, changed: 0, deleted: 0, unchanged: 1 },
+        items: { added: 1, changed: 1, deleted: 1, unchanged: 0 },
+        projects: { added: 0, changed: 0, deleted: 0, unchanged: 1 },
+        agendas: { added: 0, changed: 0, deleted: 0, unchanged: 0 },
+        reference: { added: 0, changed: 0, deleted: 0, unchanged: 0 },
+        other: { added: 0, changed: 0, deleted: 0, unchanged: 1 },
+      },
+    });
+    assert.deepEqual(await (await fetch(`${base}/api/state`, as("ana"))).json(), before);
+    assert.equal((await putData("ana", edited)).status, 200);
+    const after = (await (await fetch(`${base}/api/state`, as("ana"))).json()) as { rev: number; data: typeof full };
+    assert.equal(after.rev, (before as { rev: number }).rev + 1);
+    assert.deepEqual(
+      after.data.items.map((i) => i.title),
+      ["Call Ana back", "New"],
+    );
+    assert.match(after.data.items[1]!.id, /^[0-9a-f-]{36}$/);
+  });
+
+  test("still imports the page's old export and the artifact's", async () => {
+    const r = await putData("bob", { app: "atman", format: 2, exported: "2026-01-01", data: full }, true);
+    assert.equal(((await r.json()) as { summary: { items: { added: number } } }).summary.items.added, 2);
+  });
+
+  test("refuses a bad file whole, saying where", async () => {
+    const bad = async (system: unknown) =>
+      (await (await putData("ana", { format: "atman", version: 2, system })).json()) as { error: string };
+    assert.match((await bad({ ...full, ws: [] })).error, /^system\.ws: /);
+    assert.match((await bad({ ...full, items: [{ id: "x", ws: "nope" }] })).error, /^system\.items\[0\]\.ws: /);
+    assert.match((await bad({ ...full, items: [{ id: '"><b>', ws: "w" }] })).error, /^system\.items\[0\]\.id: /);
+    assert.match((await bad({ ...full, items: [full.items[0], full.items[0]] })).error, /used twice/);
+    assert.match(
+      (await bad({ ...full, projects: [{ id: "p", ws: "w", support: [{ id: "<x>" }] }] })).error,
+      /support\[0\]\.id/,
+    );
+  });
+});
+
 describe("deleted users", () => {
   test("their systems are deleted, and only theirs", async () => {
     await put("bob", { rev: 0, data: SYSTEM });
@@ -216,6 +304,6 @@ describe("deleted users", () => {
     }
     assert.equal(store.lastDeletedSeq(), 2);
     assert.deepEqual(store.get("id-bob"), { rev: 0, data: null });
-    assert.equal(store.get("id-ana").rev, 1);
+    assert.notEqual(store.get("id-ana").data, null);
   });
 });

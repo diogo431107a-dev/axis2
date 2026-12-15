@@ -1097,3 +1097,23 @@ kbd {
     transition: none;
   }
 }
+/* Your data: what an import would change */
+table.counts {
+  border-collapse: collapse;
+  margin: 8px 0;
+  font-variant-numeric: tabular-nums;
+}
+table.counts th,
+table.counts td {
+  padding: 4px 10px;
+  text-align: right;
+}
+table.counts th[scope="row"] {
+  text-align: left;
+  font-weight: 500;
+}
+table.counts thead th {
+  font-size: 12px;
+  font-weight: 500;
+  opacity: 0.7;
+}

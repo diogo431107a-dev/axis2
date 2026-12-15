@@ -110,6 +110,20 @@ export class Store {
     });
   }
 
+  /** Saves `data` whatever the stored revision (an import), and returns the new revision. */
+  replace(userId: string, data: string): number {
+    return this.transaction(() => {
+      const next = this.get(userId).rev + 1;
+      this.db
+        .prepare(
+          `INSERT INTO docs (user_id, rev, data, updated_at) VALUES (?, ?, ?, ?)
+           ON CONFLICT (user_id) DO UPDATE SET rev = excluded.rev, data = excluded.data, updated_at = excluded.updated_at`,
+        )
+        .run(userId, next, data, this.now());
+      return next;
+    });
+  }
+
   /** The last seq of Heimdall 2's deleted-users feed that was handled (0 at first). */
   lastDeletedSeq(): number {
     const row = this.db.prepare("SELECT value FROM meta WHERE key = 'deleted_seq'").get() as

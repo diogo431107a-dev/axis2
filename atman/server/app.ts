@@ -6,6 +6,8 @@ import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { heimdall2Auth, type Heimdall2Options, type Middleware } from "@axis2/heimdall2-client/server";
+import { dataRoutes } from "@axis2/data-exchange/server";
+import { createDataExchange } from "./data.ts";
 import type { Store } from "./store.ts";
 import { VERSIONS } from "./versions.ts";
 
@@ -119,6 +121,13 @@ export function createApp(options: AppOptions) {
   const { store } = options;
   const auth = heimdall2Auth({ module: "atman", ...options.heimdall2 });
   const publicDir = options.publicDir ?? defaultPublicDir();
+  const data = createDataExchange(store);
+  const yourData = dataRoutes({
+    module: "atman",
+    owner: (req) => auth.user(req).id,
+    exportData: (id) => data.exportData(id),
+    importData: (id, file, preview) => data.importData(id, file, preview),
+  });
 
   async function sendFile(res: ServerResponse, file: string, headers: Record<string, string> = {}): Promise<void> {
     let body: Buffer;
@@ -144,6 +153,26 @@ export function createApp(options: AppOptions) {
     const user = auth.user(req);
 
     if (path === "/api/me" && req.method === "GET") return auth.me(req, res);
+
+    // Your data: the whole system as one JSON file, and such a file imported in its place.
+    if (path === "/api/data" || path.startsWith("/api/data/")) {
+      if (req.method === "PUT") {
+        let text: string;
+        try {
+          // A file may be pretty-printed; the system in it is checked against MAX_STATE_BYTES.
+          text = await readBody(req, 4 * MAX_STATE_BYTES);
+        } catch (err) {
+          if (err instanceof BodyTooLarge) return sendJson(res, 413, { error: "Too large to import" });
+          throw err;
+        }
+        try {
+          (req as IncomingMessage & { body?: unknown }).body = JSON.parse(text);
+        } catch {
+          return sendJson(res, 400, { error: "That file isn't JSON", code: "invalid" });
+        }
+      }
+      return yourData(req, res, () => sendJson(res, 404, { error: "No such API" }));
+    }
 
     if (path === "/api/state" && req.method === "GET") {
       const doc = store.get(user.id);

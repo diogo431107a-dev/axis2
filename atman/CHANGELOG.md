@@ -1,5 +1,9 @@
 # Atman changelog
 
+## Unreleased
+
+- **Your data replaces Export / import.** The page is now called **Your data**, like in the other modules. **Download** and **Copy** save everything as one JSON file in which every workspace, item, project, agenda and reference entry has its id. You can change that file with any tool and **import** it back: you first see how many of each would be added, changed and deleted, then **Replace my data** makes Atman exactly what the file says. Files saved by the old Export, and by the Atman GTD artifact, still import. Importing can no longer be undone with Undo: download a copy first if you may want to go back.
+
 ## 0.0.10 — 2026-12-08
 
 - **Your plan next to your name.** The top right shows your tier from Heimdall 2 (Tier 2, Tier 3 or Admin) beside your name.

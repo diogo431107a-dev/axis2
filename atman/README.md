@@ -17,6 +17,8 @@ The page (`public/`) is the artifact's own HTML, CSS and JavaScript. Its data no
 | `GET /api/me`    | The signed-in user                                                                            |
 | `GET /api/state` | `{ rev, data }`: the user's system, `data: null` before their first save                      |
 | `PUT /api/state` | `{ rev, data }` → `{ rev }`, or `409 { rev, data }` if `rev` is not the stored one. 5 MB max. |
+| `GET /api/data`  | Your data: the system as one JSON file                                                        |
+| `PUT /api/data`  | Put such a file's system in place of the stored one (`?preview=1`: only count)                |
 | `GET /healthz`   | `ok`, for the installer                                                                       |
 
 `/api` needs a Heimdall 2 session whose plan includes Atman (`@axis2/heimdall2-client`). The data is stored by the user's id, and deleted only when Heimdall 2 lists that id as deleted.
@@ -34,7 +36,9 @@ Set by `deploy/install.sh` in `/etc/axis2/atman.env` and `/etc/axis2/suite.env`:
 | `HEIMDALL2_INTERNAL_URL`, `HEIMDALL2_PUBLIC_URL` | Heimdall 2, for checking sessions and for sending people to sign in       |
 | `STATE_DIRECTORY`                                | Set by systemd: `/var/lib/axis2-atman`, which holds `atman.db`            |
 
-The data is one SQLite file, `/var/lib/axis2-atman/atman.db`. Copy that file to back it up. Each user can also **Export** their own system from the bottom of any page, and **Import** it back.
+The data is one SQLite file, `/var/lib/axis2-atman/atman.db`. Copy that file to back it up. Each user can also download their own system from **Your data** (in the menu) and import it back.
+
+**Your data** writes `{ "format": "atman", "version": 2, "exportedAt", "system": { … } }`, described by [`@axis2/data-exchange`](../packages/data-exchange/README.md): `system` is exactly what the page saves (`ws`, `items`, `projects`, `agendas`, `refs`, `hz`, `review`, …). Importing a file puts its system in place of the stored one, in one step, after showing how many workspaces, items, projects, agendas and reference entries would be added, changed and deleted (matched by `id`; anything without an `id` is given one). Every `id` must be letters, digits, `-` and `_`, and each item, project, agenda and reference entry must name a workspace of the file in `ws`. Files saved by the old Export, and by the Atman GTD artifact (`{ "data": { … } }`), still import.
 
 ## Development
 
