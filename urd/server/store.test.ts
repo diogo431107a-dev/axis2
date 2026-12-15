@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "./db.ts";
+import { createDataExchange } from "./data.ts";
 import { StoreError, createStore, type Store } from "./store.ts";
 
 /** The StoreError a call throws (fails the test if it doesn't throw one). */
@@ -479,4 +480,126 @@ it("deletes everything of users deleted from Heimdall 2", () => {
   expect(store.lastDeletedSeq()).toBe(6);
   expect(store.state("bob", { today: "2026-10-15" }).all.overall.sessions).toBe(0);
   expect(state("2026-10-15").all.overall.sessions).toBe(1);
+});
+
+describe("your data", () => {
+  let data: ReturnType<typeof createDataExchange>;
+  beforeEach(() => {
+    data = createDataExchange(db, () => now);
+    session("2026-10-14T09:00", "2026-10-14T10:00", "Book", ["deep"], "Chapter 1");
+    session("2026-10-14T23:00", "2026-10-15T01:00", null);
+    store.updateProject("alice", store.projects("alice", { day: "2026-10-15" })[0]!.id, { estimate: 36_000 });
+    at("2026-10-15T12:00");
+  });
+  interface File {
+    format: string;
+    version: number;
+    projects: { id?: string; name: string; estimate: number | null; archived: boolean }[];
+    sessions: {
+      id?: string;
+      project: string | null;
+      task: string | null;
+      tags: string[];
+      startedAt: string;
+      endedAt: string | null;
+      zone: string;
+      stop: string | null;
+    }[];
+  }
+  const exported = () => structuredClone(data.exportData("alice")) as unknown as File;
+  const save = (file: unknown, owner = "alice", preview = false) => data.importData(owner, file, preview).summary;
+  const none = { added: 0, changed: 0, deleted: 0 };
+
+  it("exports projects and sessions with ids; the same file changes nothing", () => {
+    const file = exported();
+    expect(file).toMatchObject({ format: "urd", version: 2 });
+    expect(file.projects).toEqual([
+      expect.objectContaining({ name: "Book", estimate: 36_000, archived: false, estimateLog: [expect.anything()] }),
+    ]);
+    expect(file.sessions[0]).toMatchObject({
+      project: file.projects[0]!.id,
+      task: "Chapter 1",
+      tags: ["deep"],
+      startedAt: "2026-10-14T09:00:00Z",
+      endedAt: "2026-10-14T10:00:00Z",
+      zone: "UTC",
+      stop: "manual",
+      day: "2026-10-14",
+      seconds: 3600,
+    });
+    expect(save(file)).toEqual({ projects: { ...none, unchanged: 1 }, sessions: { ...none, unchanged: 2 } });
+  });
+
+  it("edits, adds and deletes as the file says; a session's days follow its times", () => {
+    const file = exported();
+    file.projects[0]!.name = "The book";
+    file.projects[0]!.estimate = 72_000;
+    file.projects.push({ name: "Garden", estimate: null, archived: true });
+    file.sessions[0]!.endedAt = "2026-10-14T09:30:00Z";
+    file.sessions[1]!.project = "garden"; // by name, ignoring case
+    file.sessions.push({
+      project: null,
+      task: "Taxes",
+      tags: ["#Admin"],
+      startedAt: "2026-10-15T11:00:00Z",
+      endedAt: null,
+      zone: "UTC",
+      stop: null,
+    });
+    expect(save(file, "alice", true)).toEqual({
+      projects: { ...none, added: 1, changed: 1, unchanged: 0 },
+      sessions: { ...none, added: 1, changed: 2, unchanged: 0 },
+    });
+    expect(store.projects("alice", { day: "2026-10-15" }).map((p) => p.name)).toEqual(["Book"]);
+    save(file);
+    const projects = store.projects("alice", { day: "2026-10-15" });
+    expect(projects.map((p) => [p.name, p.estimate, p.archived, p.estimateLog.length])).toEqual([
+      ["Garden", null, true, 0],
+      ["The book", 72_000, false, 2],
+    ]);
+    const today = state("2026-10-15");
+    expect(today.running).toMatchObject({ task: "Taxes", tags: ["admin"] });
+    // 23:00 to 01:00 counts an hour on each day.
+    expect(state("2026-10-14").all.today.seconds).toBe(1800 + 3600);
+    expect(exported().sessions.find((s) => s.task === null)!.project).toBe(projects[0]!.id);
+    file.sessions = [];
+    expect(save(file)).toMatchObject({ sessions: { ...none, deleted: 3, unchanged: 0 } });
+    expect(state("2026-10-15").running).toBeNull();
+  });
+
+  it("renames two projects into each other's names", () => {
+    const garden = store.start("alice", { zone: UTC, project: "Garden", switch: true });
+    store.stop("alice");
+    const file = exported();
+    const [book, gardenProject] = file.projects;
+    [book!.name, gardenProject!.name] = [gardenProject!.name, book!.name];
+    expect(save(file).projects).toEqual({ ...none, changed: 2, unchanged: 0 });
+    expect(exported().sessions.find((s) => s.id === garden.id)!.project).toBe(gardenProject!.id);
+    expect(store.projects("alice", { day: "2026-10-15" }).find((p) => p.id === gardenProject!.id)!.name).toBe("Book");
+  });
+
+  it("refuses a bad file whole, saying where, and someone else's ids", () => {
+    let file = exported();
+    file.sessions[0]!.project = "Nope";
+    expect(() => save(file)).toThrow(/^sessions\[0\]\.project: must be the id or name of a project in the file/);
+    file = exported();
+    file.sessions[0]!.endedAt = null;
+    file.sessions[1]!.endedAt = null;
+    expect(() => save(file)).toThrow(/^sessions\[1\]: only one session can run/);
+    file = exported();
+    file.sessions[0]!.endedAt = "2026-10-14T08:00:00Z";
+    expect(() => save(file)).toThrow(/can't be before startedAt/);
+    file = exported();
+    file.sessions[0]!.startedAt = "2026-10-16T08:00:00Z";
+    expect(() => save(file)).toThrow(/can't be in the future/);
+    file = exported();
+    file.projects.push({ name: "book", estimate: null, archived: false });
+    expect(() => save(file)).toThrow(/^projects\[1\]\.name: there is already a project called/);
+    file = exported();
+    file.sessions[0]!.zone = "Mars/Olympus";
+    expect(() => save(file)).toThrow(/^sessions\[0\]\.zone: /);
+    expect(() => save(exported(), "bob")).toThrow(/belongs to someone else/);
+    expect(() => save({ format: "urd", version: 1, projects: [], sessions: [] })).toThrow(/old backup/);
+    expect(exported().sessions).toHaveLength(2);
+  });
 });

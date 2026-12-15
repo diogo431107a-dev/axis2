@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, Monitor, Moon, Sun } from "lucide-react";
+import { AlertTriangle, Database, Monitor, Moon, Sun } from "lucide-react";
 import {
   SignedOutError,
   fetchMe,
@@ -19,6 +19,7 @@ import { useRoute, type Route } from "./nav.ts";
 import { ProjectDialog } from "./projects/ProjectDialog.tsx";
 import { ProjectsView } from "./projects/ProjectsView.tsx";
 import { TaskDialog } from "./projects/TaskDialog.tsx";
+import { YourDataDialog } from "./ui/YourDataDialog.tsx";
 import { TimerView } from "./timer/TimerView.tsx";
 import { useTimer, type Timer } from "./timer/useTimer.ts";
 import { NEXT_THEME, useTheme, type Theme } from "./theme.ts";
@@ -58,6 +59,7 @@ function SignedIn({ me }: { me: Me }) {
   const [signedOut, setSignedOut] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Project | null>(null);
   const [taskDialog, setTaskDialog] = useState<Task | null>(null);
+  const [yourData, setYourData] = useState(false);
   const route = useRoute();
   const today = useToday();
 
@@ -193,6 +195,15 @@ function SignedIn({ me }: { me: Me }) {
           <NavLink route={route} to={{ kind: "projects" }}>
             Projects
           </NavLink>
+          <button
+            type="button"
+            onClick={() => setYourData(true)}
+            aria-label="Your data"
+            title="Your data: download it, or import a file"
+            className={`${iconButton} ml-auto`}
+          >
+            <Database className="h-4 w-4" />
+          </button>
           <ThemeSwitch />
           <a
             href={me.accountUrl}
@@ -239,6 +250,7 @@ function SignedIn({ me }: { me: Me }) {
         />
       )}
 
+      {yourData && <YourDataDialog onError={handleError} onClose={() => setYourData(false)} />}
       {taskDialog && (
         <TaskDialog
           task={taskDialog}
@@ -275,7 +287,7 @@ function ThemeSwitch() {
   const { name, Icon } = THEMES[theme];
   const text = `Theme: ${name} (click for ${THEMES[NEXT_THEME[theme]].name})`;
   return (
-    <button type="button" onClick={next} aria-label={text} title={text} className={`${iconButton} ml-auto`}>
+    <button type="button" onClick={next} aria-label={text} title={text} className={iconButton}>
       <Icon className="h-4 w-4" />
     </button>
   );

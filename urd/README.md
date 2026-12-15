@@ -61,8 +61,9 @@ Sessions from before Urd 2.0.0 that stopped by themselves at midnight or 05:00 k
 ## Using it
 
 - **Timer**: the clock, Play/Stop (or **Space**, when no field has the focus), Resume, the project, task and tags (of the running session, or of the next one: by default the last one's), how much of the project's estimate is used up, and the numbers: the session, today, this week, this month and overall, each with its time, interruptions and longest, for the task, the project or all (a switch; the choice is kept on the computer).
-- **History**: sessions by day, newest first, with each day's total; a session past midnight is on each of its days, with that day's part. "Unnamed" lists only those still to be named. A click opens a session to name, shorten or delete it. **CSV** downloads every session (times on the wall clock where each was started) for a spreadsheet.
+- **History**: sessions by day, newest first, with each day's total; a session past midnight is on each of its days, with that day's part. "Unnamed" lists only those still to be named. A click opens a session to name, shorten or delete it.
 - **Projects**: every project with its time this week, this month and overall, its estimate and its tasks (its sessions without a task first, then the tasks in the order they were started, each with its time and interruptions); then the tasks without a project. A click on a project opens it: rename it (a name another project has offers to merge the two, e.g. after a typo), set its estimate, archive it (it leaves the suggestions; its time stays in the totals; using its name again brings it back), or delete it if it has no sessions. A click on a task renames it or moves it to another project, all its sessions with it; a name the project has already puts the two tasks together.
+- **Your data** (the database button in the header) downloads every project and session as one JSON file, `{ "format": "urd", "version": 2, "exportedAt", "projects": [ … ], "sessions": [ … ] }`, described by [`@axis2/data-exchange`](../packages/data-exchange/README.md). A project has its `id`, `name`, `estimate` (seconds, or null) and `archived`; a session its `id`, `project` (a project's id or name, or null), `task`, `tags`, `startedAt` and `endedAt` (`YYYY-MM-DDTHH:MM:SSZ`; `endedAt` null while it runs, one session at most), `zone` and `stop`. `estimateLog`, `day` and `seconds` are there to read and are ignored on import. Importing such a file, after a preview of how many projects and sessions would be added, changed and deleted, makes them exactly what it says: those with one of your ids are overwritten, those without an `id` are added, and those it leaves out are deleted. The days a session counts for follow from its times and zone; a changed estimate is logged. **CSV** there downloads every session (times on the wall clock where each was started) for a spreadsheet.
 
 ## Local development
 
@@ -95,6 +96,8 @@ Every endpoint but `/healthz` requires a Heimdall 2 session on Tier 1 or above (
 | GET    | /api/tasks          | `?day=YYYY-MM-DD` → every task (and each project's sessions without one), the latest used first, with its time and last tags      |
 | PATCH  | /api/tasks          | `{ projectId, name, rename?, project? }`: rename a task or move it to another project → `{ projectId, name }`                     |
 | GET    | /api/tags           | The tags used, the most used first                                                                                                |
+| GET    | /api/data           | Your data: every project and session as one JSON file                                                                             |
+| PUT    | /api/data           | Replace them with such a file (`?preview=1`: only count)                                                                          |
 | GET    | /api/export.csv     | Every session as CSV                                                                                                              |
 | GET    | /api/events         | Server-sent events: `changed` whenever the user's sessions or projects change, and `ping` every 25 s                              |
 | GET    | /healthz            | `ok` while the service runs (not served through Caddy)                                                                            |
@@ -118,6 +121,6 @@ sudo install -m 600 -o "$USER" /var/lib/axis2-urd/urd.db ~/urd-backup-$(date +%Y
 sudo systemctl start axis2-urd
 ```
 
-Each user can also download their sessions as CSV (History → CSV).
+Each user can also download their projects and sessions (Your data), as JSON to import again or as CSV.
 
 Sessions belong to a Heimdall 2 user **id**, so a user can change their username or email and keep them. When a user is deleted in Heimdall 2, Urd deletes their sessions, projects and tasks within the hour (it asks Heimdall 2 at start-up and then every hour).

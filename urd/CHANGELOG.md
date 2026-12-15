@@ -2,6 +2,11 @@
 
 What changed in Urd, newest first. Each version is tagged in git as `urd-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
+## Unreleased
+
+- **Your data.** A new database button in the header opens **Your data**. **Download** saves every project and session as one JSON file in which each has its id. You can change that file with any tool and **import** it back: you first see how many projects and sessions would be added, changed and deleted, then **Replace my data** makes Urd exactly what the file says.
+- **The CSV download moved** from History into Your data.
+
 ## 0.0.2 — 2026-12-14
 
 - **Urd joins Axis 2.** It is Urd from Axis 1 (2.1.1), the same time tracker. Users sign in with their Heimdall 2 account, and it is in the **Tier 1** plan. It starts with no sessions, and Urd has no import: to keep a record of the time tracked in Axis 1, save its CSV export there first. Urd in Axis 1 is switched off when this one is installed.

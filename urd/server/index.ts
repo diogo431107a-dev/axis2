@@ -1,7 +1,9 @@
 import express, { type ErrorRequestHandler, type Request } from "express";
+import { dataRoutes } from "@axis2/data-exchange/server";
 import { heimdall2Auth, watchDeletedUsers } from "@axis2/heimdall2-client/server";
 import { USER_HEADER, type ApiError } from "../shared/protocol.ts";
 import { DB_FILE, openDatabase } from "./db.ts";
+import { createDataExchange } from "./data.ts";
 import { createEvents } from "./events.ts";
 import { StoreError, createStore } from "./store.ts";
 
@@ -11,6 +13,7 @@ const PORT = Number(process.env.PORT ?? 4011);
 const db = openDatabase(DB_FILE);
 console.log(`Time database: ${DB_FILE}`);
 const store = createStore(db);
+const data = createDataExchange(db);
 
 // What belongs to users deleted from Heimdall 2 goes for good: checked now and every hour. The
 // last deletion seen is saved with the data, so each one is handled once. VACUUM gives the
@@ -52,6 +55,7 @@ app.use("/api", auth.sameOriginWrites, auth.requireUser, (req, res, next) => {
   next();
 });
 // Bodies are read only once the user is known; the largest is a session's tags.
+app.use("/api/data", express.json({ limit: "64mb" }));
 app.use(express.json({ limit: "64kb" }));
 
 const owner = (req: Request) => auth.user(req).id;
@@ -126,6 +130,20 @@ app.get("/api/export.csv", (req, res) => {
     .type("text/csv; charset=utf-8")
     .send(csv);
 });
+
+// Your data: every project and session as one JSON file, and that file imported back in its place.
+app.use(
+  dataRoutes({
+    module: "urd",
+    owner: (req) => auth.user(req).id,
+    exportData: (id) => data.exportData(id),
+    importData: (id, file, preview) => {
+      const result = data.importData(id, file, preview);
+      if (!preview) changed(id);
+      return result;
+    },
+  }),
+);
 
 // Live updates: "changed" whenever this user's sessions or projects change, on any device
 app.get("/api/events", (req, res) => {

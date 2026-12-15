@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { Download } from "lucide-react";
 import type { HistoryPage, Project, Session, TagCount, Task } from "../../shared/protocol.ts";
 import { daySpans } from "../../shared/days.ts";
 import { api, query } from "../api.ts";
@@ -100,15 +99,6 @@ export function HistoryView({
             Unnamed{unnamedCount > 0 ? ` (${unnamedCount})` : ""}
           </Link>
         </nav>
-        <a
-          href="/api/export.csv"
-          download
-          className={`${secondaryButton} py-1`}
-          title="Every session, for a spreadsheet"
-        >
-          <Download className="h-4 w-4" />
-          CSV
-        </a>
       </div>
 
       {sessions && sessions.length === 0 && (

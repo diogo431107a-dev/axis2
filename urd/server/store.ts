@@ -37,7 +37,7 @@ export class StoreError extends Error {
   }
 }
 
-interface SessionRow {
+export interface SessionRow {
   id: string;
   owner: string;
   project_id: string | null;
@@ -53,7 +53,7 @@ interface SessionRow {
   tags: string;
 }
 
-interface ProjectRow {
+export interface ProjectRow {
   id: string;
   owner: string;
   name: string;
@@ -118,7 +118,7 @@ function objectBody(input: unknown): Record<string, unknown> {
 }
 
 /** A project's name as given, trimmed; null for none ("" or null). */
-function projectName(value: unknown): string | null {
+export function projectName(value: unknown): string | null {
   if (value === null) return null;
   if (typeof value !== "string") invalid("The project must be a name");
   const name = value.trim().replace(/\s+/g, " ");
@@ -128,7 +128,7 @@ function projectName(value: unknown): string | null {
 }
 
 /** A task's name as given, trimmed; null for none ("" or null). */
-function taskName(value: unknown): string | null {
+export function taskName(value: unknown): string | null {
   if (value === null) return null;
   if (typeof value !== "string") invalid("The task must be a name");
   const name = value.trim().replace(/\s+/g, " ");
@@ -141,7 +141,7 @@ const taskKey = (projectId: string | null, task: string | null) =>
   JSON.stringify([projectId, task?.toLowerCase() ?? null]);
 
 /** Tags in lower case, without # or repeats, in the order given. */
-function tagList(value: unknown): string[] {
+export function tagList(value: unknown): string[] {
   if (!Array.isArray(value)) invalid("The tags must be a list");
   const tags: string[] = [];
   for (const item of value as unknown[]) {
@@ -156,7 +156,7 @@ function tagList(value: unknown): string[] {
 }
 
 /** An instant from the page, as whole seconds since 1970. */
-function seconds(value: unknown, name: string): number {
+export function seconds(value: unknown, name: string): number {
   if (!isInstant(value)) invalid(`${name} must be a time written YYYY-MM-DDTHH:MM:SSZ`);
   return msOf(value) / 1000;
 }
