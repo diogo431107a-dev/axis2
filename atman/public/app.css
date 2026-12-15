@@ -1117,3 +1117,7 @@ table.counts thead th {
   font-weight: 500;
   opacity: 0.7;
 }
+.date-in {
+  width: 9.5em;
+  font-variant-numeric: tabular-nums;
+}
