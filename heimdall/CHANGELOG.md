@@ -1,5 +1,9 @@
 # Heimdall 2 changelog
 
+## Unreleased
+
+- **Roundcube in Bifrost.** Bifrost has a card for Roundcube, the webmail, for Tier 1 and up. It takes its place among the modules you open most; the Free plan sees it under **Not in your plan**. Roundcube keeps its own sign-in (your email address and its password). Other apps on the server can be listed the same way, from `deploy/links/`; see the main README.
+
 ## 0.0.39 — 2026-12-15
 
 - **Dates the suite's way.** Times on Heimdall's pages read `2026-12-15 14:30` on a 24-hour clock in your own time zone, and Draupnir's months and deadlines read `2026-12` and `2027-01-05` (also in payment descriptions and messages), whatever language your browser is set to.

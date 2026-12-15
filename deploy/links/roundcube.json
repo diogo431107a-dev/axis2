@@ -1,0 +1,8 @@
+{
+  "key": "roundcube",
+  "name": "Roundcube",
+  "what": "Webmail",
+  "about": "Your mailbox on this server, in the browser. It has its own sign-in: your email address and its password.",
+  "host": "roundcube",
+  "tier": "1"
+}

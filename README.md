@@ -52,6 +52,16 @@ A module that encrypts its data with a key of the server's (its unit has `LoadCr
 
 Installing it tells Heimdall about it, so it appears on Bifrost for everyone whose plan includes it.
 
+## Other apps in Bifrost
+
+An app on the same server that isn't part of Axis 2, such as Roundcube, can be listed in Bifrost like a module: it gets a card, takes its place in the most-used order, and shows to the plans its tier opens. It is a file in `deploy/links/`, `<key>.json`:
+
+```json
+{ "key": "roundcube", "name": "Roundcube", "what": "Webmail", "about": "…", "host": "roundcube", "tier": "1" }
+```
+
+It is served at `https://<host>.<domain>`; its `key` must not be a module's. Installing Heimdall (`sudo bash deploy/install.sh heimdall`) writes it into `/etc/axis2/modules.d` and takes out of Bifrost any app whose file was removed. On `localhost` or a bare IP address no apps are listed. The tier only decides who sees the card: the app keeps its own sign-in, and anyone can still type its address.
+
 ## Your data
 
 Every module lets its users export their data as one JSON file, change it with any tool, and import it back: the import replaces their data with the file (matched by id; what the file leaves out is deleted). Modules with attachments also build a zip of them on request, which the server keeps for 48 hours. The contract, the routes and the rules are in [`packages/data-exchange`](packages/data-exchange/README.md).

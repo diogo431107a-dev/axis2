@@ -20,7 +20,7 @@ server/
   sessions.ts    sessions and their lifetimes
   tokens.ts      the links sent by email
   tiers.ts       the plans and what each opens
-  modules.ts     the installed modules, read from /etc/axis2/modules.d
+  modules.ts     the installed modules (and other apps, from deploy/links), read from /etc/axis2/modules.d
   mail.ts        sending email (SMTP, or the log)
   password.ts    scrypt hashing
   throttle.ts    attempt limits
