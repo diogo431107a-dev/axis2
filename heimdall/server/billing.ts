@@ -79,29 +79,21 @@ export function addMonths(month: Month, n: number): Month {
   return `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}`;
 }
 
-function monthDate(month: Month, day = 1): Date {
-  const [y = 0, m = 1] = month.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, day));
-}
+// Months and days the suite's way, whatever language the reader uses: YYYY-MM and YYYY-MM-DD.
 
-/** "December 2026". */
+/** "2026-12". */
 export function monthName(month: Month): string {
-  return monthDate(month).toLocaleString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+  return month;
 }
 
-/** "December 21". */
+/** "2026-12-21". */
 export function monthDay(month: Month, day: number): string {
-  return monthDate(month, day).toLocaleString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
+  return `${month}-${String(day).padStart(2, "0")}`;
 }
 
-/** "January 5, 2027": the last day a month's tier lasts into, for the month before `month`. */
+/** "2027-01-05": the last day a month's tier lasts into, for the month before `month`. */
 export function deadline(month: Month): string {
-  return monthDate(month, GRACE_DAYS).toLocaleString("en-US", {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+  return monthDay(month, GRACE_DAYS);
 }
 
 /** "R$ 60,00" the Brazilian way, "US$10.00" the American way. */
