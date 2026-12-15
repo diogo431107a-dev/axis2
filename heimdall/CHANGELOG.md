@@ -1,6 +1,6 @@
 # Heimdall 2 changelog
 
-## Unreleased
+## 0.0.43 — 2026-12-15
 
 - **Hermod can find your email address.** Hermod, the new mail scheduler, asks Heimdall for your current email address on the day a letter is due, so a letter still reaches you if you change your address in the meantime. Only modules on the server itself can ask, and none of them keeps the address. The development server lists Hermod (Tier 2) too, so it can be tried with `pnpm dev`.
 

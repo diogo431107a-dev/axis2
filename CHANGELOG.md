@@ -2,6 +2,12 @@
 
 Each module has its own changelog in its folder. This file lists the releases of Axis 2 as a whole, with every module's version at the time.
 
+## 0.0.146 — 2026-12-15
+
+- **Hermod is new** (Tier 2): write a letter to your future self and Hermod emails it to you on the day you choose, at 09:00 (São Paulo time), from a month to ten years ahead (six months unless you pick another). It goes from hermod@gansoazul.com.br to your account's email address as it is on that day. See Hermod's changelog. **By hand**, once: the hermod@ mailbox password in `/etc/axis2/hermod-smtp.password`; until then letters wait.
+- **Heimdall:** gives Hermod your current email address on the day a letter is due; only modules on the server itself can ask. Install Heimdall before Hermod. See Heimdall's changelog.
+- Modules: Heimdall 0.0.43, Atman 0.0.15, Angel Saga 0.0.8, Loggbok 0.0.10, Vinr 0.0.8, Chronos 0.0.8, Yggdrasil 0.0.11, Janus 0.0.12, Papyrus 0.0.9, Valkyrie 0.0.7, Mimir 0.0.5, Urd 0.0.8, Every Man is a Star 0.0.5, Fafnir Personal Finances 0.0.8, Tyr 0.0.5, Althing 0.0.5, Valhalla 0.0.7, Hermod 0.0.2.
+
 ## 0.0.142 — 2026-12-15
 
 - **Heimdall:** Bifrost has a card for Roundcube, the webmail, for Tier 1 and up, in the most-used order with the modules. Other apps on the server can be listed the same way, from `deploy/links/` (see the README). See Heimdall's changelog.

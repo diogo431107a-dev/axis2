@@ -1,6 +1,6 @@
 {
   "name": "hermod",
-  "version": "0.0.0",
+  "version": "0.0.2",
   "private": true,
   "description": "Hermod — letters to your future self, delivered by email on the day you choose",
   "type": "module",
