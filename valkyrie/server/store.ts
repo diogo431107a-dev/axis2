@@ -13,12 +13,8 @@ import {
   type ChecklistItem,
   type Color,
   type ErrorCode,
-  type ExportBoard,
-  type ExportCard,
-  type ExportFile,
   type Label,
   type List,
-  type RestoreResult,
 } from "../shared/protocol.ts";
 import { freshRanks, rankAfter, rankAtEnd, type Ranked } from "./ranks.ts";
 
@@ -114,7 +110,7 @@ function objectBody(input: unknown, what = "The request body"): Record<string, u
 }
 
 /** A one-line text field (names, titles): line breaks and runs of spaces become one space. */
-function line(value: unknown, name: string, max: number, required: boolean): string {
+export function line(value: unknown, name: string, max: number, required: boolean): string {
   if (value === undefined || value === null) value = "";
   if (typeof value !== "string") invalid(`${name} must be text`);
   const s = value.replace(/\s+/g, " ").trim();
@@ -124,7 +120,7 @@ function line(value: unknown, name: string, max: number, required: boolean): str
 }
 
 /** A text of several lines (a description): only the trailing space goes. */
-function block(value: unknown, name: string, max: number): string {
+export function block(value: unknown, name: string, max: number): string {
   if (value === undefined || value === null) return "";
   if (typeof value !== "string") invalid(`${name} must be text`);
   const s = value.trimEnd();
@@ -132,12 +128,12 @@ function block(value: unknown, name: string, max: number): string {
   return s;
 }
 
-function color(value: unknown): Color {
+export function color(value: unknown): Color {
   if (!COLORS.includes(value as Color)) invalid(`The colour must be one of ${COLORS.join(", ")}`);
   return value as Color;
 }
 
-function dueDate(value: unknown): string | null {
+export function dueDate(value: unknown): string | null {
   if (value === undefined || value === null || value === "") return null;
   if (!isDate(value)) invalid("The due date must be a date, YYYY-MM-DD");
   return value;
@@ -150,15 +146,15 @@ function afterIdOf(value: unknown): string | null {
   return value;
 }
 
-const boardName = (value: unknown) => line(value, "The board's name", LIMITS.nameChars, true);
-const listName = (value: unknown) => line(value, "The list's name", LIMITS.nameChars, true);
-const labelName = (value: unknown) => line(value, "The label's name", LIMITS.nameChars, false);
-const cardTitle = (value: unknown) => line(value, "The card's title", LIMITS.titleChars, true);
-const itemText = (value: unknown) => line(value, "The checklist item", LIMITS.itemChars, true);
-const description = (value: unknown) => block(value, "The description", LIMITS.descriptionChars);
+export const boardName = (value: unknown) => line(value, "The board's name", LIMITS.nameChars, true);
+export const listName = (value: unknown) => line(value, "The list's name", LIMITS.nameChars, true);
+export const labelName = (value: unknown) => line(value, "The label's name", LIMITS.nameChars, false);
+export const cardTitle = (value: unknown) => line(value, "The card's title", LIMITS.titleChars, true);
+export const itemText = (value: unknown) => line(value, "The checklist item", LIMITS.itemChars, true);
+export const description = (value: unknown) => block(value, "The description", LIMITS.descriptionChars);
 
 /** Names compare without case: "Work" and "work" are the same board. */
-const nameKey = (name: string) => name.normalize("NFC").toLowerCase();
+export const nameKey = (name: string) => name.normalize("NFC").toLowerCase();
 
 const labelKey = (l: { name: string; color: Color }) => `${nameKey(l.name)}\n${l.color}`;
 
@@ -352,17 +348,6 @@ export function createStore(db: DatabaseSync) {
     if (clash) throw new StoreError(409, `There is already a board called ${clash.name}`, "exists");
   }
 
-  /** A name like `name` that no board has yet: "Work", "Work (2)", … */
-  function freeName(owner: string, name: string): string {
-    const taken = new Set(boardRows(owner).map((b) => nameKey(b.name)));
-    let candidate = name;
-    for (let n = 2; taken.has(nameKey(candidate)); n++) {
-      const suffix = ` (${n})`;
-      candidate = name.slice(0, LIMITS.nameChars - suffix.length) + suffix;
-    }
-    return candidate;
-  }
-
   function addBoard(owner: string, name: string, boardColor: Color): string {
     if (count(countBoards, owner) >= LIMITS.boards) tooMany(`At most ${LIMITS.boards} boards`);
     const id = randomUUID();
@@ -435,78 +420,6 @@ export function createStore(db: DatabaseSync) {
       if (!labels.some((l) => l.id === id)) invalid("A label isn't on this card's board");
     }
     return labels.filter((l) => wanted.has(l.id)).map((l) => l.id);
-  }
-
-  function exportBoard(board: BoardRow): ExportBoard {
-    const labels = labelRows(board.id);
-    const labelIndex = new Map(labels.map((l, i) => [l.id, i]));
-    return {
-      name: board.name,
-      color: board.color,
-      labels: labels.map((l) => ({ name: l.name, color: l.color })),
-      lists: listRows(board.id).map((list) => ({
-        name: list.name,
-        cards: listCards(list.id).map((c): ExportCard => ({
-          title: c.title,
-          description: c.description,
-          dueDate: c.due_date,
-          labels: cardLabelIds(c.id).map((id) => labelIndex.get(id)!),
-          items: itemRows(c.id).map((i) => ({ text: i.text, done: i.done === 1 })),
-        })),
-      })),
-    };
-  }
-
-  /** A board from a backup, checked. */
-  function importBoardOf(input: unknown): ExportBoard {
-    const b = objectBody(input);
-    if (!Array.isArray(b.labels)) invalid("labels must be a list");
-    if (!Array.isArray(b.lists)) invalid("lists must be a list");
-    if (b.labels.length > LIMITS.labels) invalid(`At most ${LIMITS.labels} labels on a board`);
-    if (b.lists.length > LIMITS.lists) invalid(`At most ${LIMITS.lists} lists on a board`);
-    const labels = b.labels.map((value) => {
-      const l = objectBody(value, "A label");
-      return { name: labelName(l.name), color: color(l.color) };
-    });
-    let cards = 0;
-    const lists = b.lists.map((value) => {
-      const l = objectBody(value, "A list");
-      if (!Array.isArray(l.cards)) invalid("A list's cards must be a list");
-      cards += l.cards.length;
-      if (cards > LIMITS.boardCards) invalid(`At most ${LIMITS.boardCards} cards on a board`);
-      return {
-        name: listName(l.name),
-        cards: l.cards.map((value): ExportCard => {
-          const c = objectBody(value, "A card");
-          const cardLabels = c.labels ?? [];
-          if (
-            !Array.isArray(cardLabels) ||
-            cardLabels.some((i) => !Number.isInteger(i) || i < 0 || i >= labels.length)
-          ) {
-            invalid("A card's labels must be numbers of the board's labels");
-          }
-          const items = c.items ?? [];
-          if (!Array.isArray(items)) invalid("A card's items must be a list");
-          if (items.length > LIMITS.items) invalid(`At most ${LIMITS.items} checklist items on a card`);
-          return {
-            title: cardTitle(c.title),
-            description: description(c.description),
-            dueDate: dueDate(c.dueDate),
-            labels: cardLabels as number[],
-            items: items.map((value) => {
-              const i = objectBody(value, "A checklist item");
-              return { text: itemText(i.text), done: i.done === true };
-            }),
-          };
-        }),
-      };
-    });
-    return {
-      name: boardName(b.name),
-      color: COLORS.includes(b.color as Color) ? (b.color as Color) : "stone",
-      labels,
-      lists,
-    };
   }
 
   return {
@@ -770,59 +683,6 @@ export function createStore(db: DatabaseSync) {
     // ── Backup ───────────────────────────────────────────────────────────────────────────────
 
     /** Every board of the owner, or one. */
-    exportBoards(owner: string, boardId?: string): ExportFile {
-      const boards = boardId === undefined ? boardRows(owner) : [boardRow(owner, boardId)];
-      return {
-        format: "valkyrie",
-        version: 1,
-        exportedAt: new Date().toISOString(),
-        boards: boards.map(exportBoard),
-      };
-    },
-
-    /**
-     * Adds the boards of a backup as new boards (a name that is taken gets " (2)"). Nothing is
-     * merged, so restoring a file twice gives two copies. A bad file changes nothing.
-     */
-    restore(owner: string, input: unknown): RestoreResult {
-      const b = objectBody(input);
-      if (b.format !== "valkyrie" || b.version !== 1) {
-        invalid("This is not a Valkyrie backup (format valkyrie, version 1)");
-      }
-      if (!Array.isArray(b.boards)) invalid("The file must have a boards list");
-      if (b.boards.length > LIMITS.boards) invalid(`At most ${LIMITS.boards} boards`);
-      const boards = b.boards.map((value, i) => {
-        try {
-          return importBoardOf(value);
-        } catch (err) {
-          if (err instanceof StoreError) invalid(`Board ${i + 1}: ${err.message}`);
-          throw err;
-        }
-      });
-
-      return transaction(() => {
-        let cards = 0;
-        for (const board of boards) {
-          const boardId = addBoard(owner, freeName(owner, board.name), board.color);
-          const labelIds = board.labels.map((l) => addLabel(owner, boardId, l.name, l.color));
-          for (const list of board.lists) {
-            const listId = addList(owner, boardId, list.name);
-            const row = listRow(owner, listId);
-            const ranks = freshRanks(list.cards.length);
-            list.cards.forEach((c, i) => {
-              const cardId = addCard(owner, row, ranks[i]!, c);
-              for (const n of new Set(c.labels)) insertCardLabel.run(cardId, labelIds[n]!);
-              const itemRanks = freshRanks(c.items.length);
-              c.items.forEach((item, j) => addItem(owner, cardId, item.text, item.done, itemRanks[j]!));
-            });
-            cards += list.cards.length;
-          }
-          checkCardRoom(owner, boardId, 0);
-        }
-        return { boards: boards.length, cards };
-      });
-    },
-
     /** The last of Heimdall 2's user deletions handled, for watchDeletedUsers. */
     lastDeletedSeq(): number {
       return Number((getDeletedSeq.get() as { value: number } | undefined)?.value ?? 0);

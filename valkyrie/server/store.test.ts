@@ -4,6 +4,7 @@ import { LIMITS, type BoardData } from "../shared/protocol.ts";
 import { openDatabase } from "./db.ts";
 import { freshRanks, rankAfter } from "./ranks.ts";
 import { StoreError, createStore, type Store } from "./store.ts";
+import { createDataExchange } from "./data.ts";
 
 /** The StoreError a call throws (fails the test if it doesn't throw one). */
 function refusal(fn: () => unknown): StoreError {
@@ -259,8 +260,12 @@ describe("checklist", () => {
   });
 });
 
-describe("backup", () => {
-  it("restores as new boards, for anyone", () => {
+describe("your data", () => {
+  const data = () => createDataExchange(db);
+  const exported = (owner = "odin") => data().exportData(owner);
+  const apply = (file: unknown, owner = "odin") => data().importData(owner, file, false).summary;
+
+  it("exports every board in order, with ids, and the same file imports as no change", () => {
     const a = add(todo, "A");
     add(doing, "B");
     store.patchCard("odin", a, {
@@ -270,27 +275,77 @@ describe("backup", () => {
       description: "notes",
     });
     store.createItem("odin", a, { text: "step" });
-    const file = store.exportBoards("odin");
-    expect(store.restore("freya", file)).toEqual({ boards: 1, cards: 2 });
-    const freyas = store.boards("freya");
-    expect(freyas.map((b) => b.name)).toEqual(["Work"]);
-    expect(layout("freya", freyas[0]!.id)).toBe(layout());
-    const copy = store.board("freya", freyas[0]!.id).cards[0]!;
-    expect(store.card("freya", copy.id)).toMatchObject({ description: "notes", dueDate: "2026-11-01" });
-    expect(store.exportBoards("freya").boards).toEqual(file.boards);
-    // Twice for odin: a second board, renamed.
-    store.restore("odin", file);
-    expect(store.boards("odin").map((b) => b.name)).toEqual(["Work", "Work (2)"]);
+    const file = exported();
+    expect(file).toMatchObject({ format: "valkyrie", version: 2 });
+    const card = file.boards[0]!.lists[0]!.cards[0]!;
+    expect(card).toMatchObject({ id: a, title: "A", dueDate: "2026-11-01", labels: [board.labels[3]!.id] });
+    expect(card.items).toEqual([{ id: expect.any(String), text: "step", done: false }]);
+    const summary = data().importData("odin", file, true).summary;
+    for (const counts of Object.values(summary)) expect(counts).toMatchObject({ added: 0, changed: 0, deleted: 0 });
   });
 
-  it("refuses a bad file whole", () => {
-    const file = store.exportBoards("odin");
-    const bad = {
-      ...file,
-      boards: [...file.boards, { ...file.boards[0], lists: [{ name: "x", cards: [{ title: "" }] }] }],
-    };
-    expect(refusal(() => store.restore("freya", bad)).message).toMatch(/^Board 2:/);
-    expect(refusal(() => store.restore("freya", { format: "chronos", version: 1 })).code).toBe("invalid");
+  it("overwrites, moves, adds and deletes as the file says; a preview changes nothing", () => {
+    const a = add(todo, "A");
+    const b = add(todo, "B");
+    add(doing, "C");
+    const file = exported();
+    const lists = file.boards[0]!.lists;
+    const [cardA, cardB] = lists[0]!.cards;
+    cardA!.title = "A, renamed";
+    lists[2]!.cards.push(cardB!); // B moves to Done
+    lists[0]!.cards = [cardA!];
+    lists[1]!.cards = []; // C goes
+    lists[1]!.cards.push({ title: "New", labels: ["green"] } as never); // a new card, its label by name
+    file.boards.push({ name: "Home", color: "teal", labels: [], lists: [{ name: "Chores", cards: [] }] } as never);
+
+    const before = layout();
+    const preview = data().importData("odin", file, true);
+    expect(preview.summary.cards).toEqual({ added: 1, changed: 2, deleted: 1, unchanged: 0 });
+    expect(preview.summary.boards).toEqual({ added: 1, changed: 0, deleted: 0, unchanged: 1 });
+    expect(layout()).toBe(before);
+
+    apply(file);
+    expect(layout()).toBe("To do: A, renamed | Doing: New | Done: B");
+    expect(store.card("odin", b).listId).toBe(done);
+    expect(store.card("odin", a).title).toBe("A, renamed");
+    const newCard = store.board("odin", board.board.id).cards.find((c) => c.title === "New")!;
+    expect(newCard.labelIds).toEqual([board.labels.find((l) => l.color === "green")!.id]);
+    expect(store.boards("odin").map((x) => x.name)).toEqual(["Work", "Home"]);
+
+    // Leaving a board out deletes it, with everything on it.
+    const again = exported();
+    again.boards = again.boards.filter((x) => x.name !== "Work");
+    expect(apply(again).cards!.deleted).toBe(3);
+    expect(store.boards("odin").map((x) => x.name)).toEqual(["Home"]);
+  });
+
+  it("reorders lists and checklist items by their place in the file", () => {
+    const a = add(todo, "A");
+    store.createItem("odin", a, { text: "one" });
+    store.createItem("odin", a, { text: "two" });
+    const file = exported();
+    const lists = file.boards[0]!.lists;
+    file.boards[0]!.lists = [lists[2]!, lists[0]!, lists[1]!];
+    const card = file.boards[0]!.lists[1]!.cards[0]!;
+    card.items.reverse();
+    const summary = apply(file);
+    expect(summary.lists!.changed).toBe(3);
+    expect(store.board("odin", board.board.id).lists.map((l) => l.name)).toEqual(["Done", "To do", "Doing"]);
+    expect(store.card("odin", a).items.map((i) => i.text)).toEqual(["two", "one"]);
+  });
+
+  it("refuses a bad file whole, saying where, and someone else's ids", () => {
+    add(todo, "A");
+    const file = exported();
+    file.boards[0]!.lists[0]!.cards[0]!.title = "";
+    expect(() => apply(file)).toThrow(/^boards\[0\]\.lists\[0\]\.cards\[0\]\.title: The card's title is empty/);
+    expect(() =>
+      apply({ ...exported(), boards: [...exported().boards, { ...exported().boards[0], id: null }] }),
+    ).toThrow(/boards\[1\]\.name: boards\[0\] is also called Work/);
+    const theirs = exported();
+    expect(() => apply(theirs, "freya")).toThrow(/belongs to someone else/);
+    expect(() => apply({ format: "valkyrie", version: 1, boards: [] })).toThrow(/old backup/);
+    expect(layout()).toBe("To do: A | Doing:  | Done: ");
     expect(store.boards("freya")).toEqual([]);
   });
 });

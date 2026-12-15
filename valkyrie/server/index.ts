@@ -1,8 +1,10 @@
 import express, { type ErrorRequestHandler } from "express";
 import { heimdall2Auth, watchDeletedUsers } from "@axis2/heimdall2-client/server";
+import { dataRoutes } from "@axis2/data-exchange/server";
 import { USER_HEADER, type ApiError } from "../shared/protocol.ts";
 import { DB_FILE, openDatabase } from "./db.ts";
 import { StoreError, createStore } from "./store.ts";
+import { createDataExchange } from "./data.ts";
 
 const HOST = process.env.HOST ?? "127.0.0.1";
 const PORT = Number(process.env.PORT ?? 4009);
@@ -10,6 +12,7 @@ const PORT = Number(process.env.PORT ?? 4009);
 const db = openDatabase(DB_FILE);
 console.log(`Boards database: ${DB_FILE}`);
 const store = createStore(db);
+const data = createDataExchange(db);
 
 // What belongs to users deleted from Heimdall 2 goes for good: checked now and every hour. The
 // last deletion seen is saved with the data, so each one is handled once. VACUUM gives the
@@ -44,9 +47,9 @@ app.use("/api", auth.sameOriginWrites, auth.requireUser, (req, res, next) => {
   }
   next();
 });
-// Bodies are read only once the user is known. A restore sends a whole file; anything else is at
-// most one card's fields (a 20,000-character description and a few short ones).
-app.use("/api/restore", express.json({ limit: "32mb" }));
+// Bodies are read only once the user is known. An imported data file holds every board; anything
+// else is at most one card's fields (a 20,000-character description and a few short ones).
+app.use("/api/data", express.json({ limit: "64mb" }));
 app.use(express.json({ limit: "1mb" }));
 
 const owner = (req: express.Request) => auth.user(req).id;
@@ -72,9 +75,6 @@ app.delete("/api/boards/:id", (req, res) => {
 });
 app.post("/api/boards/:id/move", (req, res) => {
   res.json(store.moveBoard(owner(req), req.params.id, req.body));
-});
-app.get("/api/boards/:id/export", (req, res) => {
-  res.json(store.exportBoards(owner(req), req.params.id));
 });
 
 app.post("/api/lists", (req, res) => {
@@ -133,13 +133,15 @@ app.post("/api/items/:id/move", (req, res) => {
   res.json(store.moveItem(owner(req), req.params.id, req.body));
 });
 
-app.get("/api/export", (req, res) => {
-  const file = store.exportBoards(owner(req));
-  res.attachment(`valkyrie-${file.exportedAt.slice(0, 10)}.json`).json(file);
-});
-app.post("/api/restore", (req, res) => {
-  res.json(store.restore(owner(req), req.body));
-});
+// Your data: every board as one JSON file, and that file imported back in their place.
+app.use(
+  dataRoutes({
+    module: "valkyrie",
+    owner: (req) => auth.user(req).id,
+    exportData: (id) => data.exportData(id),
+    importData: (id, file, preview) => data.importData(id, file, preview),
+  }),
+);
 
 app.use("/api", (_req, res) => {
   res.status(404).json({ error: "No such API" } satisfies ApiError);

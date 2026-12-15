@@ -26,7 +26,7 @@ web/
     dnd.ts           drag and drop with pointer events (mouse, pen, finger)
     BoardView.tsx    the board: lists, cards, keys, drags
   card/              the card dialog and its checklist
-  dialogs/           board, labels, backup, keyboard help, "are you sure"
+  dialogs/           board, labels, your data, keyboard help, "are you sure"
   inputs/            the due date field (YYYY-MM-DD) and its small month
 deploy/
   valkyrie.service   systemd unit (sandboxed)
@@ -47,7 +47,7 @@ deploy/
 
 **Moving to another board** is in the card's dialog (_Move…_, which also picks a list and a position, and is the easy way on a phone). Labels go to the other board's label with the same name and colour; those it doesn't have are left off, and the notice says how many.
 
-**Deleting** a card, a list with cards, or a board asks first, saying how much goes with it. Nothing can be brought back afterwards except from a backup.
+**Deleting** a card, a list with cards, or a board asks first, saying how much goes with it. Nothing can be brought back afterwards except from a backup or an exported file (sidebar → Your data…).
 
 **Saving card changes.** Every change names the version of the card it was made to. If the card was changed elsewhere since (another tab, another device), the dialog shows it as it is now and says so; the change has to be made again.
 
@@ -92,35 +92,34 @@ The database is created at `data/valkyrie.db` on first run. If `STATE_DIRECTORY`
 
 Every endpoint but `/healthz` requires a Heimdall 2 session on Tier 1 or above (`401 { error, loginUrl }` without one). Writes must be `application/json` and come from Valkyrie's own origin (`403` otherwise). Responses are never cached. Errors are `{ error, code? }`.
 
-| Method | Path                   | Description                                                                                                             |
-| ------ | ---------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| GET    | /api/me                | The signed-in user: `{ id, username, name, tier, tierLabel, accountUrl }`                                               |
-| GET    | /api/boards            | The boards, in order, with how many cards each has                                                                      |
-| POST   | /api/boards            | `{ name, color, template? }` → the new board (`409 exists` if the name is taken, ignoring case)                         |
-| GET    | /api/boards/:id        | The whole board: `{ board, lists, labels, cards }`, in the order shown                                                  |
-| PATCH  | /api/boards/:id        | `{ name?, color? }`                                                                                                     |
-| DELETE | /api/boards/:id        | Delete a board with everything on it                                                                                    |
-| POST   | /api/boards/:id/move   | `{ afterId }` (null: first) → the boards in their new order                                                             |
-| GET    | /api/boards/:id/export | One board as a backup file                                                                                              |
-| POST   | /api/lists             | `{ boardId, name }` → the new list, last on the board                                                                   |
-| PATCH  | /api/lists/:id         | `{ name }`                                                                                                              |
-| DELETE | /api/lists/:id         | Delete a list and its cards                                                                                             |
-| POST   | /api/lists/:id/move    | `{ afterId }` → the board's lists in their new order                                                                    |
-| POST   | /api/labels            | `{ boardId, name, color }` → the new label                                                                              |
-| PATCH  | /api/labels/:id        | `{ name?, color? }`                                                                                                     |
-| DELETE | /api/labels/:id        | Delete a label (it comes off its cards)                                                                                 |
-| POST   | /api/cards             | `{ listId, title, afterId? }` (no `afterId`: last) → the card as the board shows it                                     |
-| GET    | /api/cards/:id         | The card with its description and checklist                                                                             |
-| PATCH  | /api/cards/:id         | `{ rev, title?, description?, dueDate?, labelIds? }` → the card; `409 conflict` with the current `card` if `rev` is old |
-| DELETE | /api/cards/:id         | Delete a card                                                                                                           |
-| POST   | /api/cards/:id/move    | `{ listId, afterId }`, the list on any of the user's boards → `{ card, droppedLabels }`                                 |
-| POST   | /api/cards/:id/items   | `{ text }` → a new checklist item, last                                                                                 |
-| PATCH  | /api/items/:id         | `{ text?, done? }`                                                                                                      |
-| DELETE | /api/items/:id         | Delete a checklist item                                                                                                 |
-| POST   | /api/items/:id/move    | `{ afterId }` → the checklist in its new order                                                                          |
-| GET    | /api/export            | Every board as a backup file                                                                                            |
-| POST   | /api/restore           | A backup file → `{ boards, cards }`: its boards are added as new ones                                                   |
-| GET    | /healthz               | `ok` while the service runs (not served through Caddy)                                                                  |
+| Method | Path                 | Description                                                                                                             |
+| ------ | -------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| GET    | /api/me              | The signed-in user: `{ id, username, name, tier, tierLabel, accountUrl }`                                               |
+| GET    | /api/boards          | The boards, in order, with how many cards each has                                                                      |
+| POST   | /api/boards          | `{ name, color, template? }` → the new board (`409 exists` if the name is taken, ignoring case)                         |
+| GET    | /api/boards/:id      | The whole board: `{ board, lists, labels, cards }`, in the order shown                                                  |
+| PATCH  | /api/boards/:id      | `{ name?, color? }`                                                                                                     |
+| DELETE | /api/boards/:id      | Delete a board with everything on it                                                                                    |
+| POST   | /api/boards/:id/move | `{ afterId }` (null: first) → the boards in their new order                                                             |
+| POST   | /api/lists           | `{ boardId, name }` → the new list, last on the board                                                                   |
+| PATCH  | /api/lists/:id       | `{ name }`                                                                                                              |
+| DELETE | /api/lists/:id       | Delete a list and its cards                                                                                             |
+| POST   | /api/lists/:id/move  | `{ afterId }` → the board's lists in their new order                                                                    |
+| POST   | /api/labels          | `{ boardId, name, color }` → the new label                                                                              |
+| PATCH  | /api/labels/:id      | `{ name?, color? }`                                                                                                     |
+| DELETE | /api/labels/:id      | Delete a label (it comes off its cards)                                                                                 |
+| POST   | /api/cards           | `{ listId, title, afterId? }` (no `afterId`: last) → the card as the board shows it                                     |
+| GET    | /api/cards/:id       | The card with its description and checklist                                                                             |
+| PATCH  | /api/cards/:id       | `{ rev, title?, description?, dueDate?, labelIds? }` → the card; `409 conflict` with the current `card` if `rev` is old |
+| DELETE | /api/cards/:id       | Delete a card                                                                                                           |
+| POST   | /api/cards/:id/move  | `{ listId, afterId }`, the list on any of the user's boards → `{ card, droppedLabels }`                                 |
+| POST   | /api/cards/:id/items | `{ text }` → a new checklist item, last                                                                                 |
+| PATCH  | /api/items/:id       | `{ text?, done? }`                                                                                                      |
+| DELETE | /api/items/:id       | Delete a checklist item                                                                                                 |
+| POST   | /api/items/:id/move  | `{ afterId }` → the checklist in its new order                                                                          |
+| GET    | /api/data            | Your data: every board, with everything on it, as one JSON file                                                         |
+| PUT    | /api/data            | Replace your boards with such a file (`?preview=1`: only count)                                                         |
+| GET    | /healthz             | `ok` while the service runs (not served through Caddy)                                                                  |
 
 A move names the item it now follows in its list (`afterId`, or `null` for first), never a position number; the server answers `400` if that item isn't there. Card revisions come from one counter for the whole database; moving a card within a board doesn't change it, moving it to another board does (its labels change). The page sends `X-Valkyrie-User: <user id>` with every request; the API answers `409 other-user` if someone else is signed in. The types are in [`shared/protocol.ts`](shared/protocol.ts).
 
@@ -141,6 +140,6 @@ sudo install -m 600 -o "$USER" /var/lib/axis2-valkyrie/valkyrie.db ~/valkyrie-ba
 sudo systemctl start axis2-valkyrie
 ```
 
-Each user can also save their own boards (sidebar → Backup, or one board from its settings). Restoring adds the file's boards as new boards; nothing already here is changed, and a name already in use gets a number ("Work (2)").
+Each user can also save their own boards (sidebar → **Your data…**), as described by [`@axis2/data-exchange`](../packages/data-exchange/README.md). The file is `{ "format": "valkyrie", "version": 2, "exportedAt", "boards": [ … ] }`: each board with its `labels` and its `lists`, each list with its `cards`, each card with its `labels` and checklist `items`, all in the order shown and each with its `id`. Importing such a file makes the boards exactly what it says: items with one of your ids are overwritten (and moved, if the file puts them elsewhere), items without an `id` are added, and whatever the file leaves out is deleted. A card's `labels` are ids of its board's labels; a script may also give a label by its name, or a nameless label by its colour. Board names must differ, ignoring case.
 
 Boards belong to a Heimdall 2 user **id**, so a user can change their username or email and keep them. When a user is deleted in Heimdall 2, Valkyrie deletes their boards, lists, cards and labels within the hour (it asks Heimdall 2 at start-up and then every hour).

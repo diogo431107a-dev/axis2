@@ -2,6 +2,11 @@
 
 What changed in Valkyrie, newest first. Each version is tagged in git as `valkyrie-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
+## Unreleased
+
+- **Your data replaces Backup.** The sidebar's **Backup** is now **Your data…**. **Download** saves every board, with its lists, labels, cards and checklists, as one JSON file in which everything has its id. You can change that file with any tool and **import** it back: you first see how much would be added, changed and deleted, then **Replace my data** makes your boards exactly what the file says: changed cards are overwritten and moved where the file puts them, cards without an id are added, and whatever the file leaves out is deleted.
+- **Gone:** restoring an old backup (a file saved by the old Backup, here or in Axis 1) and exporting one board from its settings. **By hand:** if you still have such a backup to bring in, restore it **before** installing this update.
+
 ## 0.0.2 — 2026-12-14
 
 - **Valkyrie joins Axis 2.** It is Valkyrie from Axis 1 (0.0.8), the same Kanban boards. Users sign in with their Heimdall 2 account, and it is in the **Tier 1** plan. It starts with no boards; a backup saved from Valkyrie in Axis 1 (sidebar → Backup) can be restored. Valkyrie in Axis 1 is switched off when this one is installed, so save a backup there first.

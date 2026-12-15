@@ -8,7 +8,7 @@ import { AboutButton } from "./ui/About.tsx";
 import { iconButton, primaryButton } from "./ui/buttons.ts";
 import { Link } from "./ui/Link.tsx";
 
-export type SidebarDialog = "new-board" | "backup" | "keys";
+export type SidebarDialog = "new-board" | "data" | "keys";
 
 interface SidebarProps {
   me: Me;
@@ -101,8 +101,8 @@ export function Sidebar({ me, boards, activeId, onMoveBoard, onDialog, onNavigat
           </button>
         </li>
         <li>
-          <button type="button" className={navItem(false)} onClick={() => onDialog("backup")}>
-            <Database className="h-4 w-4" aria-hidden /> Backup
+          <button type="button" className={navItem(false)} onClick={() => onDialog("data")}>
+            <Database className="h-4 w-4" aria-hidden /> Your data…
           </button>
         </li>
         <li>

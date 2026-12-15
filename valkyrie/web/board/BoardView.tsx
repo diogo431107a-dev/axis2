@@ -503,7 +503,7 @@ export function BoardView(props: BoardViewProps) {
         <button
           type="button"
           onClick={() => setDialog("board")}
-          title="Name, colour, export, delete"
+          title="Name, colour, delete"
           className="min-w-0 truncate rounded-md px-2 py-1 text-lg font-semibold text-stone-800 hover:bg-stone-100"
         >
           {d.board.name}

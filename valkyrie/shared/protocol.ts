@@ -150,36 +150,6 @@ export interface Move {
   afterId: string | null;
 }
 
-/** GET /api/export, GET /api/boards/:id/export, POST /api/restore. */
-export interface ExportFile {
-  format: "valkyrie";
-  version: 1;
-  exportedAt: string;
-  boards: ExportBoard[];
-}
-
-export interface ExportBoard {
-  name: string;
-  color: Color;
-  labels: { name: string; color: Color }[];
-  lists: { name: string; cards: ExportCard[] }[];
-}
-
-export interface ExportCard {
-  title: string;
-  description: string;
-  dueDate: string | null;
-  /** indexes into the board's labels */
-  labels: number[];
-  items: { text: string; done: boolean }[];
-}
-
-/** POST /api/restore answers what it added. */
-export interface RestoreResult {
-  boards: number;
-  cards: number;
-}
-
 export type ErrorCode = "invalid" | "not-found" | "conflict" | "exists" | "too-many" | "other-user";
 
 /** Every error answer: a sentence for people and, for the ones a page reacts to, a code. */

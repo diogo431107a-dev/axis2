@@ -12,7 +12,7 @@ import type { Board } from "../shared/protocol.ts";
 import { Sidebar, type SidebarDialog } from "./Sidebar.tsx";
 import { api, describeError, setPageUser } from "./api.ts";
 import { BoardView } from "./board/BoardView.tsx";
-import { BackupDialog } from "./dialogs/BackupDialog.tsx";
+import { YourDataDialog } from "./dialogs/YourDataDialog.tsx";
 import { BoardDialog } from "./dialogs/BoardDialog.tsx";
 import { KeysDialog } from "./dialogs/KeysDialog.tsx";
 import { useToday } from "./hooks.ts";
@@ -245,9 +245,7 @@ export default function App() {
           onClose={() => setDialog(null)}
         />
       )}
-      {dialog === "backup" && (
-        <BackupDialog onRestored={refreshBoards} onError={handleError} onClose={() => setDialog(null)} />
-      )}
+      {dialog === "data" && <YourDataDialog onError={handleError} onClose={() => setDialog(null)} />}
       {dialog === "keys" && <KeysDialog onClose={() => setDialog(null)} />}
     </div>
   );

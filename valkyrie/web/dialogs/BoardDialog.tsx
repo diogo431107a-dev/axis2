@@ -1,9 +1,8 @@
 import { useState } from "react";
-import { Download, Trash2 } from "lucide-react";
-import { COLORS, LIMITS, type Board, type Color, type ExportFile } from "../../shared/protocol.ts";
+import { Trash2 } from "lucide-react";
+import { COLORS, LIMITS, type Board, type Color } from "../../shared/protocol.ts";
 import { api } from "../api.ts";
 import { COLOR_CLASSES } from "../colors.ts";
-import { download, fileName } from "../download.ts";
 import { count } from "../format.ts";
 import { Dialog } from "../ui/Dialog.tsx";
 import { closeDialog } from "../ui/closeDialog.ts";
@@ -110,19 +109,6 @@ export function BoardDialog({ board, stats, boards, onSaved, onDeleted, onError,
             <span className="flex-1">
               {count(stats?.lists ?? 0, "list", "lists")}, {count(stats?.cards ?? 0, "card", "cards")}.
             </span>
-            <button
-              type="button"
-              className={secondaryButton}
-              disabled={busy}
-              onClick={() =>
-                void run(async () => {
-                  const file = await api<ExportFile>(`/api/boards/${board.id}/export`);
-                  download(fileName(board.name, "json"), "application/json", JSON.stringify(file, null, 2));
-                })
-              }
-            >
-              <Download className="h-4 w-4" aria-hidden /> Export
-            </button>
           </div>
         )}
 
