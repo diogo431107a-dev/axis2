@@ -92,14 +92,21 @@ export function changesAnything(summary: ImportSummary): boolean {
 }
 
 /** The words every module's dialog uses, so they read the same everywhere. */
+/**
+ * The words of every module's "Your data" dialog: the one place to get data in and out, each
+ * format's export and import side by side, the JSON round trip first.
+ */
 export const WORDS = {
   title: "Your data",
+  jsonHeading: "Everything, as JSON",
+  jsonText: (module: string) =>
+    `Everything you keep in ${module} as one JSON file you can read, edit with any tool and import again. Importing replaces your ${module} data with the file: items are matched by their id, items without an id are added, and anything not in the file is deleted.`,
   exportHeading: "Export",
   exportText: "Everything you keep here, as one JSON file you can read, edit with any tool and import again.",
   importHeading: "Import",
   importText: (module: string) =>
     `Importing replaces your ${module} data with the file: items are matched by their id, items without an id are added, and anything not in the file is deleted.`,
-  importButton: "Choose a file…",
+  importButton: "Import…",
   applyButton: "Replace my data",
   nothingToChange: "The file matches your data: nothing would change.",
   exportOnly: (module: string) => `${module} data can be exported, but not imported.`,

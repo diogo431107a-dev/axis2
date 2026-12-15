@@ -79,4 +79,4 @@ app.use(
 
 `downloadData()`, `previewImport(text)`, `applyImport(text)`, `attachmentStatus()`, `startAttachments()`, `deleteAttachments()`, `ATTACHMENTS_ZIP_URL` (a plain link, so a big zip streams to disk), `errorText(err)`, `formatBytes(n)`, and `WORDS`, the dialog's wording, so every module says the same thing.
 
-Each module's "Your data…" dialog has: **Export** (download the JSON), **Import** (choose a file, see the counts with deletions in red, then **Replace my data**), and, where there are attachments, **Attachments** (prepare, download until the time shown, delete now).
+Each module's "Your data…" dialog is the one place to get its data in and out, each format's export and import side by side. First **Everything, as JSON**: **Download**, and **Import…** (choose a file, see the counts with deletions in red, then **Replace my data**). Then the module's other formats, paired where both directions exist (Yggdrasil's OPML, Chronos's `.ics`, …), and, where there are attachments, **Attachments** (prepare a zip, download it until the time shown, delete it now). Actions on one item (exporting one calendar or one bullet) also stay where that item is.
