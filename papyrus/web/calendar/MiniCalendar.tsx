@@ -14,21 +14,20 @@ interface MiniCalendarProps {
   /** the day shown; the calendar opens on its month */
   date: string;
   today: string;
-  weekStart: number;
   revision: number;
   onPick?: () => void;
   onError: (err: unknown) => void;
 }
 
 /** A month in the sidebar: a dot under each day written, in the colour of its mood. */
-export function MiniCalendar({ journalId, date, today, weekStart, revision, onPick, onError }: MiniCalendarProps) {
+export function MiniCalendar({ journalId, date, today, revision, onPick, onError }: MiniCalendarProps) {
   const [month, setMonth] = useState(monthStart(date));
   const [days, setDays] = useState<DaySummary[]>([]);
 
   // Following the day shown to another month.
   useEffect(() => setMonth(monthStart(date)), [date]);
 
-  const weeks = useMemo(() => monthGrid(month, weekStart), [month, weekStart]);
+  const weeks = useMemo(() => monthGrid(month), [month]);
   const from = weeks[0]![0]!;
   const to = weeks.at(-1)![6]!;
 
@@ -67,7 +66,7 @@ export function MiniCalendar({ journalId, date, today, weekStart, revision, onPi
         </button>
       </div>
       <div className="grid grid-cols-7 text-center text-[10px] text-stone-400">
-        {weekdayNames(weekStart).map((name) => (
+        {weekdayNames().map((name) => (
           <span key={name}>{name.slice(0, 2)}</span>
         ))}
       </div>

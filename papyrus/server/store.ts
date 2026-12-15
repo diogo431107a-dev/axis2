@@ -18,7 +18,6 @@ import {
   type Streak,
   type TagCount,
   type Template,
-  type WeekStart,
 } from "../shared/protocol.ts";
 import { parseQuery, type Term } from "../shared/query.ts";
 import { tagsOf } from "../shared/tags.ts";
@@ -86,7 +85,7 @@ interface SummaryRow {
   tags: string;
 }
 
-export const DEFAULT_SETTINGS: Settings = { prompts: null, weekStart: null };
+export const DEFAULT_SETTINGS: Settings = { prompts: null };
 const EMPTY_SAVED: PageSaved = { rev: 0, words: 0, tags: [], updatedAt: null };
 const PREVIEW_CHARS = 160;
 const MEMORY_CHARS = 300;
@@ -152,11 +151,8 @@ export function settingsValue(input: unknown): Settings {
     // No prompts of one's own: the built-in ones.
     if (prompts.length === 0) prompts = null;
   }
-  const weekStart = b.weekStart ?? null;
-  if (weekStart !== null && weekStart !== 0 && weekStart !== 1 && weekStart !== 6) {
-    invalid("weekStart must be 0 (Sunday), 1 (Monday), 6 (Saturday) or null");
-  }
-  return { prompts, weekStart: weekStart as WeekStart };
+  // Weeks always start on Monday, the ISO way: a weekStart from older files or pages is ignored.
+  return { prompts };
 }
 
 /** Part of a page around the first place the search matched, with the matches marked. */
@@ -449,7 +445,10 @@ export function createStore(db: DatabaseSync) {
 
   function getSettings(owner: string): Settings {
     const row = selectSettings.get(owner) as { data: string } | undefined;
-    return row ? { ...DEFAULT_SETTINGS, ...(JSON.parse(row.data) as Partial<Settings>) } : { ...DEFAULT_SETTINGS };
+    if (!row) return { ...DEFAULT_SETTINGS };
+    // Settings saved before weeks were always Monday-first may still hold a weekStart: left out.
+    const saved = JSON.parse(row.data) as Partial<Settings>;
+    return { prompts: saved.prompts ?? null };
   }
 
   /** The SQL condition for one search term, and its parameters. */

@@ -4,6 +4,7 @@ What changed in Papyrus, newest first. Each version is tagged in git as `papyrus
 
 ## Unreleased
 
+- **Weeks start on Monday.** Every calendar starts its weeks on Monday, the ISO way, as in the rest of the suite. The **Weeks start on** setting is gone; a choice saved there before is ignored, and so is one in an older JSON export you import.
 - **Dates the suite's way.** A page's heading reads `2026-10-12, Monday`, months read `2026-10` (the year view's columns `01` to `12`), times are on a 24-hour clock, and day names are in English, whatever language your browser is set to; so are the day names in the Markdown export. The calendar button on a page opens the same small month as the sidebar's, instead of the browser's own date picker.
 
 ## 0.0.5 — 2026-12-15

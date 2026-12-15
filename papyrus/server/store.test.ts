@@ -310,15 +310,21 @@ describe("templates and settings", () => {
   });
 
   it("keeps settings, and turns an empty prompt list into the built-in one", () => {
-    expect(store.settings("alice")).toEqual({ prompts: null, weekStart: null });
-    expect(store.putSettings("alice", { prompts: [" One ", "", "Two"], weekStart: 0 })).toEqual({
-      prompts: ["One", "Two"],
-      weekStart: 0,
-    });
-    expect(store.settings("alice")).toEqual({ prompts: ["One", "Two"], weekStart: 0 });
-    expect(store.putSettings("alice", { prompts: [], weekStart: null })).toEqual({ prompts: null, weekStart: null });
-    expect(refusal(() => store.putSettings("alice", { weekStart: 3 })).code).toBe("invalid");
+    expect(store.settings("alice")).toEqual({ prompts: null });
+    expect(store.putSettings("alice", { prompts: [" One ", "", "Two"] })).toEqual({ prompts: ["One", "Two"] });
+    expect(store.settings("alice")).toEqual({ prompts: ["One", "Two"] });
+    expect(store.putSettings("alice", { prompts: [] })).toEqual({ prompts: null });
     expect(refusal(() => store.putSettings("alice", { prompts: "x" })).code).toBe("invalid");
+  });
+
+  it("ignores the week start that older pages and files had: weeks always start on Monday", () => {
+    expect(store.putSettings("alice", { prompts: ["One"], weekStart: 0 })).toEqual({ prompts: ["One"] });
+    expect(store.putSettings("alice", { weekStart: 3 })).toEqual({ prompts: null });
+    db.prepare("INSERT OR REPLACE INTO settings (owner, data) VALUES (?, ?)").run(
+      "alice",
+      JSON.stringify({ prompts: ["Two"], weekStart: 6 }),
+    );
+    expect(store.settings("alice")).toEqual({ prompts: ["Two"] });
   });
 });
 
@@ -328,13 +334,13 @@ describe("deleted users", () => {
     const bobs = store.createJournal("bob", { name: "B" });
     write("bob", bobs.id, "2026-10-12", "bob's #b");
     store.createTemplate("bob", { name: "T", text: "" });
-    store.putSettings("bob", { prompts: ["x"], weekStart: 1 });
+    store.putSettings("bob", { prompts: ["x"] });
     expect(store.lastDeletedSeq()).toBe(0);
     expect(store.forgetOwners(["bob", "carol"], 3)).toEqual([{ owner: "bob", journals: 1, pages: 1 }]);
     expect(store.lastDeletedSeq()).toBe(3);
     expect(store.journals("bob")).toEqual([]);
     expect(store.templates("bob")).toEqual([]);
-    expect(store.settings("bob")).toEqual({ prompts: null, weekStart: null });
+    expect(store.settings("bob")).toEqual({ prompts: null });
     expect(store.tags("alice")).toEqual([{ tag: "a", count: 1 }]);
     expect(store.forgetOwners(["bob"], 4)).toEqual([]);
     expect(store.lastDeletedSeq()).toBe(4);
@@ -356,12 +362,12 @@ describe("your data", () => {
     write("alice", dreams.id, "2026-10-12", "Flying again.");
     store.createJournal("alice", { name: "Binned" });
     store.deleteJournal("alice", store.journals("alice").find((j) => j.name === "Binned")!.id);
-    store.putSettings("alice", { prompts: ["What surprised you?"], weekStart: 1 });
+    store.putSettings("alice", { prompts: ["What surprised you?"] });
   });
 
   it("exports journals (not the recycle bin), pages, templates and settings, and the same file changes nothing", () => {
     const file = exported();
-    expect(file).toMatchObject({ format: "papyrus", version: 2, settings: { weekStart: 1 } });
+    expect(file).toMatchObject({ format: "papyrus", version: 2, settings: { prompts: ["What surprised you?"] } });
     expect(file.journals.map((j) => j.name)).toEqual(["Diary", "Dreams"]);
     expect(file.journals[0]).toMatchObject({ id: diary.id, template: file.templates[0]!.id });
     expect(file.journals[0]!.pages.map((p) => [p.date, p.mood])).toEqual([

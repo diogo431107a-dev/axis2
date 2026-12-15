@@ -51,7 +51,7 @@ deploy/
 
 **A day.** The sidebar's calendar, the arrows and the calendar button move between days, up to today: days that haven't come yet can't be opened or written (the server also refuses them, allowing for time zones); the dot under a day is its mood's colour (grey: written, no mood). An empty page offers a writing prompt (the same one all day; "Another" shows the next) and your templates, the journal's own one first. Nothing is filled in by itself. Under the page, **On this day** shows the pages of the same day in earlier years, in every journal (on 28 February of a year without a 29th, the 29ths too).
 
-**Calendar** shows a month of pages with the start of each, **Year in moods** a square for every day of a year in the colour of its mood, both for one journal or all of them (a day's mood is then the average). The sidebar also counts the days in a row with a page in any journal, up to today or yesterday.
+**Calendar** (weeks start on Monday, as everywhere in the suite) shows a month of pages with the start of each, **Year in moods** a square for every day of a year in the colour of its mood, both for one journal or all of them (a day's mood is then the average). The sidebar also counts the days in a row with a page in any journal, up to today or yesterday.
 
 **Search** (the box at the top of the sidebar) finds pages by everything typed, newest first:
 
@@ -114,7 +114,7 @@ Every endpoint but `/healthz` requires a Heimdall session on Tier 1 or above (`4
 | POST   | /api/templates                 | `{ name, text }` → the new template                                                                               |
 | PATCH  | /api/templates/:id             | `{ name?, text? }`                                                                                                |
 | DELETE | /api/templates/:id             | Delete a template (journals that offered it first no longer do)                                                   |
-| GET    | /api/settings                  | `{ prompts, weekStart }` (`null`: the built-in prompts; the browser's custom)                                     |
+| GET    | /api/settings                  | `{ prompts }` (`null`: the built-in prompts)                                                                      |
 | PUT    | /api/settings                  | The same                                                                                                          |
 | GET    | /api/data                      | Your data: every journal, page, template and setting as one JSON file                                             |
 | PUT    | /api/data                      | Replace them with such a file (`?preview=1`: only count)                                                          |

@@ -35,9 +35,6 @@ export type Color = (typeof COLORS)[number];
 export type Mood = 1 | 2 | 3 | 4 | 5;
 export const MOOD_NAMES: Record<Mood, string> = { 1: "Awful", 2: "Bad", 3: "Okay", 4: "Good", 5: "Great" };
 
-/** 0 = Sunday, 1 = Monday, 6 = Saturday; null = the browser's custom, else Monday. */
-export type WeekStart = 0 | 1 | 6 | null;
-
 export interface Journal {
   id: string;
   name: string;
@@ -153,7 +150,6 @@ export interface TemplateFields {
 export interface Settings {
   /** the user's own writing prompts; null = the built-in ones */
   prompts: string[] | null;
-  weekStart: WeekStart;
 }
 
 export type ErrorCode = "invalid" | "not-found" | "conflict" | "exists" | "too-many" | "not-in-bin" | "other-user";

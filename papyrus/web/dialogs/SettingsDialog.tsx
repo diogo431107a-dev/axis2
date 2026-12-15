@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Settings, WeekStart } from "../../shared/protocol.ts";
+import type { Settings } from "../../shared/protocol.ts";
 import { BUILTIN_PROMPTS } from "../prompts/builtin.ts";
 import { Dialog } from "../ui/Dialog.tsx";
 import { closeDialog } from "../ui/closeDialog.ts";
@@ -11,17 +11,9 @@ interface SettingsDialogProps {
   onClose: () => void;
 }
 
-const WEEK_STARTS: [string, WeekStart][] = [
-  ["As usual for my language", null],
-  ["Monday", 1],
-  ["Sunday", 0],
-  ["Saturday", 6],
-];
-
-/** Writing prompts and the first day of the week. */
+/** Writing prompts. */
 export function SettingsDialog({ settings, onSave, onClose }: SettingsDialogProps) {
   const [prompts, setPrompts] = useState(settings.prompts?.join("\n") ?? "");
-  const [weekStart, setWeekStart] = useState<WeekStart>(settings.weekStart);
   const [busy, setBusy] = useState(false);
   const own = prompts
     .split("\n")
@@ -36,7 +28,7 @@ export function SettingsDialog({ settings, onSave, onClose }: SettingsDialogProp
           e.preventDefault();
           const form = e.currentTarget;
           setBusy(true);
-          const saved = await onSave({ prompts: own.length > 0 ? own : null, weekStart });
+          const saved = await onSave({ prompts: own.length > 0 ? own : null });
           setBusy(false);
           if (saved) closeDialog(form);
         }}
@@ -70,24 +62,6 @@ export function SettingsDialog({ settings, onSave, onClose }: SettingsDialogProp
               </button>
             )}
           </div>
-        </div>
-
-        <div>
-          <label htmlFor="week-start" className={label}>
-            Weeks start on
-          </label>
-          <select
-            id="week-start"
-            value={weekStart ?? ""}
-            onChange={(e) => setWeekStart(e.target.value === "" ? null : (Number(e.target.value) as WeekStart))}
-            className={`${textInput} sm:w-64`}
-          >
-            {WEEK_STARTS.map(([name, value]) => (
-              <option key={name} value={value ?? ""}>
-                {name}
-              </option>
-            ))}
-          </select>
         </div>
 
         <div className="flex justify-end gap-2">
