@@ -15,9 +15,10 @@ shared/
   protocol.ts        API types and limits: the wire format, used by the server and the page
   currencies.ts      every currency, its decimals, and the arithmetic that depends on them
 server/
-  index.ts           routes, /healthz, deleted users' books, exports, graceful shutdown
+  index.ts           routes, /healthz, deleted users' books, the spreadsheet, graceful shutdown
   db.ts              SQLite schema and migrations (PRAGMA user_version)
   ledger.ts          entries into postings that add up to zero; balances and monthly totals
+  data.ts            Your data: the books as one JSON file, and such a file imported back
   rates.ts           the rate and prices of each day: fetching, keeping and looking them up
   holdings.ts        what each coin cost, replayed from the entries
 web/
@@ -79,7 +80,9 @@ deploy/
 
 **Check balance.** The user types what the bank shows; if it differs from what is recorded on that day, the difference is added as a balance check. It can be deleted, not changed.
 
-**Changing the past.** Entries can be changed and deleted. The version before each change is kept in the `history` table, and it is included in the full backup.
+**Changing the past.** Entries can be changed and deleted. The version before each change is kept in the `history` table, and it is in the Your data file, for reading.
+
+**Your data** (in the sidebar) downloads the books as one JSON file, `{ "format": "fafnir", "version": 2, "exportedAt", "accounts", "categories", "entries", "budgets", "history" }` (see [`@axis2/data-exchange`](../packages/data-exchange/README.md)), and imports such a file back in their place, after showing what it would add, change and delete. The file is the truth: an account, category or entry with one of your ids is overwritten, one without an id is added, and what the file leaves out is deleted; budgets are matched by category and month. An entry names its account and category by id or by name, so a new account can be used in the same file. Entries are saved again by their forms' rules, so every one still adds up to zero: an entry's dollars stay as they are unless its date or amount changes, or the file gives other `usd` (then they count as typed); a new entry's dollars come from its day's rate, fetched first if needed, unless the file gives them. Each change and delete is kept in the history, like one made on the page. An account's balance, an entry's currency and rate, and the history are for reading; the hidden accounts never appear. An account can't change its currency, a loan or something you own stays one, and an account left out goes only if no entry uses it. The same dialog downloads every entry as a spreadsheet (CSV), which can't be imported.
 
 **Saving.** Each entry is saved on the server before its dialog closes: it says "saved" by closing, or says why not and keeps what was typed. An entry's id is made by the browser, so sending it twice saves it once. Dates can't be in the future, as entries are things that happened.
 
@@ -108,4 +111,4 @@ sudo install -m 600 -o "$USER" /var/lib/axis2-fafnir/fafnir.db ~/fafnir-backup-$
 sudo systemctl start axis2-fafnir
 ```
 
-Books belong to a Heimdall 2 user **id**, so a user can change their username or email and keep them. When a user is deleted in Heimdall 2, Fafnir deletes their books within the hour (it asks Heimdall 2 at start-up and then every hour). Accounts has a link to download your own copy as a spreadsheet or a full backup.
+Books belong to a Heimdall 2 user **id**, so a user can change their username or email and keep them. When a user is deleted in Heimdall 2, Fafnir deletes their books within the hour (it asks Heimdall 2 at start-up and then every hour). **Your data…** in the sidebar downloads your own copy, as a spreadsheet or as a file that can be imported back.

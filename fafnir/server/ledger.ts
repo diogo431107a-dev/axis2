@@ -118,16 +118,16 @@ interface Posting {
   usd: number;
 }
 
-const isMoneyKind = (kind: unknown): kind is MoneyKind => MONEY_KINDS.includes(kind as MoneyKind);
-const isCategoryKind = (kind: unknown): kind is CategoryKind => CATEGORY_KINDS.includes(kind as CategoryKind);
+export const isMoneyKind = (kind: unknown): kind is MoneyKind => MONEY_KINDS.includes(kind as MoneyKind);
+export const isCategoryKind = (kind: unknown): kind is CategoryKind => CATEGORY_KINDS.includes(kind as CategoryKind);
 export const isMonth = (month: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(month);
 
-function checkId(id: unknown): string {
+export function checkId(id: unknown): string {
   if (typeof id !== "string" || !/^[A-Za-z0-9-]{8,64}$/.test(id)) invalid("That id isn't valid");
   return id;
 }
 
-function checkText(value: unknown, what: string, max: number): string {
+export function checkText(value: unknown, what: string, max: number): string {
   if (value === undefined) return "";
   if (typeof value !== "string") invalid(`${what} must be text`);
   const text = value.trim();
@@ -135,13 +135,13 @@ function checkText(value: unknown, what: string, max: number): string {
   return text;
 }
 
-function checkName(value: unknown): string {
+export function checkName(value: unknown): string {
   const name = checkText(value, "The name", LIMITS.name);
   if (!name) invalid("Give it a name");
   return name;
 }
 
-function checkDate(value: unknown): IsoDate {
+export function checkDate(value: unknown): IsoDate {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) invalid("That date isn't valid");
   const parsed = new Date(`${value}T00:00:00Z`);
   if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) invalid("That date isn't valid");
@@ -152,7 +152,7 @@ function checkDate(value: unknown): IsoDate {
 }
 
 /** A whole number of a currency's smallest unit. `signed` allows it to be below zero, and zero. */
-function checkAmount(value: unknown, what: string, currency: Currency, signed = false): number {
+export function checkAmount(value: unknown, what: string, currency: Currency, signed = false): number {
   if (typeof value !== "number" || !Number.isSafeInteger(value)) invalid(`${what} isn't a valid amount`);
   if (Math.abs(value) > CURRENCY_INFO[currency].largest) invalid(`${what} is too large`);
   if (!signed && value <= 0) invalid(`${what} must be above zero`);
@@ -171,6 +171,32 @@ export function assertBalanced(postings: Posting[]): void {
     if (total !== 0) throw new Error(`Unbalanced transaction: ${currency} adds up to ${total}`);
   }
   if (usd !== 0) throw new Error(`Unbalanced transaction: USD value adds up to ${usd}`);
+}
+
+/** An entry as a Your data file gives it, its accounts already found (see data.ts). */
+export interface FileEntry {
+  kind: Entry["kind"];
+  date: unknown;
+  memo: unknown;
+  account: string;
+  other: string | null;
+  amount: unknown;
+  /** Given: the dollars as typed, if they differ from what is saved. Left out: worked out as usual. */
+  usd: number | undefined;
+  paid: unknown;
+  arrived: unknown;
+  fee: unknown;
+  interest: unknown;
+}
+
+/** What importing a Your data file needs of the ledger. Nothing here opens a transaction. */
+export interface Importer {
+  readEntry(id: string): Entry | null;
+  /** Writes an entry over `before` (null: a new one), by the same rules as the forms. */
+  writeEntry(id: string, entry: FileEntry, before: Entry | null): void;
+  /** Deletes an entry, keeping it in the history like a delete on the page. */
+  removeEntry(entry: Entry): void;
+  balanceOf(accountId: string): number;
 }
 
 export interface Ledger {
@@ -207,8 +233,8 @@ export interface Ledger {
   budgets(owner: string, month: string): Budgets;
   /** Sets or removes a spending category's budget from a month on. */
   setBudget(owner: string, categoryId: string, input: BudgetChange): void;
-  /** Everything of one user, as saved: their copy, and the way out. */
-  exportAll(owner: string): unknown;
+  /** Writes entries as a Your data file says, inside the caller's transaction (see data.ts). */
+  importer(owner: string): Importer;
   /** Every entry, oldest first, for a spreadsheet. */
   allEntries(owner: string): Entry[];
   /** The last of Heimdall 2's user deletions handled, for watchDeletedUsers. */
@@ -1568,25 +1594,83 @@ export function createLedger(db: DatabaseSync, lookupRate: (currency: Currency, 
       });
     },
 
-    exportAll(owner) {
+    importer(owner) {
       ensureBook(owner);
-      const accounts = db.prepare("SELECT * FROM accounts WHERE owner = ? ORDER BY created_at").all(owner);
-      const history = db
-        .prepare("SELECT tx_id, action, at, snapshot FROM history WHERE owner = ? ORDER BY seq")
-        .all(owner) as unknown as { tx_id: string; action: string; at: string; snapshot: string }[];
       return {
-        exportedAt: now(),
-        accounts: accounts.map((a) => {
-          const { owner: _owner, ...rest } = a as unknown as AccountRow;
-          return rest;
-        }),
-        entries: this.allEntries(owner),
-        history: history.map((h) => ({ ...h, snapshot: JSON.parse(h.snapshot) as unknown })),
-        budgets: db
-          .prepare(
-            "SELECT category, from_month, period, currency, amount FROM budgets WHERE owner = ? ORDER BY from_month",
-          )
-          .all(owner),
+        readEntry: (id) => readEntry(owner, id),
+        balanceOf: (id) => balanceOf(id),
+        removeEntry(entry) {
+          remember(owner, entry, "deleted");
+          db.prepare("DELETE FROM transactions WHERE id = ? AND owner = ?").run(entry.id, owner);
+        },
+        writeEntry(id, e, before) {
+          const date = checkDate(e.date);
+          const memo = checkText(e.memo, "The note", LIMITS.memo);
+          // Dollars the file gives are typed ones only if they aren't what is saved.
+          const typed = e.usd !== undefined && (before === null || e.usd !== before.usd) ? e.usd : undefined;
+          if (before) remember(owner, before, "changed");
+
+          // A starting balance, a balance check or a new value: one account against a hidden one.
+          if (e.kind === "starting" || e.kind === "adjustment" || e.kind === "revalued") {
+            const account = usable(owner, e.account);
+            if (!isMoneyKind(account.kind)) invalid("Pick an account");
+            if (e.kind === "revalued" && account.kind !== "asset") invalid("A new value is for something you own");
+            const currency = account.currency as Currency;
+            const amount = checkAmount(e.amount, "The amount", currency, true);
+            if (amount === 0) invalid("The amount can't be zero. Leave the entry out instead.");
+            const same =
+              before !== null &&
+              before.kind === e.kind &&
+              before.date === date &&
+              before.amount === amount &&
+              before.account === account.id &&
+              typed === undefined;
+            const { usd, rate } = same
+              ? { usd: before.usd, rate: before.rate }
+              : dollars(currency, amount, date, typed);
+            const other = systemAccount(owner, e.kind === "revalued" ? "revaluation" : e.kind);
+            writeTx(
+              owner,
+              id,
+              e.kind,
+              date,
+              memo,
+              rate,
+              postingsOf(e.kind, account.id, other, currency, amount, usd),
+              !before,
+            );
+            return;
+          }
+
+          // An exchange's dollars are what was exchanged, without the fee; its entry shows them with it.
+          let usdInput = typed;
+          if (
+            usdInput !== undefined &&
+            e.kind === "exchanged" &&
+            typeof e.amount === "number" &&
+            typeof e.fee === "number" &&
+            e.fee > 0 &&
+            e.fee < e.amount
+          ) {
+            usdInput = Math.round((usdInput * (e.amount - e.fee)) / e.amount);
+          }
+          const input = {
+            id,
+            kind: e.kind,
+            date,
+            memo,
+            account: e.account,
+            ...(e.other === null ? {} : { other: e.other }),
+            amount: e.amount,
+            ...(usdInput === undefined ? {} : { usd: usdInput }),
+            ...(e.paid === null || e.paid === undefined ? {} : { paid: e.paid }),
+            ...(e.arrived === undefined ? {} : { arrived: e.arrived }),
+            ...(e.fee === undefined ? {} : { fee: e.fee }),
+            ...(e.interest === undefined ? {} : { interest: e.interest }),
+          } as NewEntry;
+          const { kind, rate, paid, postings } = everydayTx(owner, input, date, before ?? undefined);
+          writeTx(owner, id, kind, date, memo, rate, postings, !before, paid);
+        },
       };
     },
 

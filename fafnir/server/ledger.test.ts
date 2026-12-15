@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { DatabaseSync } from "node:sqlite";
+import { createDataExchange } from "./data.ts";
 import { migrate, openDatabase } from "./db.ts";
 import { createLedger, assertBalanced, type Ledger } from "./ledger.ts";
 import { StoreError } from "./errors.ts";
@@ -226,12 +227,12 @@ describe("entries", () => {
     const added = ledger.addEntry(ME, { id: id(), kind: "spent", date: DAY, account: bank, other: food, amount: 100 });
     ledger.changeEntry(ME, added.id, { kind: "spent", date: DAY, account: bank, other: food, amount: 200 });
     ledger.removeEntry(ME, added.id);
-    const { history, entries } = ledger.exportAll(ME) as {
-      history: { action: string; snapshot: { amount: number } }[];
+    const { history, entries } = createDataExchange(db, ledger).exportData(ME) as unknown as {
+      history: { action: string; before: { amount: number } }[];
       entries: unknown[];
     };
     expect(entries).toEqual([]);
-    expect(history.map((h) => [h.action, h.snapshot.amount])).toEqual([
+    expect(history.map((h) => [h.action, h.before.amount])).toEqual([
       ["changed", 100],
       ["deleted", 200],
     ]);

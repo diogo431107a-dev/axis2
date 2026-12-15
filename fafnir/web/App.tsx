@@ -3,6 +3,7 @@ import {
   Bitcoin,
   Car,
   ChartLine,
+  Database,
   CircleUser,
   HandCoins,
   Landmark,
@@ -45,6 +46,7 @@ import { LoanDialog } from "./forms/LoanDialog.tsx";
 import { PaymentDialog } from "./forms/PaymentDialog.tsx";
 import { SellDialog } from "./forms/SellDialog.tsx";
 import { ValueDialog } from "./forms/ValueDialog.tsx";
+import { YourDataDialog } from "./ui/YourDataDialog.tsx";
 import { AboutButton } from "./ui/About.tsx";
 import { Accounts } from "./views/Accounts.tsx";
 import { Activity } from "./views/Activity.tsx";
@@ -86,6 +88,7 @@ type Open =
   | { what: "sell"; asset: MoneyAccount }
   | { what: "payment"; loan: MoneyAccount; lastTotal?: number | null; entry?: Entry }
   | { what: "interest"; loan: MoneyAccount; entry?: Entry }
+  | { what: "data" }
   | null;
 
 /** Signs in and loads the books; everything after that is BookPage's. */
@@ -253,6 +256,15 @@ function BookPage({ me }: { me: Me }) {
               <Icon aria-hidden /> {label}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => {
+              setNavOpen(false);
+              setOpen({ what: "data" });
+            }}
+          >
+            <Database aria-hidden /> Your data…
+          </button>
         </nav>
         <a
           className="who"
@@ -395,6 +407,7 @@ function BookPage({ me }: { me: Me }) {
           onSaved={saved}
         />
       )}
+      {open?.what === "data" && <YourDataDialog onSignedOut={goToSignIn} onClose={() => setOpen(null)} />}
       {open?.what === "loan" && <LoanDialog book={book} onClose={() => setOpen(null)} onSaved={saved} />}
       {open?.what === "asset" && <AssetDialog book={book} onClose={() => setOpen(null)} onSaved={saved} />}
       {open?.what === "budget" && (

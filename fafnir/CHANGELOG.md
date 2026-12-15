@@ -2,6 +2,11 @@
 
 What changed in Fafnir, newest first. Each version is tagged in git as `fafnir-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
+## Unreleased
+
+- **Your data.** **Your data…**, in the sidebar, downloads your books as one JSON file and imports such a file back in their place, so you can correct them with another tool and bring them back. Before anything changes it shows how many accounts, categories, entries and budgets would be added, changed and deleted, and asks you to confirm. Anything the file leaves out is deleted. Entries are saved by the same rules as the forms, so their dollars stay as they were unless you change the date, the amount or the dollars, and every change is kept in the history. The spreadsheet (CSV) download moved there from the Accounts page.
+- The full backup (JSON) link on Accounts is gone: the Your data file replaces it, and unlike it, can be imported.
+
 ## 0.0.2 — 2026-12-14
 
 - **Fafnir joins Axis 2.** It is Fafnir Personal Finances from Axis 1 (2.1.0), the same books. Users sign in with their Heimdall 2 account, and it is in the **Tier 1** plan. It starts with empty books, and Fafnir has no import: to keep a record of the books in Axis 1, download the spreadsheet or the full backup from Accounts there first. Fafnir in Axis 1 is switched off when this one is installed.

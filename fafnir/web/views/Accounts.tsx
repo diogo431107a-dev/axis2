@@ -103,10 +103,6 @@ export function Accounts({
           {showClosed && <ul className="account-cards">{closed.map(card)}</ul>}
         </section>
       )}
-      <p className="footnote">
-        <strong>Your copy of everything:</strong> <a href="/api/export.csv">spreadsheet (CSV)</a> or{" "}
-        <a href="/api/export.json">full backup (JSON)</a>.
-      </p>
     </section>
   );
 }

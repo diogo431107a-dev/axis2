@@ -1,7 +1,9 @@
 import express, { type ErrorRequestHandler, type Request } from "express";
+import { dataRoutes } from "@axis2/data-exchange/server";
 import { heimdall2Auth, watchDeletedUsers } from "@axis2/heimdall2-client/server";
 import { amountDigits } from "../shared/currencies.ts";
 import { USER_HEADER, type ApiError, type Currency, type Entry, type Foreign } from "../shared/protocol.ts";
+import { createDataExchange } from "./data.ts";
 import { DB_FILE, openDatabase } from "./db.ts";
 import { StoreError } from "./errors.ts";
 import { createLedger, isMonth } from "./ledger.ts";
@@ -14,6 +16,7 @@ const db = openDatabase(DB_FILE);
 console.log(`Books database: ${DB_FILE}`);
 const rates = createRates(db);
 const ledger = createLedger(db, rates.lookup);
+const data = createDataExchange(db, ledger);
 
 // What belongs to users deleted from Heimdall 2 goes for good: checked now and every hour. The
 // last deletion seen is saved with the data, so each one is handled once. VACUUM gives the
@@ -50,7 +53,8 @@ app.use("/api", auth.sameOriginWrites, auth.requireUser, (req, res, next) => {
   }
   next();
 });
-// Bodies are read only once the user is known.
+// Bodies are read only once the user is known. A Your data file can hold every entry.
+app.use("/api/data", express.json({ limit: "64mb" }));
 app.use("/api", express.json({ limit: "100kb" }));
 
 const owner = (req: Request) => auth.user(req).id;
@@ -187,10 +191,6 @@ const csvText = (text: string) => {
   return `"${safe.replace(/"/g, '""')}"`;
 };
 
-app.get("/api/export.json", (req, res) => {
-  res.set("Content-Disposition", `attachment; filename="fafnir-${today()}.json"`);
-  res.json(ledger.exportAll(owner(req)));
-});
 app.get("/api/export.csv", (req, res) => {
   const me = owner(req);
   const { accounts, categories } = ledger.load(me, today().slice(0, 7));
@@ -219,6 +219,29 @@ app.get("/api/export.csv", (req, res) => {
   res.set("Content-Disposition", `attachment; filename="fafnir-${today()}.csv"`);
   res.send([header, ...ledger.allEntries(me).map(row)].join("\r\n") + "\r\n");
 });
+
+// Your data: the books as one JSON file, and a file imported back in their place. Before an import,
+// the rates of the file's days are fetched if they aren't known, as a form does before saving.
+app.put("/api/data", async (req, _res, next) => {
+  const entries = (req.body as { entries?: unknown } | undefined)?.entries;
+  if (Array.isArray(entries)) {
+    const dates = new Set<string>();
+    for (const e of entries) {
+      const date = (e as { date?: unknown } | null)?.date;
+      if (typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date)) dates.add(date);
+    }
+    for (const date of [...dates].sort().slice(0, 1000)) await rates.ensure(date);
+  }
+  next();
+});
+app.use(
+  dataRoutes({
+    module: "fafnir",
+    owner: (req) => auth.user(req).id,
+    exportData: (id) => data.exportData(id),
+    importData: (id, input, preview) => data.importData(id, input, preview),
+  }),
+);
 
 app.use("/api", (_req, res) => {
   res.status(404).json({ error: "No such API" } satisfies ApiError);
