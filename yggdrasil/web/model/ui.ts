@@ -44,7 +44,9 @@ export interface View {
  * takes the focus from, to give it back.
  */
 export type Dialog =
-  { kind: "export"; root: string | null } | { kind: "data" } | { kind: "move"; ids: string[]; before: Focus };
+  | { kind: "export"; root: string | null; /** Opened from Your data, which closing it goes back to. */ back?: boolean }
+  | { kind: "data" }
+  | { kind: "move"; ids: string[]; before: Focus };
 
 const SHOW_COMPLETED_KEY = "yggdrasil.showCompleted";
 

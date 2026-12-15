@@ -238,8 +238,15 @@ function Page({ me, notice }: { me: Me; notice: string }) {
       </div>
       <SaveProgress />
       <UploadProgress />
-      {dialog?.kind === "export" && <ExportDialog root={dialog.root} onClose={closeDialog} />}
-      {dialog?.kind === "data" && <YourDataDialog onClose={closeDialog} />}
+      {dialog?.kind === "export" && (
+        <ExportDialog root={dialog.root} onClose={dialog.back ? () => o.ui.setDialog({ kind: "data" }) : closeDialog} />
+      )}
+      {dialog?.kind === "data" && (
+        <YourDataDialog
+          onClose={closeDialog}
+          onExport={() => o.ui.setDialog({ kind: "export", root: null, back: true })}
+        />
+      )}
       {help && (
         <HelpDialog
           onClose={() => {

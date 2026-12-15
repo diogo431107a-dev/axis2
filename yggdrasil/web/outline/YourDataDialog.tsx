@@ -1,5 +1,6 @@
-// Your data: the whole outline as one JSON file, such a file imported back in its place, and a
-// zip of the uploaded files that the server keeps for a while (see packages/data-exchange).
+// Your data, the one place to get data in and out: the whole outline as JSON to edit and import
+// back in its place (see packages/data-exchange); OPML, text and Markdown to and from other
+// outliners; and a zip of the uploaded files that the server keeps for a while.
 import { useEffect, useState } from "react";
 import { Download, Upload, X } from "lucide-react";
 import { SignedOutError, goToSignIn } from "@axis2/heimdall2-client/browser";
@@ -19,6 +20,10 @@ import {
   type ImportResult,
 } from "@axis2/data-exchange/browser";
 
+import { OpmlError } from "../io/opml.ts";
+import { importOpml } from "../io/importer.ts";
+import { useOutliner } from "./hooks.ts";
+
 const KINDS: Record<string, string> = { bullets: "Bullets", files: "Files" };
 
 const button =
@@ -30,7 +35,12 @@ const dangerButton =
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-export function YourDataDialog({ onClose }: { onClose: () => void }) {
+/**
+ * Your data: everything there is to get the outline out and back in, each format's export and
+ * import side by side. `onExport` opens the OPML, text and Markdown export.
+ */
+export function YourDataDialog({ onClose, onExport }: { onClose: () => void; onExport: () => void }) {
+  const o = useOutliner();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [chosen, setChosen] = useState<{ name: string; text: string; result: ImportResult } | null>(null);
@@ -81,6 +91,19 @@ export function YourDataDialog({ onClose }: { onClose: () => void }) {
       setChosen({ name: file.name, text, result: await previewImport(text) });
     });
 
+  // An OPML file's bullets land under a new bullet in the zoomed-in one, where the page shows them.
+  const addOpml = (file: File) =>
+    run(async () => {
+      const xml = await file.text();
+      try {
+        importOpml(o, xml, file.name);
+      } catch (err) {
+        if (err instanceof OpmlError) throw new Error(`${file.name}: ${err.message}`);
+        throw err;
+      }
+      onClose();
+    });
+
   const apply = () =>
     run(async () => {
       if (!chosen) return;
@@ -116,33 +139,30 @@ export function YourDataDialog({ onClose }: { onClose: () => void }) {
         </div>
 
         <section className="space-y-2">
-          <h3 className="font-medium text-gray-800">{WORDS.exportHeading}</h3>
-          <p className="text-gray-500">{WORDS.exportText}</p>
-          <button type="button" className={strongButton} disabled={busy} onClick={() => void run(downloadData)}>
-            <Download className="h-4 w-4" /> Download
-          </button>
-        </section>
-
-        <section className="space-y-2">
-          <h3 className="font-medium text-gray-800">{WORDS.importHeading}</h3>
+          <h3 className="font-medium text-gray-800">Everything, as JSON</h3>
           <p className="text-gray-500">
-            {WORDS.importText("Yggdrasil")} Deleted bullets go to the recycle bin. Files can be renamed or deleted, but
-            new ones are uploaded in the outline.
+            {WORDS.exportText} {WORDS.importText("Yggdrasil")} Deleted bullets go to the recycle bin. Files can be
+            renamed or deleted, but new ones are uploaded in the outline.
           </p>
-          <label className={`${button} w-fit cursor-pointer`}>
-            <Upload className="h-4 w-4" /> {WORDS.importButton}
-            <input
-              type="file"
-              accept=".json,application/json"
-              className="sr-only"
-              disabled={busy}
-              onChange={(e) => {
-                const file = e.currentTarget.files?.[0];
-                e.currentTarget.value = "";
-                if (file) void choose(file);
-              }}
-            />
-          </label>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={strongButton} disabled={busy} onClick={() => void run(downloadData)}>
+              <Download className="h-4 w-4" /> Download
+            </button>
+            <label className={`${button} w-fit cursor-pointer`}>
+              <Upload className="h-4 w-4" /> Import…
+              <input
+                type="file"
+                accept=".json,application/json"
+                className="sr-only"
+                disabled={busy}
+                onChange={(e) => {
+                  const file = e.currentTarget.files?.[0];
+                  e.currentTarget.value = "";
+                  if (file) void choose(file);
+                }}
+              />
+            </label>
+          </div>
           {chosen && (
             <div className="rounded-lg border border-gray-200 p-3">
               <p className="truncate text-gray-700" title={chosen.name}>
@@ -184,6 +204,34 @@ export function YourDataDialog({ onClose }: { onClose: () => void }) {
               )}
             </div>
           )}
+        </section>
+
+        <section className="space-y-2">
+          <h3 className="font-medium text-gray-800">OPML, text and Markdown</h3>
+          <p className="text-gray-500">
+            To read elsewhere, or to move bullets to and from other outliners. Export takes the whole outline or the
+            bullet you are zoomed into. Importing OPML adds what the file holds under a new bullet and replaces nothing;
+            you can also drop an OPML file on the outline.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={button} disabled={busy} onClick={onExport}>
+              <Download className="h-4 w-4" /> Export…
+            </button>
+            <label className={`${button} w-fit cursor-pointer`}>
+              <Upload className="h-4 w-4" /> Import OPML…
+              <input
+                type="file"
+                accept=".opml,.xml,text/x-opml,application/xml,text/xml"
+                className="sr-only"
+                disabled={busy}
+                onChange={(e) => {
+                  const file = e.currentTarget.files?.[0];
+                  e.currentTarget.value = "";
+                  if (file) void addOpml(file);
+                }}
+              />
+            </label>
+          </div>
         </section>
 
         <section className="space-y-2">
