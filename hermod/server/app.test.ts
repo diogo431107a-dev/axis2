@@ -99,11 +99,21 @@ async function api(user: string, method: string, path: string, body?: unknown) {
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const text = await res.text();
-  return { status: res.status, body: text ? (JSON.parse(text) as Record<string, unknown>) : null };
+  return { status: res.status, text, body: text ? (JSON.parse(text) as Record<string, unknown>) : null };
 }
 
 const write = (user: string, fields: Record<string, unknown>) =>
   api(user, "POST", "/api/letters", { subject: "Hello", body: "Dear me", deliverOn: "2027-06-15", ...fields });
+
+/** Sends every letter whose moment has come, once. */
+async function sendDue() {
+  const { s } = sender();
+  try {
+    await s.runOnce();
+  } finally {
+    await s.stop();
+  }
+}
 
 /** A sender with a mailer in memory, and a Heimdall that knows ana's and cyd's addresses. */
 function sender(options: { findRecipient?: FindRecipient; noMailer?: boolean } = {}) {
@@ -186,58 +196,41 @@ describe("writing letters", () => {
   test("letters are the owner's alone", async () => {
     const id = String((await write("ana", {})).body?.id);
     assert.equal((await api("cyd", "GET", `/api/letters/${id}`)).status, 404);
-    assert.equal(
-      (await api("cyd", "PUT", `/api/letters/${id}`, { subject: "x", body: "y", deliverOn: "2027-06-15" })).status,
-      404,
-    );
+    assert.equal((await api("cyd", "GET", `/api/letters/${id}/subject`)).status, 404);
     assert.equal((await api("cyd", "DELETE", `/api/letters/${id}`)).status, 404);
     assert.deepEqual((await api("cyd", "GET", "/api/letters")).body, []);
-    assert.equal((await api("ana", "GET", `/api/letters/${id}`)).body?.body, "Dear me");
+    assert.equal((await api("ana", "GET", `/api/letters/${id}/subject`)).body?.subject, "Hello");
   });
 
-  test("the list has a preview, not the whole letter", async () => {
-    await write("ana", { body: "x".repeat(500) });
-    const list = (await api("ana", "GET", "/api/letters")).body as unknown as { preview: string; body?: string }[];
-    assert.equal(list[0]!.preview.length, 160);
-    assert.equal(list[0]!.body, undefined);
+  test("a waiting letter is sealed: nothing of what it says reaches the page", async () => {
+    const made = await write("ana", { subject: "Secret subject", body: "Secret body" });
+    const id = String(made.body?.id);
+    const list = await api("ana", "GET", "/api/letters");
+    const one = await api("ana", "GET", `/api/letters/${id}`);
+    for (const res of [made, list, one]) {
+      assert.doesNotMatch(res.text, /Secret/);
+    }
+    assert.deepEqual(one.body, {
+      id,
+      sealed: true,
+      deliverOn: "2027-06-15",
+      createdAt: new Date("2026-12-15T12:00:00-03:00").toISOString(),
+      status: "scheduled",
+      retryAt: null,
+    });
+    // Only the subject, and only when asked for on its own.
+    assert.deepEqual((await api("ana", "GET", `/api/letters/${id}/subject`)).body, { subject: "Secret subject" });
   });
 
-  test("a waiting letter can be changed; a newer version isn't overwritten", async () => {
-    const made = (await write("ana", {})).body!;
-    setNow("2026-12-15T12:05:00-03:00");
-    const changed = await api("ana", "PUT", `/api/letters/${made.id}`, {
-      subject: "Hi",
-      body: "Changed",
-      deliverOn: "2027-07-01",
-      baseUpdatedAt: made.updatedAt,
-    });
-    assert.equal(changed.status, 200);
-    assert.equal(changed.body?.deliverOn, "2027-07-01");
-    const stale = await api("ana", "PUT", `/api/letters/${made.id}`, {
-      subject: "Old tab",
-      body: "Old",
-      deliverOn: "2027-07-01",
-      baseUpdatedAt: made.updatedAt,
-    });
-    assert.equal(stale.status, 409);
-    assert.equal((stale.body!.letter as { body: string }).body, "Changed");
-  });
-
-  test("its date may stay when it is less than a month away, but can't be moved closer", async () => {
-    const made = (await write("ana", { deliverOn: "2027-01-20" })).body!;
-    setNow("2027-01-10T12:00:00-03:00");
-    const same = await api("ana", "PUT", `/api/letters/${made.id}`, {
-      subject: "New",
-      body: "x",
-      deliverOn: "2027-01-20",
-    });
-    assert.equal(same.status, 200);
-    const closer = await api("ana", "PUT", `/api/letters/${made.id}`, {
-      subject: "New",
-      body: "x",
-      deliverOn: "2027-01-19",
-    });
-    assert.equal(closer.status, 400);
+  test("a sealed letter can't be changed, moved or cancelled", async () => {
+    const id = String((await write("ana", {})).body?.id);
+    const put = await api("ana", "PUT", `/api/letters/${id}`, { subject: "x", body: "y", deliverOn: "2027-07-01" });
+    assert.equal(put.status, 404);
+    const cancel = await api("ana", "DELETE", `/api/letters/${id}`);
+    assert.equal(cancel.status, 409);
+    assert.match(String(cancel.body?.error), /sealed/);
+    assert.equal((await api("ana", "GET", `/api/letters/${id}`)).status, 200);
+    assert.equal(letters.findSubject(id, "id-ana"), "Hello");
   });
 
   test("at most 100 letters wait per user", async () => {
@@ -247,12 +240,6 @@ describe("writing letters", () => {
     assert.equal(refused.status, 409);
     assert.match(String(refused.body?.error), /100 letters waiting/);
     assert.equal((await write("ana", {})).status, 201);
-  });
-
-  test("cancelling deletes a waiting letter", async () => {
-    const id = String((await write("ana", {})).body?.id);
-    assert.equal((await api("ana", "DELETE", `/api/letters/${id}`)).status, 204);
-    assert.equal((await api("ana", "GET", `/api/letters/${id}`)).status, 404);
   });
 });
 
@@ -278,6 +265,8 @@ describe("sending", () => {
       );
       const sentLetter = (await api("ana", "GET", `/api/letters/${made.id}`)).body!;
       assert.equal(sentLetter.status, "sent");
+      assert.equal(sentLetter.sealed, false);
+      assert.equal(sentLetter.body, "Dear me,\r\nhello.  \n\n");
       assert.equal(sentLetter.sentAt, new Date("2027-06-15T09:00:00-03:00").toISOString());
       assert.equal(await s.runOnce(), 0);
       assert.equal(mailer.sent.length, 1);
@@ -286,23 +275,29 @@ describe("sending", () => {
     }
   });
 
-  test("a letter whose day has come, or that was sent, can't be changed, but can be deleted", async () => {
-    const made = (await write("ana", { deliverOn: "2027-06-15" })).body!;
+  test("a letter stays sealed while it is being sent, and opens once sent; then its copy can be deleted", async () => {
+    const made = (await write("ana", { deliverOn: "2027-06-15", body: "Secret body" })).body!;
     setNow("2027-06-15T10:00:00-03:00");
-    const change = { subject: "x", body: "y", deliverOn: "2027-12-15" };
-    const sending = await api("ana", "PUT", `/api/letters/${made.id}`, change);
-    assert.equal(sending.status, 409);
-    assert.equal((sending.body!.letter as { status: string }).status, "sending");
-    const { s } = sender();
-    try {
-      await s.runOnce();
-    } finally {
-      await s.stop();
-    }
-    const sent = await api("ana", "PUT", `/api/letters/${made.id}`, change);
-    assert.equal(sent.status, 409);
-    assert.match(String(sent.body?.error), /has been sent/);
+    const sending = await api("ana", "GET", `/api/letters/${made.id}`);
+    assert.equal(sending.body?.status, "sending");
+    assert.equal(sending.body?.sealed, true);
+    assert.doesNotMatch(sending.text, /Secret/);
+    assert.equal((await api("ana", "DELETE", `/api/letters/${made.id}`)).status, 409);
+    await sendDue();
+    const list = (await api("ana", "GET", "/api/letters")).body as unknown as { preview: string; body?: string }[];
+    assert.equal(list[0]!.preview, "Secret body");
+    assert.equal(list[0]!.body, undefined);
     assert.equal((await api("ana", "DELETE", `/api/letters/${made.id}`)).status, 204);
+    assert.equal((await api("ana", "GET", `/api/letters/${made.id}`)).status, 404);
+  });
+
+  test("a sent letter's list entry has a preview, not the whole letter", async () => {
+    await write("ana", { body: "x".repeat(500), deliverOn: "2027-01-20" });
+    setNow("2027-01-20T10:00:00-03:00");
+    await sendDue();
+    const list = (await api("ana", "GET", "/api/letters")).body as unknown as { preview: string; body?: string }[];
+    assert.equal(list[0]!.preview.length, 160);
+    assert.equal(list[0]!.body, undefined);
   });
 
   test("a letter missed while the server was down goes out when it comes back", async () => {
@@ -412,19 +407,16 @@ describe("your data", () => {
     });
   });
 
-  test("a waiting letter can be changed and added; a sent one only kept or left out", async () => {
+  test("an import adds letters; a sealed one can't be changed and stays; a sent one is kept or left out", async () => {
     const waiting = (await write("ana", { deliverOn: "2027-06-15" })).body!;
     const early = (await write("ana", { deliverOn: "2027-01-20" })).body!;
     setNow("2027-01-20T10:00:00-03:00");
-    const { s } = sender();
-    try {
-      await s.runOnce();
-    } finally {
-      await s.stop();
-    }
+    await sendDue();
     const file = (await api("ana", "GET", "/api/data")).body! as { letters: Record<string, unknown>[] };
     const sentItem = file.letters.find((l) => l.id === early.id)!;
     assert.ok(sentItem.sentAt);
+    // The file is a whole backup: it holds sealed letters as they were written.
+    assert.equal(file.letters.find((l) => l.id === waiting.id)!.body, "Dear me");
 
     // Changing the sent letter is refused, and the error says where.
     const changedSent = structuredClone(file);
@@ -432,6 +424,15 @@ describe("your data", () => {
     const refused = await api("ana", "PUT", "/api/data", changedSent);
     assert.equal(refused.status, 400);
     assert.match(String(refused.body?.error), /letters\[\d\].*been sent/);
+
+    // So is changing or moving a sealed one.
+    for (const field of ["subject", "deliverOn"] as const) {
+      const changedSealed = structuredClone(file);
+      changedSealed.letters.find((l) => l.id === waiting.id)![field] = field === "subject" ? "Renamed" : "2027-07-01";
+      const sealed = await api("ana", "PUT", "/api/data", changedSealed);
+      assert.equal(sealed.status, 400);
+      assert.match(String(sealed.body?.error), /sealed/);
+    }
 
     // A new letter needs a date at least a month away.
     const tooSoon = structuredClone(file);
@@ -442,21 +443,35 @@ describe("your data", () => {
     const back = structuredClone(file);
     await api("ana", "DELETE", `/api/letters/${early.id}`);
     assert.equal((await api("ana", "PUT", "/api/data", back)).status, 400);
+    await sendDue(); // nothing is due: the copy stays deleted
+    assert.equal((await api("ana", "GET", "/api/letters")).body?.length, 1);
 
-    const good = structuredClone(file);
-    good.letters = good.letters.filter((l) => l.id !== early.id);
-    good.letters.find((l) => l.id === waiting.id)!.subject = "Renamed";
-    good.letters.push({ subject: "Added", body: "x", deliverOn: "2027-03-01" });
-    const applied = await api("ana", "PUT", "/api/data", good);
+    // Leaving the sealed letter out doesn't cancel it.
+    const empty = structuredClone(file);
+    empty.letters = [{ subject: "Added", body: "x", deliverOn: "2027-03-01" }];
+    const applied = await api("ana", "PUT", "/api/data", empty);
     assert.equal(applied.status, 200);
     assert.deepEqual((applied.body!.summary as Record<string, unknown>).letters, {
       added: 1,
-      changed: 1,
+      changed: 0,
       deleted: 0,
-      unchanged: 0,
+      unchanged: 1,
     });
-    const list = (await api("ana", "GET", "/api/letters")).body as unknown as { subject: string }[];
-    assert.deepEqual(list.map((l) => l.subject).sort(), ["Added", "Renamed"]);
+    const list = await api("ana", "GET", "/api/letters");
+    assert.equal(list.body?.length, 2);
+    assert.ok((list.body as unknown as { sealed: boolean }[]).every((l) => l.sealed));
+    assert.doesNotMatch(list.text, /Added/);
+  });
+
+  test("an import deletes a sent copy the file leaves out", async () => {
+    await write("ana", { deliverOn: "2027-01-20" });
+    setNow("2027-01-20T10:00:00-03:00");
+    await sendDue();
+    const file = (await api("ana", "GET", "/api/data")).body! as { letters: unknown[] };
+    file.letters = [];
+    const applied = await api("ana", "PUT", "/api/data", file);
+    assert.equal((applied.body!.summary as { letters: { deleted: number } }).letters.deleted, 1);
+    assert.deepEqual((await api("ana", "GET", "/api/letters")).body, []);
   });
 
   test("an import can't leave more than 100 letters waiting", async () => {

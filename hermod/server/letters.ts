@@ -1,6 +1,7 @@
 // Every read and write of letters goes through here. A letter belongs to one user, its owner, and
-// only they can see it. It waits until its day, goes out once, and is kept afterwards as a copy
-// that can be read and deleted, never changed.
+// only they can see it. Once scheduled it is sealed: nobody can read, change, move or cancel it
+// until it has been sent. Only its subject can be asked for, on its own. Afterwards it is kept as
+// a copy that can be read and deleted, never changed.
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import {
@@ -25,23 +26,52 @@ import { LIMITS, SEND_HOUR, SEND_TIME, deliveryProblem, deliveryWindow } from ".
  */
 export type LetterStatus = "scheduled" | "sending" | "sent";
 
-/** A letter as the list shows it: the start of its body instead of all of it. */
-export interface LetterSummary {
+/**
+ * A letter that hasn't been sent yet, as the page gets it: its dates and nothing of what it says.
+ * The subject is only given by GET /api/letters/:id/subject.
+ */
+export interface SealedLetter {
   id: string;
+  sealed: true;
+  deliverOn: string;
+  createdAt: string;
+  status: "scheduled" | "sending";
+  /** Sending has failed at least once, and Hermod tries again at this time. */
+  retryAt: string | null;
+}
+
+/** A sent letter as the list shows it: the start of its body instead of all of it. */
+export interface SentSummary {
+  id: string;
+  sealed: false;
   subject: string;
   /** The first PREVIEW_CHARS characters of the body. */
   preview: string;
   deliverOn: string;
   createdAt: string;
   updatedAt: string;
-  sentAt: string | null;
-  status: LetterStatus;
-  /** Sending has failed at least once, and Hermod tries again at this time. */
-  retryAt: string | null;
+  sentAt: string;
+  status: "sent";
+  retryAt: null;
 }
 
-export interface Letter extends LetterSummary {
+export interface SentLetter extends SentSummary {
   body: string;
+}
+
+export type LetterSummary = SealedLetter | SentSummary;
+export type Letter = SealedLetter | SentLetter;
+
+/** Everything about a letter, for the store's own checks. Never sent to the page while sealed. */
+interface StoredLetter {
+  id: string;
+  subject: string;
+  body: string;
+  deliverOn: string;
+  createdAt: string;
+  updatedAt: string;
+  sentAt: string | null;
+  status: LetterStatus;
 }
 
 export interface LetterFields {
@@ -66,11 +96,11 @@ export interface HermodFile extends DataFileHeader {
 /** A request the store refuses, with the HTTP status and body to answer. */
 export class LetterError extends Error {
   readonly status: number;
-  readonly body: { error: string; letter?: Letter };
-  constructor(status: number, error: string, letter?: Letter) {
+  readonly body: { error: string };
+  constructor(status: number, error: string) {
     super(error);
     this.status = status;
-    this.body = letter ? { error, letter } : { error };
+    this.body = { error };
   }
 }
 
@@ -121,11 +151,9 @@ export function createLetters(db: DatabaseSync, clock: () => Date = () => new Da
     `INSERT INTO letters (id, owner, subject, body, deliver_on, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?)`,
   );
-  const updateLetter = db.prepare(
-    `UPDATE letters SET subject = ?, body = ?, deliver_on = ?, updated_at = ?
-     WHERE id = ? AND owner = ? AND sent_at IS NULL`,
-  );
   const deleteLetter = db.prepare("DELETE FROM letters WHERE id = ? AND owner = ?");
+  // Only a sent letter's copy can be deleted: a sealed one stays until it goes out.
+  const deleteSentLetter = db.prepare("DELETE FROM letters WHERE id = ? AND owner = ? AND sent_at IS NOT NULL");
   const deleteOwnerLetters = db.prepare("DELETE FROM letters WHERE owner = ?");
   const ownerOfId = db.prepare("SELECT owner FROM letters WHERE id = ?");
   const selectDue = db.prepare(
@@ -171,22 +199,52 @@ export function createLetters(db: DatabaseSync, clock: () => Date = () => new Da
     return row.deliver_on <= cutoff ? "sending" : "scheduled";
   }
 
-  function toLetter(row: LetterRow, cutoff: string = dueCutoff()): Letter {
+  function stored(row: LetterRow, cutoff: string): StoredLetter {
     return {
       id: row.id,
+      subject: row.subject,
+      body: row.body,
+      deliverOn: row.deliver_on,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+      sentAt: row.sent_at,
+      status: statusOf(row, cutoff),
+    };
+  }
+
+  /**
+   * A letter as the page may see it. Every answer about a letter goes through here, so a letter
+   * that hasn't been sent never shows its subject or a word of its body.
+   */
+  function toLetter(row: LetterRow, cutoff: string = dueCutoff()): Letter {
+    if (row.sent_at === null) {
+      return {
+        id: row.id,
+        sealed: true,
+        deliverOn: row.deliver_on,
+        createdAt: row.created_at,
+        status: statusOf(row, cutoff) as SealedLetter["status"],
+        retryAt: row.attempts > 0 ? row.next_try_at : null,
+      };
+    }
+    return {
+      id: row.id,
+      sealed: false,
       subject: row.subject,
       preview: row.preview,
       deliverOn: row.deliver_on,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
       sentAt: row.sent_at,
-      status: statusOf(row, cutoff),
-      retryAt: row.sent_at === null && row.attempts > 0 ? row.next_try_at : null,
+      status: "sent",
+      retryAt: null,
       body: row.body,
     };
   }
 
-  function summaryOf({ body: _body, ...summary }: Letter): LetterSummary {
+  function summaryOf(letter: Letter): LetterSummary {
+    if (letter.sealed) return letter;
+    const { body: _body, ...summary } = letter;
     return summary;
   }
 
@@ -225,10 +283,15 @@ export function createLetters(db: DatabaseSync, clock: () => Date = () => new Da
     return (listRows.all(owner) as unknown as LetterRow[]).map((r) => summaryOf(toLetter(r, cutoff)));
   }
 
-  /** The owner's letter, or null if it doesn't exist or isn't theirs. */
+  /** The owner's letter, or null if it doesn't exist or isn't theirs. Sealed until it is sent. */
   function findLetter(id: string, owner: string): Letter | null {
     const row = findRow(id, owner);
     return row ? toLetter(row) : null;
+  }
+
+  /** Only the subject of the owner's letter, sealed or not; null if it isn't theirs. */
+  function findSubject(id: string, owner: string): string | null {
+    return findRow(id, owner)?.subject ?? null;
   }
 
   function createLetter(owner: string, input: unknown): Letter {
@@ -251,36 +314,18 @@ export function createLetters(db: DatabaseSync, clock: () => Date = () => new Da
   }
 
   /**
-   * Saves a waiting letter. With baseUpdatedAt (the version the page started from), a letter saved
-   * since then (in another tab) answers 409 with that version instead of being overwritten. A new
-   * delivery date must be within today's window; the one it already has may stay, even if it is
-   * now less than a month away. A letter whose moment has come can't be changed (409).
+   * Deletes the copy of a sent letter. False if it isn't the owner's. A sealed letter can't be
+   * cancelled (409): it waits for its day.
    */
-  function updateLetterFields(id: string, owner: string, input: unknown, baseUpdatedAt: string | null): Letter {
-    const fields = readFields(input);
+  function deleteLetterById(id: string, owner: string): boolean {
     return transaction(() => {
       const row = findRow(id, owner);
-      if (!row) throw new LetterError(404, "Letter not found");
-      const current = toLetter(row);
-      if (current.status === "sent") throw new LetterError(409, "This letter has been sent.", current);
-      if (current.status === "sending") {
-        throw new LetterError(409, "This letter's day has come: it is being sent and can't be changed.", current);
+      if (!row) return false;
+      if (row.sent_at === null) {
+        throw new LetterError(409, "This letter is sealed until it is sent: it can't be cancelled.");
       }
-      if (baseUpdatedAt !== null && baseUpdatedAt !== row.updated_at) {
-        throw new LetterError(409, "This letter was changed somewhere else.", current);
-      }
-      if (fields.deliverOn !== row.deliver_on) {
-        const problem = deliveryProblem(fields.deliverOn, today());
-        if (problem) throw new LetterError(400, problem);
-      }
-      updateLetter.run(fields.subject, fields.body, fields.deliverOn, clock().toISOString(), id, owner);
-      return toLetter(findRow(id, owner)!);
+      return Number(deleteSentLetter.run(id, owner).changes) > 0;
     });
-  }
-
-  /** Cancels a waiting letter, or deletes the copy of a sent one. False if it isn't the owner's. */
-  function deleteLetterById(id: string, owner: string): boolean {
-    return Number(deleteLetter.run(id, owner).changes) > 0;
   }
 
   // ---- For the sender -------------------------------------------------------------------------
@@ -356,11 +401,12 @@ export function createLetters(db: DatabaseSync, clock: () => Date = () => new Da
   }
 
   /**
-   * Replaces the owner's letters with the file's. A waiting letter can be changed or added under
-   * the usual rules (a new or moved delivery date at least a month away); a sent letter, or one
-   * being sent, can only be kept as it is or left out (deleted). `sentAt`, `createdAt` and
-   * `updatedAt` are read-only, so an old export can never send a letter a second time: a sent
-   * letter that is no longer here comes back as a new one, and its past date is refused.
+   * Replaces the owner's letters with the file's. New letters are added under the usual rules (a
+   * delivery date at least a month away), and are sealed like any other. A sealed letter can't be
+   * changed, and stays even when the file leaves it out. A sent copy can be kept as it is or left
+   * out (deleted). `sentAt`, `createdAt` and `updatedAt` are read-only, so an old export can never
+   * send a letter a second time: a sent letter that is no longer here comes back as a new one, and
+   * its past date is refused.
    */
   function importData(owner: string, input: unknown, preview: boolean): ImportResult {
     const file = readDataFile(input, "hermod");
@@ -383,7 +429,7 @@ export function createLetters(db: DatabaseSync, clock: () => Date = () => new Da
       const cutoff = dueCutoff();
       const day = today();
       const existing = new Map(
-        (listRows.all(owner) as unknown as LetterRow[]).map((r) => [r.id, toLetter(r, cutoff)] as const),
+        (listRows.all(owner) as unknown as LetterRow[]).map((r) => [r.id, stored(r, cutoff)] as const),
       );
       const plan = mirror({
         existing,
@@ -397,21 +443,18 @@ export function createLetters(db: DatabaseSync, clock: () => Date = () => new Da
         if (problem) throw new DataFileError(`${item.where}.deliverOn`, problem);
       }
       for (const { item, saved } of plan.change) {
-        if (saved.status !== "scheduled") {
-          throw new DataFileError(
-            item.where,
-            `this letter has ${saved.status === "sent" ? "been sent" : "reached its day"} and can't be changed; keep it as it is or leave it out`,
-          );
-        }
-        if (item.deliverOn !== saved.deliverOn) {
-          const problem = deliveryProblem(item.deliverOn, day);
-          if (problem) throw new DataFileError(`${item.where}.deliverOn`, problem);
-        }
+        throw new DataFileError(
+          item.where,
+          saved.status === "sent"
+            ? "this letter has been sent and can't be changed; keep it as it is or leave it out"
+            : "this letter is sealed until it is sent and can't be changed; keep it as it is",
+        );
       }
+      // A sealed letter the file leaves out stays: it can't be cancelled, by a file or otherwise.
+      const remove = plan.remove.filter((id) => existing.get(id)!.status === "sent");
+      const kept = plan.remove.length - remove.length;
       const now = clock().toISOString();
-      for (const id of plan.remove) deleteLetter.run(id, owner);
-      for (const { item } of plan.change)
-        updateLetter.run(item.subject, item.body, item.deliverOn, now, item.id, owner);
+      for (const id of remove) deleteLetter.run(id, owner);
       for (const l of plan.add) insertLetter.run(l.id ?? randomUUID(), owner, l.subject, l.body, l.deliverOn, now, now);
       const { n } = countWaiting.get(owner) as { n: number };
       if (n > LIMITS.scheduled) {
@@ -420,7 +463,9 @@ export function createLetters(db: DatabaseSync, clock: () => Date = () => new Da
           `at most ${LIMITS.scheduled} letters can wait to be sent; this file leaves ${n}`,
         );
       }
-      return { letters: plan.counts };
+      return {
+        letters: { ...plan.counts, deleted: remove.length, unchanged: plan.counts.unchanged + kept },
+      };
     });
   }
 
@@ -428,8 +473,8 @@ export function createLetters(db: DatabaseSync, clock: () => Date = () => new Da
     rules,
     listLetters,
     findLetter,
+    findSubject,
     createLetter,
-    updateLetter: updateLetterFields,
     deleteLetter: deleteLetterById,
     dueLetters,
     markSent,
