@@ -233,7 +233,7 @@ export function CompanionForm({ companion }: { companion: Companion | null }) {
       <Fold
         title="Profile"
         open
-        hint={`${profileLines} ${profileLines === 1 ? "line" : "lines"} · ${profile.length.toLocaleString()} characters`}
+        hint={`${profileLines} ${profileLines === 1 ? "line" : "lines"} · ${profile.length.toLocaleString("en-US")} characters`}
       >
         <p className="text-xs text-faint">
           Everything the model reads about who it is, and who you are when you talk to it. Sent exactly as you write it,

@@ -2,6 +2,10 @@
 
 What changed in Valhalla 2, newest first. Each version is tagged in git as `valhalla2-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
+## Unreleased
+
+- **Dates the suite's way.** When a picture was made, when a memory changed and how long a download stays available read like `2026-12-15 14:30`: year-month-day and a 24-hour clock, whatever language your browser is set to. The companion's profile size counts characters with a comma (`12,345`).
+
 ## 0.0.5 — 2026-12-15
 
 - **Valhalla 2 is now just Valhalla,** since Axis 1's Valhalla is gone. It answers at `valhalla.gansoazul.com.br`, and the old `valhalla2.` address leads there. Companions, chats, memory and pictures stay as they are. Files from **Your data** exported before the rename still import. The read-aloud switch starts on again once.

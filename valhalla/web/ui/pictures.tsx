@@ -9,6 +9,7 @@ import {
   type Picture,
   type PictureParams,
 } from "../../shared/protocol.ts";
+import { stamp } from "./dates.ts";
 import { Button, Dialog } from "./bits.tsx";
 import { fileOf } from "./watch.ts";
 
@@ -112,7 +113,7 @@ export function PictureView({
         )}
         {picture.caption ? <p className="font-display">{picture.caption}</p> : null}
         <p className="text-xs text-faint">
-          {new Date(picture.createdAt).toLocaleString()}
+          {stamp(picture.createdAt)}
           {picture.chatTitle ? ` · from "${picture.chatTitle}"` : picture.kind === "chat" ? " · its chat is gone" : ""}
           {madeWith(picture)}
         </p>
