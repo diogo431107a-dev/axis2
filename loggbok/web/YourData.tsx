@@ -100,43 +100,40 @@ function YourDataDialog({ onClose }: { onClose: () => void }) {
 
       <div className="space-y-5 p-5 text-sm">
         <section>
-          <h3 className="font-medium text-gray-800">{WORDS.exportHeading}</h3>
-          <p className="mt-1 text-gray-500">{WORDS.exportText}</p>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => run(downloadData)}
-            className="mt-2 inline-flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-1.5
+          <h3 className="font-medium text-gray-800">{WORDS.jsonHeading}</h3>
+          <p className="mt-1 text-gray-500">{WORDS.jsonText("Loggbok")}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => run(downloadData)}
+              className="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-1.5
                        text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-          >
-            <Download className="h-4 w-4" />
-            Download
-          </button>
-        </section>
-
-        <section>
-          <h3 className="font-medium text-gray-800">{WORDS.importHeading}</h3>
-          <p className="mt-1 text-gray-500">{WORDS.importText("Loggbok")}</p>
-          <input
-            ref={fileInput}
-            type="file"
-            accept=".json,application/json"
-            className="hidden"
-            onChange={(e) => {
-              void onFile(e.target.files?.[0]);
-              e.target.value = ""; // the same file can be chosen again
-            }}
-          />
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => fileInput.current?.click()}
-            className="mt-2 inline-flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-1.5
+            >
+              <Download className="h-4 w-4" />
+              Download
+            </button>
+            <input
+              ref={fileInput}
+              type="file"
+              accept=".json,application/json"
+              className="hidden"
+              onChange={(e) => {
+                void onFile(e.target.files?.[0]);
+                e.target.value = ""; // the same file can be chosen again
+              }}
+            />
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => fileInput.current?.click()}
+              className="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-1.5
                        text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-          >
-            <Upload className="h-4 w-4" />
-            {WORDS.importButton}
-          </button>
+            >
+              <Upload className="h-4 w-4" />
+              {WORDS.importButton}
+            </button>
+          </div>
 
           {chosen && (
             <div className="mt-3 rounded-lg border border-gray-200 p-3">
