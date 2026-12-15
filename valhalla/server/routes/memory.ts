@@ -1,10 +1,8 @@
-// A companion's memory: its files, their history, the runs of the memory model, its pins, and the
-// backups.
+// A companion's memory: its files, their history, the runs of the memory model, its pins and the
+// topics it leaves alone.
 import { Router, type Request, type Response } from "express";
 import type { Companion, MemoryPage } from "../../shared/protocol.ts";
-import { backUp, backups } from "../backup.ts";
 import { id as checkId, object, rowId } from "../check.ts";
-import { config } from "../config.ts";
 import { invalid } from "../errors.ts";
 import { pinsOf } from "../pins.ts";
 import { quietOf } from "../quiet.ts";
@@ -17,7 +15,6 @@ export function memoryRoutes(s: Services): Router {
   const memoryPage = (companion: Companion): MemoryPage => ({
     ...s.memoryService.page(companion),
     rebuilding: s.scheduler.rebuilding(companion.id),
-    backups: backups(s.backupDir).map(({ day, bytes }) => ({ day, bytes })),
     pins: pinsOf(s.db, companion.id),
     quiet: quietOf(s.db, companion.id),
   });
@@ -66,13 +63,6 @@ export function memoryRoutes(s: Services): Router {
       (err: unknown) => console.error(`Turning on the memory of ${companion.id} failed:`, err),
     );
     res.status(202).json(memoryPage(companion));
-  });
-
-  /** Backs the whole database up now, as today's backup. */
-  routes.post("/companions/:id/memory/backup", (req: Request, res: Response) => {
-    const companion = s.companionOf(req);
-    backUp(s.db, s.backupDir, config.backupsKept);
-    res.json(memoryPage(companion));
   });
 
   routes.get("/companions/:id/memory/file", (req: Request, res: Response) => {

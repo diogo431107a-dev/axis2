@@ -89,8 +89,8 @@ export function createMemoryService(db: DatabaseSync, memory: Memory, limits: Me
   });
 
   return {
-    /** The Memory page, but for what only the server's other parts know (rebuilding, backups). */
-    page(companion: Companion): Omit<MemoryPage, "rebuilding" | "backups" | "pins" | "quiet"> {
+    /** The Memory page, but for what only the server's other parts know (rebuilding, pins, topics). */
+    page(companion: Companion): Omit<MemoryPage, "rebuilding" | "pins" | "quiet"> {
       return {
         companionId: companion.id,
         files: memory

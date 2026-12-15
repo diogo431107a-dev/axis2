@@ -1,11 +1,6 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import type Anthropic from "@anthropic-ai/sdk";
 import { DEFAULT_SETTINGS, blockText } from "../../shared/protocol.ts";
-import { backUp, backups } from "../backup.ts";
 import { createChats } from "../chat/chats.ts";
 import type { Tree } from "../chat/tree.ts";
 import type { MemoryRunRequest, MemoryRunResult, MemoryRunner } from "../claude/memory.ts";
@@ -313,37 +308,5 @@ describe("rebuilding from every chat", () => {
     );
     expect(parts.map((part) => part.length)).toEqual([3, 3, 3, 1]);
     expect(parts.flat().map((m) => m.content.map(blockText).join("").length)).toHaveLength(10);
-  });
-});
-
-describe("backups", () => {
-  const dirs: string[] = [];
-  afterEach(() => {
-    for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
-  });
-
-  it("writes a copy that opens and passes SQLite's integrity check", () => {
-    const dir = mkdtempSync(join(tmpdir(), "valhalla-backup-"));
-    dirs.push(dir);
-    const db = openDatabase(join(dir, "valhalla.db"));
-    createCompanions(db, "odin", DEFAULT_SETTINGS).save("comp-0001", { name: "Wealhtheow" });
-    const made = backUp(db, join(dir, "backups"), 14, new Date("2026-11-13T10:00:00Z"));
-    expect(made.day).toBe("2026-11-13");
-    const copy = new DatabaseSync(made.file, { readOnly: true });
-    expect(copy.prepare("PRAGMA integrity_check").get()).toEqual({ integrity_check: "ok" });
-    expect(copy.prepare("SELECT name FROM companions").all()).toEqual([{ name: "Wealhtheow" }]);
-    copy.close();
-    db.close();
-  });
-
-  it("replaces today's copy, and keeps only the newest", () => {
-    const dir = mkdtempSync(join(tmpdir(), "valhalla-backup-"));
-    dirs.push(dir);
-    const db = openDatabase(":memory:");
-    const into = join(dir, "backups");
-    for (let day = 1; day <= 5; day++) backUp(db, into, 3, new Date(`2026-11-0${day}T10:00:00Z`));
-    backUp(db, into, 3, new Date("2026-11-05T18:00:00Z"));
-    writeFileSync(join(into, "something-else.db"), "");
-    expect(backups(into).map((backup) => backup.day)).toEqual(["2026-11-05", "2026-11-04", "2026-11-03"]);
   });
 });

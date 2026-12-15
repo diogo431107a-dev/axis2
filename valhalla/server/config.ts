@@ -59,8 +59,6 @@ export const config = {
   memoryIterations: count("VALHALLA_MEMORY_ITERATIONS", 16),
   /** When a companion's memory is tidied: after this many consolidations, or this many days. */
   cleanup: { every: count("VALHALLA_CLEANUP_EVERY", 10), days: count("VALHALLA_CLEANUP_DAYS", 7) },
-  /** How many daily backups of the database are kept. */
-  backupsKept: count("VALHALLA_BACKUPS_KEPT", 14),
   pictures: {
     /** The Claude model that writes a picture's prompt. */
     promptModel: modelFrom("PICTURE_PROMPT_MODEL", "claude-sonnet-5-5"),

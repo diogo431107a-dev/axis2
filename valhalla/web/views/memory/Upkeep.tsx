@@ -1,11 +1,10 @@
 import { useState } from "react";
-import { DatabaseBackup, RotateCcw, Sparkles } from "lucide-react";
+import { RotateCcw, Sparkles } from "lucide-react";
 import type { Companion, MemoryPage, RunOutcome } from "../../../shared/protocol.ts";
 import { api, describeError } from "../../api.ts";
 import { Button } from "../../ui/bits.tsx";
-import { size } from "./format.ts";
 
-/** Tidying, rebuilding, backing up. */
+/** Tidying and rebuilding. */
 export function Upkeep({
   base,
   page,
@@ -21,11 +20,11 @@ export function Upkeep({
   onError: (error: string) => void;
   onChanged: () => void;
 }) {
-  const [doing, setDoing] = useState<"tidy" | "rebuild" | "backup" | null>(null);
+  const [doing, setDoing] = useState<"tidy" | "rebuild" | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [said, setSaid] = useState("");
 
-  const act = async (what: "tidy" | "rebuild" | "backup") => {
+  const act = async (what: "tidy" | "rebuild") => {
     setDoing(what);
     setSaid("");
     onError("");
@@ -38,12 +37,9 @@ export function Upkeep({
         if (outcome.kind === "failed") onError(`The tidy-up changed nothing: ${outcome.error}`);
         else setSaid(outcome.kind === "done" ? outcome.summary || "Tidied." : outcome.reason);
         onChanged();
-      } else if (what === "rebuild") {
+      } else {
         onPage(await api<MemoryPage>(`${base}/rebuild`, { method: "POST" }));
         setConfirming(false);
-      } else {
-        onPage(await api<MemoryPage>(`${base}/backup`, { method: "POST" }));
-        setSaid("Backed up.");
       }
     } catch (err) {
       onError(describeError(err));
@@ -52,7 +48,6 @@ export function Upkeep({
     }
   };
 
-  const latest = page.backups[0];
   return (
     <section className="space-y-2 rounded border border-rule bg-sheet/50 p-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
@@ -69,12 +64,6 @@ export function Upkeep({
             <RotateCcw size={14} /> Rebuild from every chat…
           </Button>
         )}
-        <Button kind="plain" disabled={doing !== null} onClick={() => void act("backup")}>
-          <DatabaseBackup size={14} /> {doing === "backup" ? "Backing up…" : "Back up now"}
-        </Button>
-        <span className="ml-auto text-xs text-faint">
-          {latest ? `Last backup ${latest.day} (${size(latest.bytes)}); ${page.backups.length} kept` : "No backup yet"}
-        </span>
       </div>
       {confirming ? (
         <div className="space-y-2 rounded border border-dashed border-warn/60 p-3">
@@ -97,8 +86,7 @@ export function Upkeep({
       ) : null}
       {said ? <p className="text-faint">{said}</p> : null}
       <p className="text-xs text-faint">
-        Backups are of everything Valhalla keeps, taken once a day on their own; they sit beside the database on this
-        server.
+        Axis 2 backs up everything Valhalla keeps every night, on this server and off it.
       </p>
     </section>
   );

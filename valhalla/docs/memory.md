@@ -491,5 +491,3 @@ Valhalla's memory was built from a written brief. Where it does something else, 
   so "keep the file structure" is checked, not only asked for.
 - **A rebuild reads long chats a window at a time**, and its intermediate steps aren't kept as
   versions: the history shows one `rebuild` change per file, beside everything before it.
-- **Backups are checked for once an hour** rather than at a set time of day, so a server that was
-  off at that time still gets its daily copy (see [Installing and data](../README.md#installing-and-data)).

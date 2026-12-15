@@ -2,6 +2,10 @@
 
 What changed in Valhalla 2, newest first. Each version is tagged in git as `valhalla2-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
+## Unreleased
+
+- **No more backups of its own.** Valhalla no longer copies its database every day, and the **Back up now** button and the line about backups are gone from the Memory page. Those copies stayed on the same disk and left the pictures out. Axis 2's nightly backup already keeps everything Valhalla has, on this server and in pCloud (see Backups in the main README). Valhalla deletes its old copies in `/var/lib/axis2-valhalla/backups/` the first time it starts. To take a backup before something risky, such as a memory rebuild: `sudo systemctl start axis2-backup`.
+
 ## 0.0.7 — 2026-12-15
 
 - **Dates the suite's way.** When a picture was made, when a memory changed and how long a download stays available read like `2026-12-15 14:30`: year-month-day and a 24-hour clock, whatever language your browser is set to. The companion's profile size counts characters with a comma (`12,345`).
