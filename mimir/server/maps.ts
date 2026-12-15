@@ -1,4 +1,4 @@
-// The maps of each user: the sidebar's list, loading a map, catching up on changes, backups, and
+// The maps of each user: the sidebar's list, loading a map, catching up on changes, adding maps, and
 // the clean-up of deleted nodes and deleted users. Every query names the owner (a Heimdall 2
 // user id) or a map already checked to be theirs, so nobody reaches another user's maps; a map
 // that belongs to someone else answers exactly like one that doesn't exist.
@@ -8,19 +8,14 @@ import {
   LIMITS,
   PURGE_AFTER_DAYS,
   SIDES,
-  compareSiblings,
   labelError,
   mapName,
   textError,
+  type AddedMaps,
   type ChangesResponse,
-  type ExportArrow,
-  type ExportFile,
-  type ExportMap,
-  type ExportNode,
   type MapData,
   type MapSummary,
   type OpsResponse,
-  type RestoreResult,
   type Side,
 } from "../shared/protocol.ts";
 import { StoreError, invalid, notFound, objectBody, tooMany, transaction } from "./errors.ts";
@@ -36,7 +31,7 @@ interface MapRow {
   text: string;
 }
 
-/** A map from a backup, checked: its nodes in pre-order, each with its parent's number. */
+/** A map to add, checked: its nodes in pre-order, each with its parent's number. */
 interface ImportMap {
   nodes: { text: string; side: Side | null; collapsed: boolean; parent: number }[];
   arrows: { from: number; to: number; label: string }[];
@@ -139,49 +134,9 @@ export function createMaps(db: DatabaseSync) {
     return { mapId, rootId };
   }
 
-  // ── Backup ─────────────────────────────────────────────────────────────────────────────────
+  // ── Adding maps ─────────────────────────────────────────────────────────────────────────
 
-  function exportMap(mapId: string): ExportMap {
-    const rows = liveNodes(mapId);
-    const kids = new Map<string | null, NodeRow[]>();
-    for (const row of rows) {
-      const list = kids.get(row.parent_id);
-      if (list) list.push(row);
-      else kids.set(row.parent_id, [row]);
-    }
-    for (const list of kids.values()) list.sort(compareSiblings);
-    const root = kids.get(null)![0]!;
-
-    // Pre-order, without recursion: a map may be thousands of levels deep.
-    const index = new Map<string, number>();
-    const out = (row: NodeRow): ExportNode => {
-      const node: ExportNode = { text: row.text };
-      if (row.side) node.side = row.side;
-      if (row.collapsed) node.collapsed = true;
-      return node;
-    };
-    const top = out(root);
-    const stack: { row: NodeRow; node: ExportNode }[] = [{ row: root, node: top }];
-    while (stack.length > 0) {
-      const { row, node } = stack.pop()!;
-      index.set(row.id, index.size);
-      const children = kids.get(row.id) ?? [];
-      if (children.length === 0) continue;
-      node.children = children.map(out);
-      for (let i = children.length - 1; i >= 0; i--) stack.push({ row: children[i]!, node: node.children[i]! });
-    }
-
-    const arrows: ExportArrow[] = [];
-    for (const a of liveArrows(mapId)) {
-      const from = index.get(a.from_id);
-      const to = index.get(a.to_id);
-      if (from === undefined || to === undefined) continue;
-      arrows.push(a.label ? { from, to, label: a.label } : { from, to });
-    }
-    return { root: top, arrows };
-  }
-
-  /** A map from a backup, checked, without recursion. */
+  /** A map to add, checked, without recursion. */
   function importMapOf(input: unknown): ImportMap {
     const m = objectBody(input, "A map");
     const nodes: ImportMap["nodes"] = [];
@@ -303,28 +258,15 @@ export function createMaps(db: DatabaseSync) {
       };
     },
 
-    // ── Backup ───────────────────────────────────────────────────────────────────────────────
-
-    /** Every map of the owner, or one. Deleted nodes and arrows are left out. */
-    exportMaps(owner: string, id?: string): ExportFile {
-      const rows = id === undefined ? mapRows(owner) : [mapRow(owner, id)];
-      return {
-        format: "mimir",
-        version: 1,
-        exportedAt: new Date().toISOString(),
-        maps: rows.map((r) => exportMap(r.id)),
-      };
-    },
+    // ── Adding maps ──────────────────────────────────────────────────────────────────────────
 
     /**
-     * Adds the maps of a backup (or of an imported OPML file) as new maps at the end of the
-     * sidebar. Nothing is merged, so restoring a file twice gives two copies. A bad file changes
-     * nothing.
+     * Adds maps (an imported OPML file's) as new maps at the end of the sidebar. Nothing is
+     * merged, so adding a file twice gives two copies. A bad file changes nothing.
      */
-    restore(owner: string, input: unknown): RestoreResult {
+    addMaps(owner: string, input: unknown): AddedMaps {
       const b = objectBody(input);
-      if (b.format !== "mimir" || b.version !== 1) invalid("This is not a Mimir backup (format mimir, version 1)");
-      if (!Array.isArray(b.maps)) invalid("The file must have a maps list");
+      if (!Array.isArray(b.maps)) invalid("The request must have a maps list");
       if (b.maps.length > LIMITS.maps) invalid(`At most ${LIMITS.maps} maps`);
       const maps = b.maps.map((value, i) => {
         try {

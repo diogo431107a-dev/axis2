@@ -16,7 +16,7 @@ server/
   index.ts           routes, /healthz, removed users' maps, the daily purge, graceful shutdown
   db.ts              SQLite schema and migrations (PRAGMA user_version)
   ops.ts             applies batches of changes to one map (the only place nodes and arrows are written)
-  maps.ts            the map list, loading, catching up, backup and restore, purging
+  maps.ts            the map list, loading, catching up, adding OPML maps, purging
   ranks.ts           the order of the maps in the sidebar: fractional indexes
 web/
   model/             the open map in the page, editing commands, undo, and the save queue
@@ -92,9 +92,9 @@ Typing a letter on a selected node doesn't start editing: letters are shortcuts.
 
 **Import and export** are in the map's menu (⋯) and the node's menu:
 
-- **OPML** in, as a new map (the import button in the sidebar) or under the selected node. One top-level outline becomes the centre; several hang from a centre named after the file. Notes and completion marks have no place in a map, so they are left out (the import says how many). Out: the whole map or one branch; OPML has no place for arrows.
+- **OPML** in, as a new map (sidebar → Your data…) or under the selected node. One top-level outline becomes the centre; several hang from a centre named after the file. Notes and completion marks have no place in a map, so they are left out (the import says how many). Out: the whole map or one branch; OPML has no place for arrows.
 - **PNG**: a picture of the map as shown (folded branches stay folded), or of one branch, at twice the screen's size. A very big map comes out smaller (browsers cap a picture's size), and a notice says so.
-- **Backup** (sidebar): every map with its nodes and arrows in one JSON file.
+- **Your data…** (sidebar) is the one place to get your maps in and out. **Everything, as JSON** downloads every map as `{ "format": "mimir", "version": 2, "exportedAt", "maps": [ … ] }`, described by [`@axis2/data-exchange`](../packages/data-exchange/README.md), in the sidebar's order. Each map has its `id`, its `root` (the centre, whose text is the map's name) and its `arrows`; each node its `id`, `text`, `side` (`left` or `right`, on the centre's children only), `collapsed` and `children` in the order shown; each arrow its `id`, `from` and `to` (node ids of the same map) and `label`. Importing such a file makes your maps exactly what it says: maps, nodes and arrows with one of your ids are overwritten (a node may move to another parent or map; a map's centre keeps its id), those without an `id` are added, nodes and arrows it leaves out are deleted as the editor deletes them (one whose id is in the file comes back until it is purged), and maps it leaves out are deleted for good. Pages showing a map that changed load it again. OPML comes in there too.
 
 ## Local development
 
@@ -122,9 +122,9 @@ Every endpoint but `/healthz` requires a Heimdall 2 session on Tier 1 or above (
 | POST   | /api/maps/:id/move    | `{ afterId }` (null: first) → the maps in their new order                                            |
 | POST   | /api/maps/:id/ops     | `{ ops }` (at most 2,000) → `{ rev, rejected: [{ index, reason }] }`                                 |
 | GET    | /api/maps/:id/changes | `?since=<rev>` → the nodes and arrows changed since, deleted ones included; `{ reset: true }` if old |
-| GET    | /api/maps/:id/export  | One map as a backup file                                                                             |
-| GET    | /api/export           | Every map as a backup file                                                                           |
-| POST   | /api/restore          | A backup file → `{ maps, nodes, droppedArrows, ids }`: its maps are added as new ones                |
+| POST   | /api/maps/import      | `{ maps }` (an OPML file's) → `{ maps, nodes, droppedArrows, ids }`: added as new maps               |
+| GET    | /api/data             | Your data: every map as one JSON file                                                                |
+| PUT    | /api/data             | Replace them with such a file (`?preview=1`: only count)                                             |
 | GET    | /healthz              | `ok` while the service runs (not served through Caddy)                                               |
 
 Node and arrow ids are UUIDs made by the page. A batch of ops is applied in one transaction as one new revision of the map; each op is checked on its own (the centre can't be moved, deleted or folded; only main branches have a side; nothing goes inside itself; both ends of an arrow are in the map), and the refused ones are listed while the rest apply. Revisions count per map. The page sends `X-Mimir-User: <user id>` with every request; the API answers `409 other-user` if someone else is signed in. The types are in [`shared/protocol.ts`](shared/protocol.ts).
@@ -146,6 +146,6 @@ sudo install -m 600 -o "$USER" /var/lib/axis2-mimir/mimir.db ~/mimir-backup-$(da
 sudo systemctl start axis2-mimir
 ```
 
-Each user can also save their own maps (sidebar → Backup). Restoring adds the file's maps as new maps; nothing already here is changed.
+Each user can also download their own maps (sidebar → Your data…) and import them back.
 
 Maps belong to a Heimdall 2 user **id**, so a user can change their username or email and keep them. When a user is deleted in Heimdall 2, Mimir deletes their maps within the hour (it asks Heimdall 2 at start-up and then every hour).

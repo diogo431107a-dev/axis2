@@ -115,37 +115,68 @@ export interface Move {
   afterId: string | null;
 }
 
-/** GET /api/export, GET /api/maps/:id/export, POST /api/restore. */
-export interface ExportFile {
-  format: "mimir";
-  version: 1;
+/** GET /api/data, PUT /api/data: Your data, every map with its ids (see server/data.ts). */
+export interface DataFile {
+  format: string;
+  version: number;
   exportedAt: string;
-  maps: ExportMap[];
+  /** in the sidebar's order */
+  maps: DataMap[];
 }
 
-export interface ExportMap {
-  root: ExportNode;
-  arrows: ExportArrow[];
+export interface DataMap {
+  id: string;
+  /** the map's centre; its text is the map's name */
+  root: DataNode;
+  arrows: DataArrow[];
 }
 
-/** A node and its branch. Ids are left out; the order of `children` is the order shown. */
-export interface ExportNode {
+/** A node and its branch; the order of `children` is the order shown. */
+export interface DataNode {
+  id: string;
+  text: string;
+  /** Only on the root's children. Left out: a main branch keeps its side, a new one goes to the shorter. */
+  side?: Side;
+  collapsed?: boolean;
+  children?: DataNode[];
+}
+
+/** An arrow between two nodes of the same map, by their ids. */
+export interface DataArrow {
+  id: string;
+  from: string;
+  to: string;
+  label: string;
+}
+
+/** POST /api/maps/import: maps to add as new ones at the end of the sidebar (an OPML file's). */
+export interface NewMaps {
+  maps: NewMap[];
+}
+
+export interface NewMap {
+  root: NewNode;
+  arrows: NewArrow[];
+}
+
+/** A node and its branch, without ids; the order of `children` is the order shown. */
+export interface NewNode {
   text: string;
   /** Only on the root's children. Left out: Mimir picks the shorter side. */
   side?: Side;
   collapsed?: boolean;
-  children?: ExportNode[];
+  children?: NewNode[];
 }
 
 /** Arrow ends are numbers of nodes in pre-order: 0 is the root, then each node before its children. */
-export interface ExportArrow {
+export interface NewArrow {
   from: number;
   to: number;
   label?: string;
 }
 
-/** POST /api/restore answers what it added. */
-export interface RestoreResult {
+/** POST /api/maps/import answers what it added. */
+export interface AddedMaps {
   maps: number;
   nodes: number;
   /** arrows left out because an end was missing or both ends were the same node */
@@ -160,7 +191,7 @@ export const LIMITS = {
   mapNodes: 5_000,
   /** arrow rows in one map, deleted ones included until they are purged */
   mapArrows: 500,
-  /** node rows per user, every map together: keeps a whole backup well under the restore limit */
+  /** node rows per user, every map together: keeps Your data's file well under its size limit */
   userNodes: 100_000,
   textChars: 2_000,
   labelChars: 200,

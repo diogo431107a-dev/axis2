@@ -1,13 +1,13 @@
 import { useRef } from "react";
-import { Database, FileUp, Keyboard, Plus, User } from "lucide-react";
+import { Database, Keyboard, Plus, User } from "lucide-react";
 import type { Me } from "@axis2/heimdall2-client/browser";
 import type { MapSummary } from "../shared/protocol.ts";
 import { AboutButton } from "./ui/About.tsx";
-import { iconButton, primaryButton } from "./ui/buttons.ts";
+import { primaryButton } from "./ui/buttons.ts";
 import { Link } from "./ui/Link.tsx";
 import { startSort } from "./ui/sort.ts";
 
-export type SidebarDialog = "backup" | "keys";
+export type SidebarDialog = "data" | "keys";
 
 interface SidebarProps {
   me: Me;
@@ -16,7 +16,6 @@ interface SidebarProps {
   busy: boolean;
   onNewMap: () => void;
   /** an OPML file to make a map of */
-  onImport: (file: File) => void;
   /** a map dragged (or moved with Ctrl+Shift+↑/↓) to an index among the others */
   onMoveMap: (map: MapSummary, index: number) => void;
   onDialog: (dialog: SidebarDialog) => void;
@@ -31,19 +30,8 @@ const navItem = (active: boolean) =>
       : "text-stone-600 hover:bg-stone-200/60 hover:text-stone-900"
   }`;
 
-export function Sidebar({
-  me,
-  maps,
-  activeId,
-  busy,
-  onNewMap,
-  onImport,
-  onMoveMap,
-  onDialog,
-  onNavigate,
-}: SidebarProps) {
+export function Sidebar({ me, maps, activeId, busy, onNewMap, onMoveMap, onDialog, onNavigate }: SidebarProps) {
   const list = useRef<HTMLUListElement>(null);
-  const fileInput = useRef<HTMLInputElement>(null);
   const rows = () => [...(list.current?.querySelectorAll<HTMLElement>("[data-map-row]") ?? [])];
 
   return (
@@ -62,31 +50,7 @@ export function Sidebar({
       </div>
 
       <div>
-        <div className="mb-1 flex items-center justify-between px-4">
-          <h2 className="text-xs font-semibold tracking-wide text-stone-400 uppercase">Maps</h2>
-          <button
-            type="button"
-            className={iconButton}
-            aria-label="Import an OPML file as a new map"
-            title="Import an OPML file as a new map"
-            disabled={busy}
-            onClick={() => fileInput.current?.click()}
-          >
-            <FileUp className="h-4 w-4" />
-          </button>
-          <input
-            ref={fileInput}
-            type="file"
-            accept=".opml,.xml,text/x-opml,application/xml,text/xml"
-            className="sr-only"
-            tabIndex={-1}
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              e.target.value = "";
-              if (file) onImport(file);
-            }}
-          />
-        </div>
+        <h2 className="mb-1 px-4 text-xs font-semibold tracking-wide text-stone-400 uppercase">Maps</h2>
         {maps.length === 0 && <p className="px-4 text-xs text-stone-400">None yet. Make one with New map.</p>}
         <ul ref={list} className="space-y-0.5 px-2">
           {maps.map((m, i) => (
@@ -127,8 +91,8 @@ export function Sidebar({
           </button>
         </li>
         <li>
-          <button type="button" className={navItem(false)} onClick={() => onDialog("backup")}>
-            <Database className="h-4 w-4" aria-hidden /> Backup
+          <button type="button" className={navItem(false)} onClick={() => onDialog("data")}>
+            <Database className="h-4 w-4" aria-hidden /> Your data…
           </button>
         </li>
         <li>

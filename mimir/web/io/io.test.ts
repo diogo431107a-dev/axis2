@@ -4,7 +4,7 @@ import { createMeasurer } from "../layout/measure.ts";
 import { drawnBounds, shownArrows } from "../layout/geometry.ts";
 import { findUrls, linkPieces } from "../text/links.ts";
 import { plainText } from "../text/plain.ts";
-import { leftOut, opmlAsBackup, tooBig } from "./importer.ts";
+import { leftOut, opmlAsMaps, tooBig } from "./importer.ts";
 import { looksLikeOpml, parseOpml, toOpml } from "./opml.ts";
 import { pictureScale } from "./png.ts";
 import { parsePlainText, toPlainText, type TextSource } from "./plaintext.ts";
@@ -58,9 +58,9 @@ describe("OPML", () => {
 
   it("makes one outline the root, or hangs several from one named after the file", () => {
     const one = parseOpml('<opml><body><outline text="Root"><outline text="x"/></outline></body></opml>');
-    expect(opmlAsBackup(one, "f.opml").maps[0]!.root).toEqual({ text: "Root", children: [{ text: "x" }] });
+    expect(opmlAsMaps(one, "f.opml").maps[0]!.root).toEqual({ text: "Root", children: [{ text: "x" }] });
     const many = parseOpml('<opml><body><outline text="a"/><outline text="b"/></body></opml>');
-    expect(opmlAsBackup(many, "Ideas.opml").maps[0]!.root.text).toBe("Ideas");
+    expect(opmlAsMaps(many, "Ideas.opml").maps[0]!.root.text).toBe("Ideas");
     expect(tooBig(many, 2)).toMatch(/at most/);
   });
 });

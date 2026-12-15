@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
 import { generateKeyBetween } from "fractional-indexing";
-import { LIMITS, type ExportFile, type MapData, type Op, type Side } from "../shared/protocol.ts";
+import { LIMITS, type DataFile, type MapData, type NewMaps, type Op, type Side } from "../shared/protocol.ts";
+import { createDataExchange } from "./data.ts";
 import { openDatabase } from "./db.ts";
 import { StoreError } from "./errors.ts";
 import { createMaps, type Maps } from "./maps.ts";
@@ -71,7 +72,6 @@ describe("maps", () => {
     expect(refusal(() => apply([], "freya")).status).toBe(404);
     expect(refusal(() => maps.remove("freya", map.map.id)).status).toBe(404);
     expect(refusal(() => maps.changes("freya", map.map.id, 0)).status).toBe(404);
-    expect(refusal(() => maps.exportMaps("freya", map.map.id)).status).toBe(404);
   });
 
   it("reorders maps in the sidebar", () => {
@@ -205,10 +205,9 @@ describe("ops", () => {
   });
 
   it("refuses more nodes than a map holds, counting deleted ones until they are purged", () => {
-    // One short of full, in one step from a backup: filling it op by op is slow.
+    // One short of full, in one step: filling it op by op is slow.
     const children = Array.from({ length: LIMITS.mapNodes - 2 }, (_, i) => ({ text: `n${i}`, side: "right" }));
-    const file = { format: "mimir", version: 1, maps: [{ root: { text: "Full", children } }] };
-    const [mapId] = maps.restore("odin", file).ids;
+    const [mapId] = maps.addMaps("odin", { maps: [{ root: { text: "Full", children } }] }).ids;
     const nodes = maps.load("odin", mapId!).nodes;
     const fullRoot = nodes.find((n) => n.parentId === null)!.id;
     const last = nodes.reduce((max, n) => (n.rank > max ? n.rank : max), "");
@@ -267,39 +266,9 @@ describe("changes and purging", () => {
   });
 });
 
-describe("backup", () => {
-  it("exports and restores maps as new ones, arrows included", () => {
-    const [a, work] = create(root, "Work", "right", "a1");
-    const [b, home] = create(root, "Home", "left", "a0");
-    const [c, mail] = create(work, "Mail");
-    const [d] = create(home, "Garden");
-    apply([a, b, c, d, { op: "update", id: home, collapsed: true }]);
-    apply([{ op: "createArrow", id: randomUUID(), fromId: mail, toId: home, label: "about" }]);
-
-    const file = maps.exportMaps("odin");
-    expect(file.maps[0]).toEqual({
-      root: {
-        text: "Plans",
-        children: [
-          { text: "Home", side: "left", collapsed: true, children: [{ text: "Garden" }] },
-          { text: "Work", side: "right", children: [{ text: "Mail" }] },
-        ],
-      },
-      arrows: [{ from: 4, to: 1, label: "about" }],
-    });
-
-    const result = maps.restore("freya", JSON.parse(JSON.stringify(file)));
-    expect(result).toMatchObject({ maps: 1, nodes: 5, droppedArrows: 0 });
-    expect(outline("freya", result.ids[0])).toBe(outline());
-    const copy = maps.exportMaps("freya");
-    expect(copy.maps).toEqual(file.maps);
-  });
-
+describe("adding maps (OPML)", () => {
   it("gives main branches without a side the shorter side, and drops bad arrows", () => {
-    const file: ExportFile = {
-      format: "mimir",
-      version: 1,
-      exportedAt: "2026-10-13T00:00:00.000Z",
+    const file: NewMaps = {
       maps: [
         {
           root: {
@@ -314,17 +283,140 @@ describe("backup", () => {
         },
       ],
     };
-    const result = maps.restore("odin", file);
-    expect(result.droppedArrows).toBe(2);
+    const result = maps.addMaps("odin", file);
+    expect(result).toMatchObject({ maps: 1, nodes: 6, droppedArrows: 2 });
     expect(outline("odin", result.ids[0])).toBe("From OPML\n  [right] A\n    a1\n    a2\n  [left] B\n  [left] C");
     expect(maps.load("odin", result.ids[0]!).arrows).toHaveLength(1);
+    expect(maps.addMaps("odin", file).ids[0]).not.toBe(result.ids[0]);
   });
 
-  it("refuses a file that isn't a backup, changing nothing", () => {
-    expect(refusal(() => maps.restore("odin", { format: "valkyrie", version: 1, boards: [] })).status).toBe(400);
-    const bad = { format: "mimir", version: 1, maps: [{ root: { text: "ok" } }, { root: { text: 5 } }] };
-    expect(refusal(() => maps.restore("odin", bad)).message).toBe("Map 2: A node's text must be a string");
+  it("refuses a bad map, changing nothing", () => {
+    const bad = { maps: [{ root: { text: "ok" } }, { root: { text: 5 } }] };
+    expect(refusal(() => maps.addMaps("odin", bad)).message).toBe("Map 2: A node's text must be a string");
     expect(maps.list("odin")).toHaveLength(1);
+  });
+});
+
+describe("your data", () => {
+  let data: ReturnType<typeof createDataExchange>;
+  beforeEach(() => {
+    data = createDataExchange(db);
+  });
+  const exported = (owner = "odin"): DataFile => structuredClone(data.exportData(owner));
+  const save = (file: unknown, owner = "odin", preview = false) => data.importData(owner, file, preview).summary;
+  const none = { added: 0, changed: 0, deleted: 0 };
+
+  function fill() {
+    const [a, work] = create(root, "Work", "right", "a1");
+    const [b, home] = create(root, "Home", "left", "a0");
+    const [c, mail] = create(work, "Mail");
+    const [d, garden] = create(home, "Garden");
+    apply([a, b, c, d, { op: "update", id: home, collapsed: true }]);
+    const arrow = randomUUID();
+    apply([{ op: "createArrow", id: arrow, fromId: mail, toId: home, label: "about" }]);
+    return { work, home, mail, garden, arrow };
+  }
+
+  it("exports every map with ids, nested; the same file changes nothing", () => {
+    const { work, home, mail, garden, arrow } = fill();
+    const file = exported();
+    expect(file).toMatchObject({ format: "mimir", version: 2 });
+    expect(file.maps[0]).toEqual({
+      id: map.map.id,
+      root: {
+        id: root,
+        text: "Plans",
+        children: [
+          { id: home, text: "Home", side: "left", collapsed: true, children: [{ id: garden, text: "Garden" }] },
+          { id: work, text: "Work", side: "right", children: [{ id: mail, text: "Mail" }] },
+        ],
+      },
+      arrows: [{ id: arrow, from: mail, to: home, label: "about" }],
+    });
+    expect(save(file)).toEqual({
+      maps: { ...none, unchanged: 1 },
+      nodes: { ...none, unchanged: 5 },
+      arrows: { ...none, unchanged: 1 },
+    });
+  });
+
+  it("edits, moves, adds and deletes as the file says; open pages load the map again", () => {
+    const { work, home, mail, garden } = fill();
+    const rev = maps.load("odin", map.map.id).rev;
+    const file = exported();
+    const [homeNode, workNode] = file.maps[0]!.root.children!;
+    workNode!.text = "Job";
+    // Mail moves under Home, after Garden; Work gets a new child; the arrow goes.
+    homeNode!.children!.push(workNode!.children![0]!);
+    workNode!.children = [{ text: "Meetings" } as never];
+    file.maps[0]!.arrows = [];
+    // A new map, with an arrow between nodes the file names.
+    const a = randomUUID();
+    const b = randomUUID();
+    file.maps.unshift({
+      root: {
+        text: "New",
+        children: [
+          { id: a, text: "x" },
+          { id: b, text: "y" },
+        ],
+      },
+      arrows: [{ from: a, to: b, label: "" }],
+    } as never);
+
+    expect(save(file, "odin", true)).toEqual({
+      maps: { added: 1, changed: 0, deleted: 0, unchanged: 1 },
+      nodes: { added: 4, changed: 2, deleted: 0, unchanged: 3 },
+      arrows: { added: 1, changed: 0, deleted: 1, unchanged: 0 },
+    });
+    expect(maps.load("odin", map.map.id).rev).toBe(rev);
+
+    save(file);
+    expect(maps.list("odin").map((m) => m.name)).toEqual(["New", "Plans"]);
+    expect(outline()).toBe("Plans\n  [left] Home\n    Garden\n    Mail\n  [right] Job\n    Meetings");
+    const after = maps.load("odin", map.map.id);
+    expect(after.arrows).toEqual([]);
+    expect(maps.changes("odin", map.map.id, rev)).toEqual({ reset: true });
+    expect(outline("odin", maps.list("odin")[0]!.id)).toBe("New\n  [right] x\n  [left] y");
+    expect([work, home, mail, garden].every((id) => after.nodes.some((n) => n.id === id))).toBe(true);
+  });
+
+  it("deletes left-out nodes as the editor does, and brings them back by id; left-out maps go", () => {
+    const { work, mail } = fill();
+    const other = maps.create("odin", { text: "Other" }).map.id;
+    const before = exported();
+    const file = exported();
+    file.maps = file.maps.filter((m) => m.id !== other);
+    file.maps[0]!.root.children = file.maps[0]!.root.children!.filter((c) => c.id !== work);
+    file.maps[0]!.arrows = []; // its arrow starts at Mail, inside Work
+    expect(save(file)).toEqual({
+      maps: { ...none, deleted: 1, unchanged: 1 },
+      nodes: { ...none, deleted: 3, unchanged: 3 },
+      arrows: { ...none, deleted: 1, unchanged: 0 },
+    });
+    expect(outline()).toBe("Plans\n  [left] Home\n    Garden");
+    expect(maps.list("odin").map((m) => m.name)).toEqual(["Plans"]);
+    // Work and Mail are deleted, not gone: the older file brings them back with the same ids.
+    expect(save(before).nodes).toMatchObject({ added: 3 });
+    const back = maps.load("odin", map.map.id).nodes;
+    expect(back.some((n) => n.id === mail && n.deletedAt === null)).toBe(true);
+  });
+
+  it("refuses a bad file whole, saying where, and someone else's ids", () => {
+    fill();
+    let file = exported();
+    file.maps[0]!.root.children![0]!.text = 5 as never;
+    expect(() => save(file)).toThrow(/^maps\[0\]\.root\.children\[0\]\.text: text must be a string/);
+    file = exported();
+    file.maps[0]!.arrows[0]!.to = randomUUID();
+    expect(() => save(file)).toThrow(/^maps\[0\]\.arrows\[0\]\.to: must be the id of a node in this map/);
+    file = exported();
+    file.maps[0]!.root.id = file.maps[0]!.root.children![0]!.id;
+    expect(() => save(file)).toThrow(/the centre of a map keeps its id/);
+    expect(() => save(exported(), "freya")).toThrow(/belongs to someone else/);
+    expect(() => save({ format: "mimir", version: 1, maps: [] })).toThrow(/old backup/);
+    expect(outline()).toBe("Plans\n  [left] Home\n    Garden\n  [right] Work\n    Mail");
+    expect(maps.list("freya")).toEqual([]);
   });
 });
 

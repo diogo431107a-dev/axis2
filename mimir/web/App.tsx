@@ -8,12 +8,12 @@ import {
   watchForSignIn,
   type Me,
 } from "@axis2/heimdall2-client/browser";
-import type { MapData, MapSummary, RestoreResult } from "../shared/protocol.ts";
+import type { MapData, MapSummary, AddedMaps } from "../shared/protocol.ts";
 import { Sidebar, type SidebarDialog } from "./Sidebar.tsx";
 import { api, describeError, setPageUser } from "./api.ts";
-import { BackupDialog } from "./dialogs/BackupDialog.tsx";
+import { YourDataDialog } from "./dialogs/YourDataDialog.tsx";
 import { KeysDialog } from "./dialogs/KeysDialog.tsx";
-import { leftOut, opmlAsBackup, tooBig } from "./io/importer.ts";
+import { leftOut, opmlAsMaps, tooBig } from "./io/importer.ts";
 import { OpmlError, parseOpml } from "./io/opml.ts";
 import { MapView } from "./map/MapView.tsx";
 import { Sync } from "./model/sync.ts";
@@ -178,7 +178,7 @@ export default function App() {
       const parsed = parseOpml(await file.text());
       const big = tooBig(parsed);
       if (big) return say(big, "error");
-      const r = await api<RestoreResult>("/api/restore", { method: "POST", body: opmlAsBackup(parsed, file.name) });
+      const r = await api<AddedMaps>("/api/maps/import", { method: "POST", body: opmlAsMaps(parsed, file.name) });
       await reloadMaps();
       setNavOpen(false);
       if (r.ids[0]) go({ mapId: r.ids[0], nodeId: null });
@@ -231,7 +231,6 @@ export default function App() {
           activeId={route.mapId}
           busy={busy}
           onNewMap={() => void newMap()}
-          onImport={(file) => void importMap(file)}
           onMoveMap={(m, i) => void moveMap(m, i)}
           onDialog={(d) => {
             setNavOpen(false);
@@ -311,8 +310,15 @@ export default function App() {
         </div>
       )}
 
-      {dialog === "backup" && (
-        <BackupDialog onRestored={() => refreshMaps()} onError={handleError} onClose={() => setDialog(null)} />
+      {dialog === "data" && (
+        <YourDataDialog
+          onImportOpml={(file) => {
+            setDialog(null);
+            void importMap(file);
+          }}
+          onError={handleError}
+          onClose={() => setDialog(null)}
+        />
       )}
       {dialog === "keys" && <KeysDialog onClose={() => setDialog(null)} />}
     </div>

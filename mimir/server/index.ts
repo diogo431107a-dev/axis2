@@ -1,8 +1,10 @@
 import express, { type ErrorRequestHandler } from "express";
+import { dataRoutes } from "@axis2/data-exchange/server";
 import { heimdall2Auth, watchDeletedUsers } from "@axis2/heimdall2-client/server";
 import { USER_HEADER, type ApiError } from "../shared/protocol.ts";
 import { DB_FILE, openDatabase } from "./db.ts";
 import { StoreError } from "./errors.ts";
+import { createDataExchange } from "./data.ts";
 import { createMaps } from "./maps.ts";
 
 const HOST = process.env.HOST ?? "127.0.0.1";
@@ -11,6 +13,7 @@ const PORT = Number(process.env.PORT ?? 4010);
 const db = openDatabase(DB_FILE);
 console.log(`Maps database: ${DB_FILE}`);
 const maps = createMaps(db);
+const data = createDataExchange(db);
 
 // What belongs to users deleted from Heimdall 2 goes for good: checked now and every hour. The
 // last deletion seen is saved with the data, so each one is handled once. VACUUM gives the
@@ -53,13 +56,15 @@ app.use("/api", auth.sameOriginWrites, auth.requireUser, (req, res, next) => {
   }
   next();
 });
-// Bodies are read only once the user is known. A restore sends a whole file; a batch of ops at
-// most 2,000 ops (the page keeps its batches under 3 million characters); anything else is small.
-const restoreJson = express.json({ limit: "32mb" });
+// Bodies are read only once the user is known. Your data and an OPML import send whole files; a
+// batch of ops at most 2,000 ops (the page keeps its batches under 3 million characters); anything
+// else is small.
+const fileJson = express.json({ limit: "64mb" });
 const opsJson = express.json({ limit: "5mb" });
 const smallJson = express.json({ limit: "1mb" });
 app.use("/api", (req, res, next) => {
-  const parse = req.path === "/restore" ? restoreJson : req.path.endsWith("/ops") ? opsJson : smallJson;
+  const parse =
+    req.path === "/data" || req.path === "/maps/import" ? fileJson : req.path.endsWith("/ops") ? opsJson : smallJson;
   parse(req, res, next);
 });
 
@@ -90,17 +95,20 @@ app.post("/api/maps/:id/ops", (req, res) => {
 app.get("/api/maps/:id/changes", (req, res) => {
   res.json(maps.changes(owner(req), req.params.id, req.query.since));
 });
-app.get("/api/maps/:id/export", (req, res) => {
-  res.json(maps.exportMaps(owner(req), req.params.id));
+// An OPML file's maps, added as new ones.
+app.post("/api/maps/import", (req, res) => {
+  res.json(maps.addMaps(owner(req), req.body));
 });
 
-app.get("/api/export", (req, res) => {
-  const file = maps.exportMaps(owner(req));
-  res.attachment(`mimir-${file.exportedAt.slice(0, 10)}.json`).json(file);
-});
-app.post("/api/restore", (req, res) => {
-  res.json(maps.restore(owner(req), req.body));
-});
+// Your data: every map as one JSON file, and that file imported back in its place.
+app.use(
+  dataRoutes({
+    module: "mimir",
+    owner: (req) => auth.user(req).id,
+    exportData: (id) => data.exportData(id),
+    importData: (id, file, preview) => data.importData(id, file, preview),
+  }),
+);
 
 app.use("/api", (_req, res) => {
   res.status(404).json({ error: "No such API" } satisfies ApiError);
