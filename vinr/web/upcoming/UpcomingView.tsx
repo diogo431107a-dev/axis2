@@ -54,7 +54,9 @@ export function UpcomingView({ contacts, today }: UpcomingViewProps) {
                     to={withOpen(HOME, { kind: "contact", id: o.contact.id, edit: false })}
                     className={`flex items-center gap-3 px-4 py-2.5 hover:bg-stone-50 ${o.inDays === 0 ? "bg-teal-50" : ""}`}
                   >
-                    <span className="w-20 shrink-0 text-sm text-stone-500 tabular-nums">{dayOfMonth(o.on)}</span>
+                    <span className="w-44 shrink-0 text-sm whitespace-nowrap text-stone-500 tabular-nums">
+                      {dayOfMonth(o.on)}
+                    </span>
                     <Avatar contact={o.contact} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium text-stone-800">
