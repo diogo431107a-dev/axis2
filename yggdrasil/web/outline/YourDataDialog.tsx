@@ -139,17 +139,17 @@ export function YourDataDialog({ onClose, onExport }: { onClose: () => void; onE
         </div>
 
         <section className="space-y-2">
-          <h3 className="font-medium text-gray-800">Everything, as JSON</h3>
+          <h3 className="font-medium text-gray-800">{WORDS.jsonHeading}</h3>
           <p className="text-gray-500">
-            {WORDS.exportText} {WORDS.importText("Yggdrasil")} Deleted bullets go to the recycle bin. Files can be
-            renamed or deleted, but new ones are uploaded in the outline.
+            {WORDS.jsonText("Yggdrasil")} Deleted bullets go to the recycle bin. Files can be renamed or deleted, but
+            new ones are uploaded in the outline.
           </p>
           <div className="flex flex-wrap gap-2">
             <button type="button" className={strongButton} disabled={busy} onClick={() => void run(downloadData)}>
               <Download className="h-4 w-4" /> Download
             </button>
             <label className={`${button} w-fit cursor-pointer`}>
-              <Upload className="h-4 w-4" /> Import…
+              <Upload className="h-4 w-4" /> {WORDS.importButton}
               <input
                 type="file"
                 accept=".json,application/json"
