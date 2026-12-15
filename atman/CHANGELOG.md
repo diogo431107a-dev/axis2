@@ -1,5 +1,10 @@
 # Atman changelog
 
+## Unreleased
+
+- **Capture by email from @gansoazul.com.br addresses.** Mail to `gtd@` from your own `@gansoazul.com.br` address now counts too, when you send it from Roundcube or a mail app that logs in to this server. Before, it was dropped, because mail that stays on the server isn't signed.
+- **By hand**, once, before trying it: `sudo bash ~/postfix-sender-login.sh` (asks for `yes`). On port 587 it lets each mailbox send only as its own addresses and aliases (diogo as diogo@, dsilva@ and the others), so no one can pose as someone else. Mail to other servers still goes through Mailgun as before. It backs up `master.cf` and says how to undo.
+
 ## 0.0.17 — 2026-12-15
 
 - **Capture by email.** Send a mail to `gtd@gansoazul.com.br` from your account's email address and it lands in your Inbox within a minute: the subject is the item, the body its note (attachments aren't kept). It goes to your first workspace, or to the one a tag in the subject names: `#work`, `#personal`, or any workspace you made (`#side-project` for "Side project"). The page you have open picks it up by itself and says "1 item arrived by email". Only genuine mail from an Atman user's own address counts; anything else is deleted without a reply.

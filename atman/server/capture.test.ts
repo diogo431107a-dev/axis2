@@ -4,7 +4,16 @@ import assert from "node:assert/strict";
 import { generateKeyPairSync } from "node:crypto";
 import { describe, test } from "node:test";
 import { dkimSign } from "mailauth/lib/dkim/sign";
-import { checkSender, cleanBody, itemId, MAX_NOTE, MAX_TITLE, parseMail, type Resolver } from "./capture.ts";
+import {
+  checkSender,
+  cleanBody,
+  itemId,
+  localSubmission,
+  MAX_NOTE,
+  MAX_TITLE,
+  parseMail,
+  type Resolver,
+} from "./capture.ts";
 
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const PUBLIC = publicKey.export({ type: "spki", format: "der" }).toString("base64");
@@ -78,6 +87,61 @@ describe("checkSender", () => {
   test("a mail from two addresses fails", async () => {
     const src = await delivered(message("ana@example.com, bo@example.com", "Hello"));
     assert.equal((await checkSender(src, { resolver: dns() })).result, "fail");
+  });
+});
+
+describe("mail from this server's own mailboxes", () => {
+  /** As Postfix leaves a mail handed in on 587: Return-Path and its own Received: line on top. */
+  const local = (returnPath: string, from: string, how = "ESMTPSA", extra = "") =>
+    Buffer.from(
+      `Return-Path: <${returnPath}>\r\n` +
+        "Received: from localhost (localhost [127.0.0.1])\r\n" +
+        `\tby mail.gansoazul.com.br (Postfix) with ${how} id 4XyZ\r\n` +
+        "\tfor <gtd@gansoazul.com.br>; Tue, 15 Dec 2026 10:00:00 -0300\r\n" +
+        extra +
+        message(from, "Call Ana #work"),
+    );
+  const noDns: Resolver = async () => {
+    throw new Error("no DNS for local mail");
+  };
+
+  test("a logged-in sender whose envelope is the From address passes, without DNS", async () => {
+    const src = local("Diogo@gansoazul.com.br", "Diogo <diogo@GansoAzul.com.br>");
+    assert.equal(await localSubmission(src), "diogo@gansoazul.com.br");
+    assert.deepEqual(await checkSender(src, { resolver: noDns }), { result: "pass", from: "diogo@gansoazul.com.br" });
+  });
+
+  test("an envelope that isn't the From address, or no login, doesn't count", async () => {
+    assert.equal(await localSubmission(local("comercial@gansoazul.com.br", "diogo@gansoazul.com.br")), null);
+    assert.equal(await localSubmission(local("diogo@gansoazul.com.br", "diogo@gansoazul.com.br", "ESMTPS")), null);
+    assert.equal(await localSubmission(local("diogo@gansoazul.com.br", "diogo@gansoazul.com.br", "ESMTPSAX")), null);
+  });
+
+  test("only for the server's own domain, one From and one Return-Path", async () => {
+    assert.equal(await localSubmission(local("ana@example.com", "ana@example.com")), null);
+    assert.equal(
+      await localSubmission(local("diogo@gansoazul.com.br", "diogo@gansoazul.com.br, ds@gansoazul.com.br")),
+      null,
+    );
+    const twice = local("diogo@gansoazul.com.br", "diogo@gansoazul.com.br", "ESMTPSA", "Return-Path: <x@y.z>\r\n");
+    assert.equal(await localSubmission(twice), null);
+  });
+
+  test("a forged logged-in Received: line below this server's own doesn't count", async () => {
+    const forged = Buffer.from(
+      "Return-Path: <diogo@gansoazul.com.br>\r\n" +
+        RECEIVED +
+        "Received: from localhost (localhost [127.0.0.1])\r\n" +
+        "\tby mail.gansoazul.com.br (Postfix) with ESMTPSA id FAKE\r\n" +
+        "\tfor <gtd@gansoazul.com.br>; Tue, 15 Dec 2026 09:00:00 -0300\r\n" +
+        message("diogo@gansoazul.com.br", "Hi"),
+    );
+    assert.equal(await localSubmission(forged), null);
+    const r = await checkSender(forged, {
+      resolver: async (name, rr) =>
+        rr === "TXT" && name === "_dmarc.gansoazul.com.br" ? [["v=DMARC1; p=quarantine"]] : noData(),
+    });
+    assert.equal(r.result, "fail");
   });
 });
 

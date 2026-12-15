@@ -3,7 +3,8 @@
 //
 // The mail server here doesn't check senders (no SPF, DKIM or DMARC in Postfix), so Atman does,
 // with mailauth: the From domain's DMARC has to pass or, for a domain that publishes no DMARC
-// record, a DKIM signature of that domain has to. Gmail and the other big providers pass.
+// record, a DKIM signature of that domain has to. Gmail and the other big providers pass. Mail
+// from this server's own mailboxes passes when it was handed in logged in (localSubmission).
 import { createHash } from "node:crypto";
 import { authenticate } from "mailauth";
 import { simpleParser } from "mailparser";
@@ -14,6 +15,9 @@ export const MAX_TITLE = 200;
 export const MAX_NOTE = 20_000;
 /** The host that received the mail, as its Received: lines name it. */
 export const MTA = "mail.gansoazul.com.br";
+
+/** The domain of this server's own mailboxes. */
+export const LOCAL_DOMAIN = "gansoazul.com.br";
 
 /** A DNS lookup, as dns.promises.resolve does it; replaced in tests. */
 export type Resolver = (name: string, rrtype: string) => Promise<unknown>;
@@ -36,11 +40,40 @@ function aligned(domain: string, of: string): boolean {
 }
 
 /**
+ * The sender of a mail handed in on this server's port 587 by someone logged in, as a
+ * @gansoazul.com.br address: such mail stays here, so no one signs it and DMARC can't pass. null
+ * for any other mail.
+ *
+ * It holds when the newest Received: line, which this server's Postfix wrote (a sender's own
+ * Received: lines sit below it), says "with ESMTPSA" (logged in, over TLS), and the envelope sender
+ * (Return-Path, written on delivery; Postfix drops any the sender sent) is the From address. Postfix
+ * lets a login use only the addresses it owns (smtpd_sender_login_maps with
+ * reject_known_sender_login_mismatch on submission), so no one can send as someone else.
+ */
+export async function localSubmission(source: Buffer): Promise<string | null> {
+  const mail = await simpleParser(source, { skipHtmlToText: true, skipTextToHtml: true, skipImageLinks: true });
+  const lines = mail.headerLines;
+  const received = lines.find((l) => l.key === "received")?.line.replace(/\r?\n[ \t]+/g, " ") ?? "";
+  const by = new RegExp(`\\sby ${MTA.replaceAll(".", "\\.")} \\(Postfix\\) with ESMTPSA\\s`, "i");
+  if (!by.test(received + " ")) return null;
+  const froms = mail.from?.value ?? [];
+  if (lines.filter((l) => l.key === "from").length !== 1 || froms.length !== 1 || !froms[0]!.address) return null;
+  const from = lower(froms[0]!.address);
+  if (from.slice(from.lastIndexOf("@") + 1) !== LOCAL_DOMAIN) return null;
+  const paths = lines.filter((l) => l.key === "return-path");
+  if (paths.length !== 1) return null;
+  const envelope = /<([^<>\s]+)>/.exec(paths[0]!.line)?.[1];
+  return envelope && lower(envelope) === from ? from : null;
+}
+
+/**
  * Checks that the mail comes from the one address in its From line. The connecting address and
  * HELO come from the newest Received: line, which is the one this server's Postfix wrote (the
  * sender's own Received: lines sit below it), and the envelope sender from Return-Path.
  */
 export async function checkSender(source: Buffer, options: { resolver?: Resolver } = {}): Promise<SenderCheck> {
+  const local = await localSubmission(source);
+  if (local) return { result: "pass", from: local };
   const res = await authenticate(source, {
     trustReceived: true,
     mta: MTA,
