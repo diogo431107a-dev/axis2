@@ -5,7 +5,7 @@
 // without asking, so the clearing happens only if Janus has focus then, and only if nothing else
 // was copied from Janus since. (Whatever was copied from another app in between is overwritten.)
 
-export const CLEAR_AFTER_SECONDS = 30;
+export const CLEAR_AFTER_SECONDS = 90;
 
 let pending: ReturnType<typeof setTimeout> | undefined;
 let copies = 0;
