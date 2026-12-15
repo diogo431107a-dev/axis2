@@ -1,7 +1,7 @@
 // A Markdown copy of every journal, to read or print elsewhere. Not for importing back: the JSON
 // file of Your data is.
 import { MOOD_NAMES, type DataFile } from "../../shared/protocol.ts";
-import { weekdayName } from "../format.ts";
+import { longDate } from "../format.ts";
 
 /** Plain text as Markdown that shows it as typed: no accidental headings, quotes or rules, line breaks kept. */
 export function markdownText(text: string): string {
@@ -26,7 +26,7 @@ export function toMarkdown(file: Pick<DataFile, "journals">): string {
   for (const journal of file.journals) {
     out.push(`# ${journal.name.replace(/^#/, "\\#")}`, "");
     for (const page of journal.pages) {
-      out.push(`## ${page.date}, ${weekdayName(page.date)}`, "");
+      out.push(`## ${longDate(page.date)}`, "");
       if (page.mood) out.push(`*Mood: ${MOOD_NAMES[page.mood]}*`, "");
       if (page.text.trim()) out.push(markdownText(page.text), "");
     }

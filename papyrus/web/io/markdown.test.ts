@@ -30,7 +30,7 @@ describe("toMarkdown", () => {
       ],
     };
     expect(toMarkdown(file)).toBe(
-      "# Diary\n\n## 2026-10-12, Monday\n\n*Mood: Good*\n\nA good day.\n\n## 2026-10-13, Tuesday\n\n*Mood: Bad*\n",
+      "# Diary\n\n## 2026-10-12 W42-1 Mon\n\n*Mood: Good*\n\nA good day.\n\n## 2026-10-13 W42-2 Tue\n\n*Mood: Bad*\n",
     );
   });
 });
