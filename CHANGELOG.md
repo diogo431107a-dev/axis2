@@ -2,6 +2,11 @@
 
 Each module has its own changelog in its folder. This file lists the releases of Axis 2 as a whole, with every module's version at the time.
 
+## 0.0.113 — 2026-12-15
+
+- **Installer:** when Axis 2's settings change, it restarts only the modules installed on this machine. Installing Heimdall during the rename in 0.0.111 stopped with "Unit axis2-valhalla.service not found"; run `sudo bash ~/rename-heimdall-valhalla.sh` again, which picks up where it stopped.
+- Modules: unchanged from 0.0.111.
+
 ## 0.0.111 — 2026-12-15
 
 - **Your data** in every module: everything you have there downloads as one JSON file, and comes back in by importing it, which replaces your data with the file after showing what would change. Althing, Angel Saga and Tyr only download. Yggdrasil's files and Valhalla's pictures come as a zip, deleted after 48 hours. Janus also reads and writes KeePassXC's CSV. The old backup buttons are gone. See each module's changelog.
