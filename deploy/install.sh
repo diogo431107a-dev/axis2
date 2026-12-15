@@ -221,6 +221,41 @@ if [[ $TIER != "-" ]]; then
   fi
 fi
 
+# Other apps on this server that Bifrost lists like modules (deploy/links/*.json: key, name, what,
+# about, host, tier), at https://<host>.<domain>. Written with Heimdall, which restarts below, and
+# marked "link" so that one taken out of deploy/links is taken out of Bifrost too. None on
+# localhost or a bare IP address, where those apps don't exist.
+if [[ $MODULE == heimdall ]]; then
+  /usr/bin/node -e '
+    const fs = require("node:fs");
+    const [linksDir, outDir, domain, local, modulesConf] = process.argv.slice(1);
+    const modules = new Set(fs.readFileSync(modulesConf, "utf8").split("\n").map((l) => l.replace(/#.*/, "").trim().split(/\s+/)[0]).filter(Boolean));
+    const wanted = new Map();
+    if (!local && fs.existsSync(linksDir)) {
+      for (const file of fs.readdirSync(linksDir).filter((f) => f.endsWith(".json")).sort()) {
+        const l = JSON.parse(fs.readFileSync(`${linksDir}/${file}`, "utf8"));
+        if (!/^[a-z0-9-]+$/.test(l.key ?? "") || !/^[a-z0-9-]+$/.test(l.host ?? "")) throw new Error(`${file}: needs a key and a host`);
+        if (modules.has(l.key)) throw new Error(`${file}: ${l.key} is already a module in deploy/modules.conf`);
+        const entry = { key: l.key, name: l.name ?? l.key, what: l.what ?? "", about: l.about ?? "", url: `https://${l.host}.${domain}`, tier: l.tier, link: true };
+        wanted.set(`${l.key}.json`, JSON.stringify(entry, null, 2) + "\n");
+      }
+    }
+    for (const file of fs.readdirSync(outDir).filter((f) => f.endsWith(".json"))) {
+      const old = JSON.parse(fs.readFileSync(`${outDir}/${file}`, "utf8"));
+      if (old.link === true && !wanted.has(file)) {
+        fs.rmSync(`${outDir}/${file}`);
+        console.log(`==> Bifrost no longer lists ${old.name}`);
+      }
+    }
+    for (const [file, text] of wanted) {
+      const path = `${outDir}/${file}`;
+      if (fs.existsSync(path) && fs.readFileSync(path, "utf8") === text) continue;
+      fs.writeFileSync(path, text, { mode: 0o644 });
+      console.log(`==> Bifrost lists ${JSON.parse(text).name} (${JSON.parse(text).url})`);
+    }
+  ' "$SUITE_DIR/deploy/links" "$CONF_DIR/modules.d" "$DOMAIN" "$LOCAL_MODE" "$SUITE_DIR/deploy/modules.conf"
+fi
+
 # ---- Service ---------------------------------------------------------------------------------
 
 echo "==> Installing $MODULE ${VERSION:-(no version)} to $APP_DIR and (re)starting $SERVICE"
