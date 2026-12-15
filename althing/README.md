@@ -51,6 +51,8 @@ deploy/
 
 **Live updates** come over one server-sent events stream per tab. The browser reconnects by itself; a stream that stays silent for over a minute (the server pings every 25 seconds) is replaced, and after any break the page fetches what it missed.
 
+**Your data…** (at the foot of the sidebar) downloads what a user has here as one JSON file, `{ "format": "althing", "version": 2, "exportedAt", "profile", "rooms", "directMessages" }` (see [`@axis2/data-exchange`](../packages/data-exchange/README.md)): their profile and every nickname they have had; the lobby and every room they have been in, with their visits and only the messages they wrote there; and their direct conversations whole, both sides. Other people appear by their current nickname, never their Heimdall 2 id. It can't be imported: everything said here is on record.
+
 ## Local development
 
 From Axis 2's root, `pnpm dev` starts every module. Open **http://127.0.0.1:5180**, not `localhost`: the cookie is set for the address Heimdall 2 is on. Heimdall 2 learns of Althing from `heimdall2/dev-modules/althing.json`.
@@ -67,21 +69,23 @@ The database is created at `data/althing.db` on first run. If `STATE_DIRECTORY` 
 
 Every endpoint but `/healthz` requires a Heimdall 2 session on Tier 1 or above (`401 { error, loginUrl }` without one). Writes must be `application/json` and come from Althing's own origin (`403` otherwise). Responses are never cached. Errors are `{ error, code? }`. A conversation is named by a key: `r<id>` for the lobby (`r1`) or a room, `d<id>` for a direct conversation.
 
-| Method | Path                 | Description                                                                                     |
-| ------ | -------------------- | ----------------------------------------------------------------------------------------------- |
-| GET    | /api/me              | The signed-in user: `{ id, username, name, tier, tierLabel, accountUrl }`                       |
-| GET    | /api/state           | Everything the page starts with: profile, people, who is online, rooms, direct messages, unread |
-| PUT    | /api/profile         | `{ nickname, about, avatar }` → the profile (`409` if the nickname is taken)                    |
-| POST   | /api/welcomed        | The welcome was seen                                                                            |
-| POST   | /api/rooms           | `{ name }` → `{ id }`: a new room, with its creator in it                                       |
-| POST   | /api/rooms/:id/join  | Join a room                                                                                     |
-| POST   | /api/rooms/:id/leave | Leave a room                                                                                    |
-| POST   | /api/dms             | `{ with: id }` → the direct conversation with them, started if new                              |
-| GET    | /api/messages/:key   | The latest 50 messages, oldest first; `?before=<id>` for the 50 before that                     |
-| POST   | /api/messages/:key   | `{ body }` → the message (`403` in a room you aren't in; `429 too-fast` over the limit)         |
-| POST   | /api/read            | `{ conv, id }`: you have seen that conversation up to message `id`                              |
-| GET    | /api/events          | Live updates: `message`, `rooms`, `online`, `person`, and a `ping` every 25 seconds             |
-| GET    | /healthz             | `ok` while the service runs (not served through Caddy)                                          |
+| Method | Path                 | Description                                                                                         |
+| ------ | -------------------- | --------------------------------------------------------------------------------------------------- |
+| GET    | /api/me              | The signed-in user: `{ id, username, name, tier, tierLabel, accountUrl }`                           |
+| GET    | /api/state           | Everything the page starts with: profile, people, who is online, rooms, direct messages, unread     |
+| PUT    | /api/profile         | `{ nickname, about, avatar }` → the profile (`409` if the nickname is taken)                        |
+| POST   | /api/welcomed        | The welcome was seen                                                                                |
+| POST   | /api/rooms           | `{ name }` → `{ id }`: a new room, with its creator in it                                           |
+| POST   | /api/rooms/:id/join  | Join a room                                                                                         |
+| POST   | /api/rooms/:id/leave | Leave a room                                                                                        |
+| POST   | /api/dms             | `{ with: id }` → the direct conversation with them, started if new                                  |
+| GET    | /api/messages/:key   | The latest 50 messages, oldest first; `?before=<id>` for the 50 before that                         |
+| POST   | /api/messages/:key   | `{ body }` → the message (`403` in a room you aren't in; `429 too-fast` over the limit)             |
+| POST   | /api/read            | `{ conv, id }`: you have seen that conversation up to message `id`                                  |
+| GET    | /api/data            | Your data: your profile, nicknames, rooms with your messages, and your direct conversations as JSON |
+| PUT    | /api/data            | `405`: Althing is on record, so nothing is imported                                                 |
+| GET    | /api/events          | Live updates: `message`, `rooms`, `online`, `person`, and a `ping` every 25 seconds                 |
+| GET    | /healthz             | `ok` while the service runs (not served through Caddy)                                              |
 
 The page sends `X-Althing-User: <user id>` with every request (`?user=` on the event stream); the API answers `409 other-user` if someone else is signed in. The types are in [`shared/protocol.ts`](shared/protocol.ts).
 

@@ -1,4 +1,4 @@
-import { Hash, Home, Plus } from "lucide-react";
+import { Database, Hash, Home, Plus } from "lucide-react";
 import { LOBBY_ID, LOBBY_KEY, dmKey, roomKey, type Dm, type Person, type Room } from "../shared/protocol.ts";
 import { Avatar } from "./Avatar.tsx";
 import { badge } from "./format.ts";
@@ -17,6 +17,7 @@ interface SidebarProps {
   current: string;
   onProfile: () => void;
   onRooms: () => void;
+  onYourData: () => void;
   onPerson: (username: string) => void;
   /** a link was followed (closes the menu on a phone) */
   onNavigate: () => void;
@@ -120,6 +121,10 @@ export function Sidebar(props: SidebarProps) {
           <span className="min-w-0 truncate">{p.nickname}</span>
         </button>
       ))}
+
+      <button type="button" onClick={props.onYourData} className={`${item} mt-auto pt-4 text-stone-400`}>
+        <Database className="h-4 w-4 shrink-0" aria-hidden /> Your data…
+      </button>
     </nav>
   );
 }

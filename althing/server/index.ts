@@ -1,6 +1,8 @@
 import express, { type ErrorRequestHandler, type Request } from "express";
+import { dataRoutes } from "@axis2/data-exchange/server";
 import { heimdall2Auth, watchDeletedUsers } from "@axis2/heimdall2-client/server";
 import { LIMITS, USER_HEADER, type ApiError, type ChatState } from "../shared/protocol.ts";
+import { createDataExchange } from "./data.ts";
 import { DB_FILE, openDatabase } from "./db.ts";
 import { createEvents } from "./events.ts";
 import { createPresence } from "./presence.ts";
@@ -12,6 +14,7 @@ const PORT = Number(process.env.PORT ?? 4015);
 const db = openDatabase(DB_FILE);
 console.log(`Chat database: ${DB_FILE}`);
 const store = createStore(db);
+const data = createDataExchange(db);
 
 // Users deleted from Heimdall 2 are forgotten: checked now and every hour. What they wrote stays,
 // as a "deleted user": messages belong to the conversation. The last deletion seen is saved with
@@ -164,6 +167,15 @@ app.post("/api/read", (req, res) => {
 app.get("/api/events", (req, res) => {
   events.subscribe(me(req), req, res);
 });
+
+// Your data: what the user has here, as one JSON file. On record, so there is no import (405).
+app.use(
+  dataRoutes({
+    module: "althing",
+    owner: (req) => auth.user(req).id,
+    exportData: (id) => data.exportData(id),
+  }),
+);
 
 app.use("/api", (_req, res) => {
   res.status(404).json({ error: "No such API" } satisfies ApiError);

@@ -25,6 +25,7 @@ import { api, describeError, setPageUser } from "./api.ts";
 import { PersonDialog } from "./dialogs/PersonDialog.tsx";
 import { ProfileDialog } from "./dialogs/ProfileDialog.tsx";
 import { RoomsDialog } from "./dialogs/RoomsDialog.tsx";
+import { YourDataDialog } from "./dialogs/YourDataDialog.tsx";
 import { listen } from "./live.ts";
 import { go, useRoute } from "./nav.ts";
 import { nameOf } from "./people.ts";
@@ -36,7 +37,8 @@ interface Notice {
   tone: "info" | "error";
 }
 
-type OpenDialog = { kind: "profile"; welcome: boolean } | { kind: "rooms" } | { kind: "person"; username: string };
+type OpenDialog =
+  { kind: "profile"; welcome: boolean } | { kind: "rooms" } | { kind: "person"; username: string } | { kind: "data" };
 
 /** People sorted by nickname, as the server sends them. */
 function upsertPerson(people: Person[], person: Person): Person[] {
@@ -351,6 +353,10 @@ export default function App() {
             setNavOpen(false);
             setDialog({ kind: "rooms" });
           }}
+          onYourData={() => {
+            setNavOpen(false);
+            setDialog({ kind: "data" });
+          }}
           onPerson={(u) => setDialog({ kind: "person", username: u })}
           onNavigate={() => setNavOpen(false)}
         />
@@ -412,6 +418,7 @@ export default function App() {
           }}
         />
       )}
+      {dialog?.kind === "data" && <YourDataDialog onError={handleError} onClose={() => setDialog(null)} />}
       {dialog?.kind === "rooms" && (
         <RoomsDialog me={chat.me.username} rooms={chat.rooms} onClose={() => setDialog(null)} />
       )}

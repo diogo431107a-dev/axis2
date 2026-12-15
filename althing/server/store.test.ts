@@ -1,7 +1,8 @@
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
 import { AVATARS } from "../shared/avatars.ts";
-import { LIMITS, LOBBY_KEY, roomKey, type Message } from "../shared/protocol.ts";
+import { LIMITS, LOBBY_KEY, dmKey, roomKey, type Message } from "../shared/protocol.ts";
+import { createDataExchange } from "./data.ts";
 import { openDatabase } from "./db.ts";
 import { StoreError, createStore, type Store } from "./store.ts";
 
@@ -252,5 +253,46 @@ describe("deleted users", () => {
 
     // Nothing more to do the next time.
     expect(store.forgetOwners(["john"], 5)).toEqual([]);
+  });
+});
+
+describe("your data", () => {
+  it("exports the profile, rooms with only the user's own messages, and whole direct conversations", () => {
+    store.updateProfile("odin", { nickname: "Allfather", about: "One eye", avatar: AVATARS[1] });
+    const games = store.createRoom("odin", { name: "Games" });
+    store.joinRoom("freya", games);
+    store.post("odin", roomKey(games), { body: "Chess?" });
+    store.post("freya", roomKey(games), { body: "Sure" });
+    store.post("freya", LOBBY_KEY, { body: "Hello all" });
+    const dm = store.openDm("odin", "freya");
+    store.post("odin", dmKey(dm.id), { body: "Psst" });
+    store.post("freya", dmKey(dm.id), { body: "What?" });
+
+    const file = createDataExchange(db).exportData("odin");
+    expect(file).toMatchObject({
+      format: "althing",
+      version: 2,
+      profile: {
+        nickname: "Allfather",
+        about: "One eye",
+        nicknames: [{ nickname: "odin" }, { nickname: "Allfather" }],
+      },
+    });
+    const rooms = (
+      file as unknown as { rooms: { name: string; openedByYou: boolean; yourMessages: { text: string }[] }[] }
+    ).rooms;
+    expect(rooms.map((r) => [r.name, r.openedByYou, r.yourMessages.map((m) => m.text)])).toEqual([
+      ["Lobby", false, []],
+      ["Games", true, ["Chess?"]],
+    ]);
+    expect((file as unknown as { directMessages: unknown[] }).directMessages).toEqual([
+      expect.objectContaining({
+        with: "freya",
+        messages: [
+          expect.objectContaining({ from: "you", text: "Psst" }),
+          expect.objectContaining({ from: "freya", text: "What?" }),
+        ],
+      }),
+    ]);
   });
 });

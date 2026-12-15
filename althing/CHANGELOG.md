@@ -2,6 +2,10 @@
 
 What changed in Althing, newest first. Each version is tagged in git as `althing-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
+## Unreleased
+
+- **Your data.** **Your data…**, at the foot of the sidebar, downloads your profile, every nickname you have had, the rooms you have been in with the messages you wrote there, and your direct conversations, as one JSON file. It can't be imported back: Althing is on record.
+
 ## 0.0.2 — 2026-12-14
 
 - **Althing joins Axis 2.** It is Althing from Axis 1 (0.0.6), the same chat. Users sign in with their Heimdall 2 account, and it is in the **Tier 1** plan. It starts with an empty lobby: the Axis 1 record stays on the server, unopened. Althing in Axis 1 is switched off when this one is installed.
