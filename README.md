@@ -42,6 +42,8 @@ With a real domain, each module is at `https://<host>.<domain>`, `host` being it
 
 A module that encrypts its data with a key of the server's (its unit has `LoadCredential=…:/etc/axis2/<module>.key`, as Janus's does) gets that key on its first install: random, readable by root only, and never replaced. Back it up apart from the server: without it, that module's data can't be read.
 
+A module that sends mail (Heimdall, Hermod) signs in to the mail server's submission port as its own mailbox, with the password in `/etc/axis2/<module>-smtp.password` (root only, handed to the service by systemd). The installer makes the file empty if it is missing and never replaces it; the owner puts the password in by hand. Until then Heimdall writes its mail to the journal and Hermod keeps its letters waiting. On `localhost` or a bare IP address both write their mail to the journal.
+
 ## Adding a module
 
 1. Give it a line in `deploy/modules.conf` (the next free `port` and `local_port`, its `host` and its `tier`) and in `pnpm-workspace.yaml`.
