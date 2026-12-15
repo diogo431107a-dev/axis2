@@ -182,7 +182,7 @@ export function Spending({
                     <th scope="col">In US dollars</th>
                     {months.months.map((m) => (
                       <th key={m} scope="col">
-                        {m.endsWith("-01") || m === months.months[0] ? m : m.slice(5)}
+                        {m}
                       </th>
                     ))}
                   </tr>
