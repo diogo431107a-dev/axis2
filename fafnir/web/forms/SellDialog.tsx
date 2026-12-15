@@ -4,6 +4,7 @@ import { api, describeError } from "../api.ts";
 import { localDate, money, parseAmount } from "../format.ts";
 import { Dialog } from "../ui/Dialog.tsx";
 import { AmountInput } from "./AmountInput.tsx";
+import { DateField } from "./DateField.tsx";
 
 /** Selling something the user owns: what it sold for, and where the money went. */
 export function SellDialog({
@@ -82,7 +83,7 @@ export function SellDialog({
           </label>
           <label className="field">
             <span>Date</span>
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <DateField value={date} onChange={setDate} />
           </label>
         </div>
         {error && (

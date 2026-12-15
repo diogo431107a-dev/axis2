@@ -91,8 +91,8 @@ describe("showing money", () => {
 
 describe("dates", () => {
   it("shows them without moving a day", () => {
-    expect(showDate("2026-01-01")).toBe("Jan 1, 2026");
-    expect(showMonth("2026-12")).toBe("December 2026");
+    expect(showDate("2026-01-01")).toBe("2026-01-01");
+    expect(showMonth("2026-12")).toBe("2026-12");
   });
 
   it("uses the local day", () => {

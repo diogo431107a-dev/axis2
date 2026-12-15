@@ -20,6 +20,7 @@ import { AmountInput } from "./AmountInput.tsx";
 import { DeleteEntry } from "./DeleteEntry.tsx";
 import { Dollars, ReadAs } from "./Dollars.tsx";
 import { convert, typedUsd, useRates, useTypedDollars, type DayRates } from "./typed.ts";
+import { DateField } from "./DateField.tsx";
 
 const KIND_LABELS: Record<EntryKind, string> = {
   spent: "Spent",
@@ -497,7 +498,7 @@ export function EntryDialog({
         <div className="two">
           <label className="field">
             <span>Date</span>
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <DateField value={date} onChange={setDate} />
           </label>
           <label className="field">
             <span>Note (optional)</span>

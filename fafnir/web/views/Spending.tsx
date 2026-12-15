@@ -4,8 +4,6 @@ import type { Book, BudgetLine, Budgets, SpendingMonths } from "../../shared/pro
 import { api, describeError } from "../api.ts";
 import { addMonths, localDate, money, showMonth } from "../format.ts";
 
-const SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
 /** Whole dollars, for a table where cents would only crowd it. */
 const wholeDollars = (cents: number) =>
   cents === 0 ? "—" : `${cents < 0 ? "−" : ""}$${Math.round(Math.abs(cents) / 100).toLocaleString("en-US")}`;
@@ -184,8 +182,7 @@ export function Spending({
                     <th scope="col">In US dollars</th>
                     {months.months.map((m) => (
                       <th key={m} scope="col">
-                        {SHORT[Number(m.slice(5)) - 1]}
-                        {m.endsWith("-01") ? ` ${m.slice(2, 4)}` : ""}
+                        {m.endsWith("-01") || m === months.months[0] ? m : m.slice(5)}
                       </th>
                     ))}
                   </tr>

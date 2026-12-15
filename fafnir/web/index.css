@@ -1277,3 +1277,72 @@ dialog::backdrop {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* A date field: YYYY-MM-DD typed, or picked from a small month (forms/DateField.tsx). */
+.date-field {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.date-field input {
+  font-variant-numeric: tabular-nums;
+}
+.date-field input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+.mini-month {
+  position: fixed;
+  z-index: 50;
+  width: 252px;
+  padding: 8px;
+  background: var(--panel-2);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  font-size: 13px;
+}
+.mm-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.mm-head .icon-btn {
+  width: 28px;
+  height: 28px;
+}
+.mm-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.mm-day-name {
+  font-size: 11px;
+  color: var(--ink-dim);
+}
+.mm-day {
+  height: 30px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.mm-day:hover {
+  background: var(--gold-soft);
+}
+.mm-day.outside {
+  color: #6f7b71;
+}
+.mm-day.today {
+  box-shadow: inset 0 0 0 1px var(--gold);
+}
+.mm-day.picked {
+  background: var(--gold);
+  color: var(--gold-ink);
+  font-weight: 600;
+}
