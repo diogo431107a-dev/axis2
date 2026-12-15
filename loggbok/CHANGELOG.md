@@ -1,6 +1,6 @@
 # Loggbok changelog
 
-## Unreleased
+## 0.0.10 — 2026-12-15
 
 - **Dates the suite's way.** "Saved" times and the dates in the list read like `2026-12-15 14:30`: year-month-day and a 24-hour clock, whatever language your browser is set to.
 

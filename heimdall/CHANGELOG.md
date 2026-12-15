@@ -1,6 +1,6 @@
 # Heimdall 2 changelog
 
-## Unreleased
+## 0.0.39 — 2026-12-15
 
 - **Dates the suite's way.** Times on Heimdall's pages read `2026-12-15 14:30` on a 24-hour clock in your own time zone, and Draupnir's months and deadlines read `2026-12` and `2027-01-05` (also in payment descriptions and messages), whatever language your browser is set to.
 

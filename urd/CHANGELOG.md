@@ -2,7 +2,7 @@
 
 What changed in Urd, newest first. Each version is tagged in git as `urd-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
-## Unreleased
+## 0.0.8 — 2026-12-15
 
 - **Dates the suite's way.** Days read `2026-10-15 W42-4 Thu` (the date, its ISO week and day of the week with Monday as 1, then the day's name; near New Year the week has its year, `2027-01-01 2026-W53-5 Fri`), times `09:12` on a 24-hour clock, whatever language your browser is set to. When you edit a session, its start and end are plain fields written `2026-10-15 09:12:03` (seconds may be left out) instead of the browser's own date and time pickers.
 

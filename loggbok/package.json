@@ -1,6 +1,6 @@
 {
   "name": "loggbok",
-  "version": "0.0.8",
+  "version": "0.0.10",
   "private": true,
   "description": "Loggbok — notes, private to each signed-in user",
   "type": "module",

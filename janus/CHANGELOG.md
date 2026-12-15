@@ -2,7 +2,7 @@
 
 What changed in Janus, newest first. Each version is tagged in git as `janus-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
-## Unreleased
+## 0.0.12 — 2026-12-15
 
 - **Dates the suite's way.** When an entry was created, changed or deleted reads like `2026-12-15 14:30`: year-month-day and a 24-hour clock, whatever language your browser is set to.
 

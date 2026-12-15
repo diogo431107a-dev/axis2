@@ -2,7 +2,7 @@
 
 What changed in Yggdrasil, newest first. Each version is tagged in git as `yggdrasil-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
-## Unreleased
+## 0.0.11 — 2026-12-15
 
 - **Dates the suite's way.** A date chip further away than a week reads `2026-10-30`, and a day in the coming week reads the ISO way, its week and day of the week with Monday as 1, then its name in English (`W42-3 Wed`), whatever language your browser is set to. Clicking a chip opens a small month, Monday first with ISO week numbers, instead of the browser's own date picker. When a download stays available reads like `2026-12-15 14:30`.
 

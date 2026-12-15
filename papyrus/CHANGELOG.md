@@ -2,7 +2,7 @@
 
 What changed in Papyrus, newest first. Each version is tagged in git as `papyrus-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
-## Unreleased
+## 0.0.9 — 2026-12-15
 
 - **Weeks start on Monday.** Every calendar starts its weeks on Monday, the ISO way, as in the rest of the suite. The **Weeks start on** setting is gone; a choice saved there before is ignored, and so is one in an older JSON export you import.
 - **Dates the suite's way.** A page's heading reads `2026-10-12 W42-1 Mon`: the date, its ISO week and day of the week (Monday is 1), then the day's name; near New Year the week has its year, `2027-01-01 2026-W53-5 Fri`. The Markdown export heads each page the same way. Months read `2026-10` (the year view's columns `01` to `12`) and times are on a 24-hour clock, whatever language your browser is set to. The calendar button on a page opens the same small month as the sidebar's, instead of the browser's own date picker.

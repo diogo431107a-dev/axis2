@@ -1,6 +1,6 @@
 # Vinr changelog
 
-## Unreleased
+## 0.0.8 — 2026-12-15
 
 - **Dates the suite's way.** Birthdays and other dates read `1986-10-13` (`--10-13` when the year is left out), Upcoming's headings read `2026-10` and its days `2026-10-13 W42-2 Tue` (the date, its ISO week and day of the week with Monday as 1, then the day's name), and when something was saved or deleted reads `2026-12-15 14:30`, whatever language your browser is set to. In the contact form a date is now entered year, month, day, with the month as a number.
 

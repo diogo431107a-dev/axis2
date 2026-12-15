@@ -2,6 +2,12 @@
 
 Each module has its own changelog in its folder. This file lists the releases of Axis 2 as a whole, with every module's version at the time.
 
+## 0.0.140 — 2026-12-15
+
+- **Dates the same way in every module**, whatever language your browser is set to: dates `2026-12-15`, months `2026-12`, times `14:30` on a 24-hour clock, weeks starting on Monday. Where the day of the week is shown it reads the ISO way, `2026-12-15 W51-2 Tue` (week 51, day 2, Monday being 1). Date fields are typed as `YYYY-MM-DD` or picked from a small Monday-first month, never the browser's own date picker. Changed in Loggbok, Janus, Valhalla, Yggdrasil, Vinr, Papyrus, Urd, Fafnir, Atman, Angel Saga, Chronos and Heimdall; see each one's changelog.
+- **Papyrus:** the **Weeks start on** setting is gone; every calendar starts on Monday.
+- Modules: Heimdall 0.0.39, Atman 0.0.15, Angel Saga 0.0.8, Loggbok 0.0.10, Vinr 0.0.8, Chronos 0.0.8, Yggdrasil 0.0.11, Janus 0.0.12, Papyrus 0.0.9, Valkyrie 0.0.7, Mimir 0.0.5, Urd 0.0.8, Every Man is a Star 0.0.5, Fafnir Personal Finances 0.0.8, Tyr 0.0.5, Althing 0.0.5, Valhalla 0.0.7.
+
 ## 0.0.119 — 2026-12-15
 
 - **Janus:** a copied password, code or setup link stays on the clipboard for 90 seconds before it is cleared (it was 30). See Janus's changelog.

@@ -1,6 +1,6 @@
 # Atman changelog
 
-## Unreleased
+## 0.0.15 — 2026-12-15
 
 - **Dates the suite's way.** The date fields (scheduling an item, adding to Scheduled) are plain fields written `2026-10-13` (`20261013` works too) instead of the browser's own date picker, which showed dates in your browser's language. A date that isn't a real day is refused with a message.
 
