@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
-import { heimdallAuth, watchDeletedUsers } from "./server.ts";
+import { heimdallAuth, userEmail, watchDeletedUsers } from "./server.ts";
 
 let fake: Server;
 let fakeUrl: string;
@@ -36,6 +36,14 @@ before(async () => {
       const afterSeq = Number(url.searchParams.get("after"));
       const page = deleted.filter((d) => d.seq > afterSeq).slice(0, 2);
       return json(200, { deleted: page, last: page.at(-1)?.seq ?? afterSeq });
+    }
+    if (url.pathname === "/internal/email") {
+      const id = url.searchParams.get("id");
+      if (id === "u-9") return json(200, { id, email: "ana@example.com", name: "Ana" });
+      if (id === "u-broken") return json(500, { error: "Oops" });
+      // An older Heimdall, without this endpoint, answers a plain 404.
+      if (id === "u-old") return json(404, {});
+      return json(404, { error: "No such user", gone: true });
     }
     json(404, {});
   });
@@ -131,4 +139,12 @@ test("watchDeletedUsers hands over every deleted id, page by page, from the save
   } finally {
     watcher.stop();
   }
+});
+
+test("userEmail gives the current address, null for a gone account, and throws otherwise", async () => {
+  assert.deepEqual(await userEmail("u-9", { internalUrl: fakeUrl }), { email: "ana@example.com", name: "Ana" });
+  assert.equal(await userEmail("u-1", { internalUrl: fakeUrl }), null);
+  await assert.rejects(userEmail("u-broken", { internalUrl: fakeUrl }), /answered 500/);
+  await assert.rejects(userEmail("u-old", { internalUrl: fakeUrl }), /answered 404/);
+  await assert.rejects(userEmail("u-9", { internalUrl: "http://127.0.0.1:1", timeoutMs: 500 }));
 });

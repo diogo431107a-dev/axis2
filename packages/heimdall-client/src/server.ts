@@ -132,6 +132,33 @@ export function heimdallAuth(options: HeimdallOptions = {}) {
   return { requireUser, sameOriginWrites, user, me, publicUrl, internalUrl };
 }
 
+export interface UserEmail {
+  /** The confirmed address, as it is now. Use it to send, then forget it: never store it. */
+  email: string;
+  /** Display name, as it is now. */
+  name: string;
+}
+
+/**
+ * The current email address and name of a user, for a module that mails its user on its own
+ * (Hermod), asked right before sending. null when Heimdall says the account is gone, or its email
+ * isn't confirmed. Throws when Heimdall can't be reached or answers anything else, so the caller
+ * tries again later. Only works from a server on Heimdall's machine.
+ */
+export async function userEmail(
+  id: string,
+  options: { internalUrl?: string; timeoutMs?: number } = {},
+): Promise<UserEmail | null> {
+  const url = new URL("/internal/email", options.internalUrl ?? defaultUrl(process.env.HEIMDALL_INTERNAL_URL));
+  url.searchParams.set("id", id);
+  const r = await fetch(url, { signal: AbortSignal.timeout(options.timeoutMs ?? 10_000) });
+  const body = (await r.json().catch(() => null)) as { email?: unknown; name?: unknown; gone?: unknown } | null;
+  if (r.status === 404 && body?.gone === true) return null;
+  if (!r.ok || typeof body?.email !== "string" || typeof body.name !== "string")
+    throw new Error(`Heimdall /internal/email answered ${r.status}`);
+  return { email: body.email, name: body.name };
+}
+
 export interface DeletedUsersOptions {
   /** Where this server reaches Heimdall. Default: $HEIMDALL_INTERNAL_URL, else http://127.0.0.1:4000. */
   internalUrl?: string;

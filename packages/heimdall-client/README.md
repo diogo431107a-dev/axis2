@@ -29,6 +29,7 @@ watchDeletedUsers({
 | `sameOriginWrites`           | Refuses writes from another origin (`403`) and write bodies that aren't JSON (`415`). The cookie reaches every subdomain, so every module needs this.                                                                                      |
 | `me`                         | Handler for `GET /api/me`: `{ id, username, name, tier, tierLabel, accountUrl }`.                                                                                                                                                          |
 | `watchDeletedUsers(options)` | Asks Heimdall for users deleted since `lastSeq()`, at start and every hour, and calls `onDeleted(ids, seq)`. The only reason a module ever deletes a user's data.                                                                          |
+| `userEmail(id)`              | The user's current `{ email, name }`, or `null` when the account is gone. For a module that mails its user on its own (Hermod), right before sending: use it, never store it. Throws when Heimdall can't be reached, so try again later.   |
 
 The middleware takes Node's own request and response, so it works with Express, Connect or plain `node:http`.
 

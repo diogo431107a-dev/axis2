@@ -1315,14 +1315,35 @@ export function createApp(cfg: AppConfig) {
    * elsewhere gets a 404.
    */
   function getDeleted(ctx: Ctx): void {
-    const remote = ctx.req.socket.remoteAddress ?? "";
-    const loopback = remote === "127.0.0.1" || remote === "::1" || remote === "::ffff:127.0.0.1";
-    if (!loopback || ctx.req.headers["x-forwarded-for"] !== undefined) return notFound(ctx);
+    if (!fromThisMachine(ctx)) return notFound(ctx);
     const after = Number(ctx.url.searchParams.get("after") ?? 0);
     if (!Number.isSafeInteger(after) || after < 0)
       return sendJson(ctx.res, 400, { error: "after must be a number ≥ 0" });
     const deleted = users.deletedSince(after);
     sendJson(ctx.res, 200, { deleted, last: deleted.at(-1)?.seq ?? after });
+  }
+
+  /**
+   * The email address and name of a confirmed account, for a module that mails its user on its
+   * own (Hermod), looked up when it sends, since modules never store emails. Only for the
+   * modules' servers on this machine, like /internal/deleted. Ids are random, so nobody can walk
+   * through them. 404 { gone: true } for an account that doesn't exist (any more) or whose email
+   * isn't confirmed.
+   */
+  function getEmail(ctx: Ctx): void {
+    if (!fromThisMachine(ctx)) return notFound(ctx);
+    const id = ctx.url.searchParams.get("id") ?? "";
+    if (!id) return sendJson(ctx.res, 400, { error: "id is needed" });
+    const user = users.byId(id);
+    if (!user || user.emailConfirmedAt === null) return sendJson(ctx.res, 404, { error: "No such user", gone: true });
+    sendJson(ctx.res, 200, { id: user.id, email: user.email, name: user.name });
+  }
+
+  /** A request from a module's server here: loopback, and not through Caddy (it adds X-Forwarded-For). */
+  function fromThisMachine(ctx: Ctx): boolean {
+    const remote = ctx.req.socket.remoteAddress ?? "";
+    const loopback = remote === "127.0.0.1" || remote === "::1" || remote === "::ffff:127.0.0.1";
+    return loopback && ctx.req.headers["x-forwarded-for"] === undefined;
   }
 
   function notFound(ctx: Ctx): void {
@@ -1348,6 +1369,7 @@ export function createApp(cfg: AppConfig) {
     "/admin": getAdmin,
     "/whoami": getWhoami,
     "/internal/deleted": getDeleted,
+    "/internal/email": getEmail,
     "/healthz": (ctx) => sendText(ctx.res, 200, "ok"),
   };
   const POST: Record<string, Route> = {
