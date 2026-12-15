@@ -28,8 +28,13 @@ export function hostOf(url: string): string {
   return href ? new URL(href).host : url;
 }
 
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
-export const formatDate = (iso: string) => dateFormat.format(new Date(iso));
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** YYYY-MM-DD HH:MM on a 24-hour clock in this device's time zone, never in the browser's language. */
+export function formatDate(iso: string): string {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
 
 const collator = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
 export const compareText = (a: string, b: string) => collator.compare(a, b);
