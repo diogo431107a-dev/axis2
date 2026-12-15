@@ -1,6 +1,6 @@
 # Heimdall 2 changelog
 
-## Unreleased
+## 0.0.45 — 2026-12-15
 
 - **Atman can tell who mailed it.** Atman, which now turns mail sent to `gtd@gansoazul.com.br` into Inbox items, asks Heimdall which account has the sender's address and whether its plan includes Atman. Only modules on the server itself can ask, and Atman keeps your id, never the address.
 

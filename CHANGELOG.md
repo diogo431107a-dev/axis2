@@ -2,6 +2,12 @@
 
 Each module has its own changelog in its folder. This file lists the releases of Axis 2 as a whole, with every module's version at the time.
 
+## 0.0.150 — 2026-12-15
+
+- **Atman: capture by email.** Mail sent to `gtd@gansoazul.com.br` from your account's address becomes an item in your Inbox within a minute: in your first workspace, or in the one a `#tag` in the subject names (`#work`, `#personal`, any workspace you made). Only genuine mail (DKIM/DMARC checked by Atman) from an Atman user counts; anything else is deleted without a reply. See Atman's changelog. **By hand**, once: the `gtd` mailbox password in `/etc/axis2/atman-imap.password`, then restart axis2-atman; until then mail waits in that mailbox.
+- **Heimdall:** tells Atman which account an email address belongs to and whether its plan includes Atman; only modules on the server itself can ask. Install Heimdall before Atman. See Heimdall's changelog.
+- Modules: Heimdall 0.0.45, Atman 0.0.17, Angel Saga 0.0.8, Loggbok 0.0.10, Vinr 0.0.8, Chronos 0.0.8, Yggdrasil 0.0.11, Janus 0.0.12, Papyrus 0.0.9, Valkyrie 0.0.7, Mimir 0.0.5, Urd 0.0.8, Every Man is a Star 0.0.5, Fafnir Personal Finances 0.0.8, Tyr 0.0.5, Althing 0.0.5, Valhalla 0.0.7, Hermod 0.0.2.
+
 ## 0.0.146 — 2026-12-15
 
 - **Hermod is new** (Tier 2): write a letter to your future self and Hermod emails it to you on the day you choose, at 09:00 (São Paulo time), from a month to ten years ahead (six months unless you pick another). It goes from hermod@gansoazul.com.br to your account's email address as it is on that day. See Hermod's changelog. **By hand**, once: the hermod@ mailbox password in `/etc/axis2/hermod-smtp.password`; until then letters wait.
