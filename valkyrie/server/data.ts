@@ -236,6 +236,39 @@ function indexed<R extends { id: string }>(rows: R[], parentOf: (r: R) => string
   });
 }
 
+/**
+ * Each item's place among its siblings that are kept on both sides (saved, and in the file), so
+ * adding or deleting one doesn't count the ones after it as moved. Compared by `same`.
+ */
+function keptPlaces<S extends { index: number; parent?: string }, I extends Incoming & { index: number }>(
+  saved: ReadonlyMap<string, S>,
+  incoming: readonly I[],
+  parentOf: (item: I) => string,
+): (item: I) => boolean {
+  const inFile = new Set(incoming.map((i) => i.id).filter((id) => id !== null));
+  const savedPlace = new Map<string, number>();
+  const groups = new Map<string, [string, S][]>();
+  for (const entry of saved) {
+    if (!inFile.has(entry[0])) continue;
+    const key = entry[1].parent ?? "";
+    groups.set(key, [...(groups.get(key) ?? []), entry]);
+  }
+  for (const group of groups.values()) {
+    group.sort((a, b) => a[1].index - b[1].index).forEach(([id], i) => savedPlace.set(id, i));
+  }
+  const filePlace = new Map<I, number>();
+  const fileGroups = new Map<string, I[]>();
+  for (const item of incoming) {
+    if (item.id === null || !saved.has(item.id)) continue;
+    const key = parentOf(item);
+    fileGroups.set(key, [...(fileGroups.get(key) ?? []), item]);
+  }
+  for (const group of fileGroups.values()) {
+    group.sort((a, b) => a.index - b.index).forEach((item, i) => filePlace.set(item, i));
+  }
+  return (item) => item.id !== null && savedPlace.get(item.id) === filePlace.get(item);
+}
+
 export function createDataExchange(db: DatabaseSync) {
   const q = (sql: string) => db.prepare(sql);
   const boardRows = q("SELECT * FROM boards WHERE owner = ? ORDER BY rank, id");
@@ -403,22 +436,29 @@ export function createDataExchange(db: DatabaseSync) {
     return previewOrApply(transaction, preview, () => {
       const was = saved(owner);
       const isUsed = (stmt: ReturnType<typeof q>) => (id: string) => stmt.get(id) !== undefined;
+      const place = {
+        boards: keptPlaces(was.boards, file.boards, () => ""),
+        lists: keptPlaces(was.lists, file.lists, (l) => keyOf(l.board)),
+        labels: keptPlaces(was.labels, file.labels, (l) => keyOf(l.board)),
+        cards: keptPlaces(was.cards, file.cards, (c) => keyOf(c.list)),
+        items: keptPlaces(was.items, file.items, (i) => keyOf(i.card)),
+      };
       const boards = mirror({
         existing: was.boards,
         incoming: file.boards,
-        same: (s, b) => s.name === b.name && s.color === b.color && s.index === b.index,
+        same: (s, b) => s.name === b.name && s.color === b.color && place.boards(b),
         usedElsewhere: isUsed(used.boards),
       });
       const lists = mirror({
         existing: was.lists,
         incoming: file.lists,
-        same: (s, l) => s.parent === keyOf(l.board) && s.name === l.name && s.index === l.index,
+        same: (s, l) => s.parent === keyOf(l.board) && s.name === l.name && place.lists(l),
         usedElsewhere: isUsed(used.lists),
       });
       const labels = mirror({
         existing: was.labels,
         incoming: file.labels,
-        same: (s, l) => s.parent === keyOf(l.board) && s.name === l.name && s.color === l.color && s.index === l.index,
+        same: (s, l) => s.parent === keyOf(l.board) && s.name === l.name && s.color === l.color && place.labels(l),
         usedElsewhere: isUsed(used.labels),
       });
       const cards = mirror({
@@ -430,13 +470,13 @@ export function createDataExchange(db: DatabaseSync) {
           s.description === c.description &&
           s.dueDate === c.dueDate &&
           s.labels === c.labels.map(keyOf).sort().join(",") &&
-          s.index === c.index,
+          place.cards(c),
         usedElsewhere: isUsed(used.cards),
       });
       const items = mirror({
         existing: was.items,
         incoming: file.items,
-        same: (s, i) => s.parent === keyOf(i.card) && s.text === i.text && s.done === i.done && s.index === i.index,
+        same: (s, i) => s.parent === keyOf(i.card) && s.text === i.text && s.done === i.done && place.items(i),
         usedElsewhere: isUsed(used.items),
       });
 

@@ -319,6 +319,18 @@ describe("your data", () => {
     expect(store.boards("odin").map((x) => x.name)).toEqual(["Home"]);
   });
 
+  it("counts only real moves: deleting or adding a card doesn't change the cards after it", () => {
+    add(todo, "A");
+    add(todo, "B");
+    add(todo, "C");
+    const file = exported();
+    const cards = file.boards[0]!.lists[0]!.cards;
+    cards.shift(); // A goes
+    cards.unshift({ title: "First" } as never);
+    expect(apply(file).cards).toEqual({ added: 1, changed: 0, deleted: 1, unchanged: 2 });
+    expect(layout()).toBe("To do: First, B, C | Doing:  | Done: ");
+  });
+
   it("reorders lists and checklist items by their place in the file", () => {
     const a = add(todo, "A");
     store.createItem("odin", a, { text: "one" });
