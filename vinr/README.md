@@ -35,7 +35,7 @@ deploy/
 
 ## How it works
 
-**Contacts.** A contact needs a name (first, last or nickname) or a company; everything else is optional. Up to 5 phones, 5 emails, 3 addresses, 5 websites and 5 other dates. The first phone and the first email are the primary ones, shown in the list; the arrows in the form reorder them. A birthday or date may leave out the year (it is then kept as `--MM-DD`, as vCard does); with the year, Vinr shows the age. Someone born on 29 February has their birthday on the 28th in other years.
+**Contacts.** A contact needs a name (first, last or nickname) or a company; everything else is optional. Up to 5 phones, 5 emails, 3 addresses, 5 websites and 5 other dates. The first phone and the first email are the primary ones, shown in the list; the arrows in the form reorder them. Dates are typed year, month, day and shown as `1986-10-13`. A birthday or date may leave out the year (it is then kept and shown as `--10-13`, the ISO and vCard way); with the year, Vinr shows the age. Someone born on 29 February has their birthday on the 28th in other years.
 
 **Addresses** are Brazilian style: street, number, complement, district (bairro), city, state (UF), postal code (CEP) and country.
 

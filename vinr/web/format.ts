@@ -1,32 +1,18 @@
-// Dates and times as the page shows them, in the browser's language. Days are formatted as UTC
-// dates so the browser's time zone can't move them by a day.
-import { dateParts, daysBetween } from "../shared/dates.ts";
+// Dates and times as the page shows them, the suite's way: YYYY-MM-DD, months as YYYY-MM, HH:MM on a
+// 24-hour clock and English weekdays. Never Intl or toLocaleString: they follow the browser's language.
+import { daysBetween, toUtc } from "../shared/dates.ts";
 
-const WITH_YEAR = new Intl.DateTimeFormat(undefined, {
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
-const NO_YEAR = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "long", timeZone: "UTC" });
-const MONTH = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric", timeZone: "UTC" });
-const WEEKDAY = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", timeZone: "UTC" });
-const DATE_TIME = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+const pad = (n: number) => String(n).padStart(2, "0");
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-const utc = (year: number, month: number, day: number) => new Date(Date.UTC(year, month - 1, day));
+/** "1986-10-13", or "--10-13" (the ISO way to write a day without a year) for --10-13. */
+export const rememberedDate = (date: string): string => date;
 
-/** "13 October 1986", or "13 October" for --10-13. */
-export function rememberedDate(date: string): string {
-  const { year, month, day } = dateParts(date);
-  return year === null ? NO_YEAR.format(utc(2000, month, day)) : WITH_YEAR.format(utc(year, month, day));
-}
+/** "2026-10", for a YYYY-MM-DD in that month. */
+export const monthName = (date: string) => date.slice(0, 7);
 
-/** "October 2026", for a YYYY-MM-DD in that month. */
-export const monthName = (date: string) => MONTH.format(utc(Number(date.slice(0, 4)), Number(date.slice(5, 7)), 1));
-
-/** "Tue 13", for a YYYY-MM-DD. */
-export const dayOfMonth = (date: string) =>
-  WEEKDAY.format(utc(Number(date.slice(0, 4)), Number(date.slice(5, 7)), Number(date.slice(8, 10))));
+/** "10-13 Tue", for a YYYY-MM-DD. */
+export const dayOfMonth = (date: string) => `${date.slice(5)} ${WEEKDAYS[toUtc(date).getUTCDay()]}`;
 
 /** "Today", "Tomorrow", "in 5 days". */
 export function whenFrom(date: string, today: string): string {
@@ -34,8 +20,11 @@ export function whenFrom(date: string, today: string): string {
   return days === 0 ? "Today" : days === 1 ? "Tomorrow" : `in ${days} days`;
 }
 
-/** A time from the server, with its date. */
-export const savedAt = (iso: string) => DATE_TIME.format(new Date(iso));
+/** A time from the server, with its date, on this device's clock: "2026-12-15 14:30". */
+export function savedAt(iso: string): string {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
 
 /** "1 contact", "3 contacts" */
 export const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;

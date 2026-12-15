@@ -137,50 +137,49 @@ function fieldsOf(f: Form): ContactFields | string {
   return fields;
 }
 
-const MONTHS = Array.from({ length: 12 }, (_, i) =>
-  new Intl.DateTimeFormat(undefined, { month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2000, i, 1))),
-);
+const twoDigits = (n: number) => String(n).padStart(2, "0");
 
+/** Year, month and day, in the ISO order (YYYY-MM-DD), with numbers rather than month names. */
 function DateFields({ value, onChange, id }: { value: DateInput; onChange: (d: DateInput) => void; id: string }) {
   const select = field;
   return (
     <div className="flex flex-wrap gap-2">
-      <select
+      <input
         id={id}
-        aria-label="Day"
-        value={value.day}
-        onChange={(e) => onChange({ ...value, day: e.target.value })}
-        className={select}
-      >
-        <option value="">Day</option>
-        {Array.from({ length: 31 }, (_, i) => (
-          <option key={i} value={String(i + 1)}>
-            {i + 1}
-          </option>
-        ))}
-      </select>
+        aria-label="Year (optional)"
+        inputMode="numeric"
+        maxLength={4}
+        placeholder="YYYY"
+        value={value.year}
+        onChange={(e) => onChange({ ...value, year: e.target.value.replace(/\D/g, "") })}
+        className={`${field} w-20 tabular-nums`}
+      />
       <select
         aria-label="Month"
         value={value.month}
         onChange={(e) => onChange({ ...value, month: e.target.value })}
-        className={select}
+        className={`${select} tabular-nums`}
       >
-        <option value="">Month</option>
-        {MONTHS.map((m, i) => (
-          <option key={m} value={String(i + 1)}>
-            {m}
+        <option value="">MM</option>
+        {Array.from({ length: 12 }, (_, i) => (
+          <option key={i} value={String(i + 1)}>
+            {twoDigits(i + 1)}
           </option>
         ))}
       </select>
-      <input
-        aria-label="Year (optional)"
-        inputMode="numeric"
-        maxLength={4}
-        placeholder="Year"
-        value={value.year}
-        onChange={(e) => onChange({ ...value, year: e.target.value.replace(/\D/g, "") })}
-        className={`${field} w-20`}
-      />
+      <select
+        aria-label="Day"
+        value={value.day}
+        onChange={(e) => onChange({ ...value, day: e.target.value })}
+        className={`${select} tabular-nums`}
+      >
+        <option value="">DD</option>
+        {Array.from({ length: 31 }, (_, i) => (
+          <option key={i} value={String(i + 1)}>
+            {twoDigits(i + 1)}
+          </option>
+        ))}
+      </select>
     </div>
   );
 }
