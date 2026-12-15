@@ -3,6 +3,7 @@
 import express from "express";
 import type { DatabaseSync } from "node:sqlite";
 import { heimdall2Auth, type Heimdall2Options } from "@axis2/heimdall2-client/server";
+import { dataRoutes } from "@axis2/data-exchange/server";
 import { createNotes, type NoteFields, type Notes } from "./notes.ts";
 
 export interface AppOptions {
@@ -36,7 +37,8 @@ export function createApp(options: AppOptions): { app: express.Express; notes: N
     res.set("Cache-Control", "no-store");
     next();
   });
-  // Bodies are read only once the user is known.
+  // Bodies are read only once the user is known. An imported data file can hold every note.
+  app.use("/api/data", express.json({ limit: "64mb" }));
   app.use("/api", express.json({ limit: "1mb" }));
 
   /** Heimdall 2's id for whoever is signed in. */
@@ -80,6 +82,16 @@ export function createApp(options: AppOptions): { app: express.Express; notes: N
     if (!current) return void res.status(404).json(NOT_FOUND);
     res.status(409).json({ error: "This note was changed somewhere else", note: current });
   });
+
+  // Your data: every note as one JSON file, and that file imported back in its place.
+  app.use(
+    dataRoutes({
+      module: "loggbok",
+      owner: (req) => auth.user(req).id,
+      exportData: (id) => notes.exportData(id),
+      importData: (id, file, preview) => notes.importData(id, file, preview),
+    }),
+  );
 
   // Delete
   app.delete("/api/notes/:id", (req, res) => {

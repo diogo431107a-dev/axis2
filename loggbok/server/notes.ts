@@ -2,6 +2,18 @@
 // only they can see it.
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
+import {
+  dataFile,
+  mirror,
+  previewOrApply,
+  readDataFile,
+  readId,
+  readList,
+  readObject,
+  readText,
+  type DataFileHeader,
+  type ImportResult,
+} from "@axis2/data-exchange/server";
 
 /** A note as the list shows it: the start of its content instead of all of it. */
 export interface NoteSummary {
@@ -21,6 +33,20 @@ export interface NoteFields {
   title: string;
   content: string;
 }
+
+/** Loggbok's data file (GET /api/data): every note, oldest first. */
+export interface LoggbokFile extends DataFileHeader {
+  notes: { id: string; title: string; content: string; createdAt: string; updatedAt: string }[];
+}
+
+/** What an imported file may hold. The editor's API takes notes of up to 1 MB, so a note's title or content can't be longer. */
+export const LIMITS = {
+  fieldChars: 1_000_000,
+  /** Notes in one imported file. */
+  importNotes: 100_000,
+};
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 interface NoteRow {
   id: string;
@@ -66,6 +92,16 @@ export function createNotes(db: DatabaseSync) {
   );
   const deleteNoteRow = db.prepare("DELETE FROM notes WHERE id = ? AND owner = ?");
   const deleteOwnerNotes = db.prepare("DELETE FROM notes WHERE owner = ?");
+  const exportRows = db.prepare(
+    "SELECT id, title, content, created_at, updated_at FROM notes WHERE owner = ? ORDER BY created_at, id",
+  );
+  const ownerOfId = db.prepare("SELECT owner FROM notes WHERE id = ?");
+  const insertWithId = db.prepare(
+    "INSERT INTO notes (id, owner, title, content, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+  );
+  const overwriteNote = db.prepare(
+    "UPDATE notes SET title = ?, content = ?, updated_at = ? WHERE id = ? AND owner = ?",
+  );
   const selectSeq = db.prepare("SELECT value FROM meta WHERE key = 'deleted_seq'");
   const saveSeq = db.prepare(
     "INSERT INTO meta (key, value) VALUES ('deleted_seq', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
@@ -143,7 +179,66 @@ export function createNotes(db: DatabaseSync) {
     });
   }
 
-  return { listNotes, findNote, createNote, updateNote, deleteNote, lastDeletedSeq, forgetOwners };
+  /** Every note of the owner, oldest first, for GET /api/data. */
+  function exportData(owner: string): LoggbokFile {
+    const rows = exportRows.all(owner) as unknown as Required<NoteRow>[];
+    return dataFile("loggbok", {
+      notes: rows.map((r) => ({
+        id: r.id,
+        title: r.title,
+        content: r.content,
+        createdAt: r.created_at,
+        updatedAt: r.updated_at,
+      })),
+    });
+  }
+
+  /**
+   * Replaces the owner's notes with the file's: a note with one of their ids is overwritten, a
+   * note without an id is added, and their notes the file leaves out are deleted. A preview
+   * counts the same and writes nothing. A bad file changes nothing.
+   */
+  function importData(owner: string, input: unknown, preview: boolean): ImportResult {
+    const file = readDataFile(input, "loggbok");
+    const incoming = readList(file.notes, "notes", { max: LIMITS.importNotes }).map((value, i) => {
+      const where = `notes[${i}]`;
+      const note = readObject(value, where);
+      return {
+        where,
+        id: readId(note.id, `${where}.id`, (id) => UUID.test(id)),
+        title: readText(note.title, `${where}.title`, { max: LIMITS.fieldChars, optional: true }),
+        content: readText(note.content, `${where}.content`, { max: LIMITS.fieldChars, optional: true }),
+      };
+    });
+    return previewOrApply(transaction, preview, () => {
+      const existing = new Map(
+        (exportRows.all(owner) as unknown as Required<NoteRow>[]).map((r) => [r.id, r] as const),
+      );
+      const plan = mirror({
+        existing,
+        incoming,
+        same: (saved, item) => saved.title === item.title && saved.content === item.content,
+        usedElsewhere: (id) => ownerOfId.get(id) !== undefined,
+      });
+      const now = new Date().toISOString();
+      for (const note of plan.add) insertWithId.run(note.id ?? randomUUID(), owner, note.title, note.content, now, now);
+      for (const { item } of plan.change) overwriteNote.run(item.title, item.content, now, item.id, owner);
+      for (const id of plan.remove) deleteNoteRow.run(id, owner);
+      return { notes: plan.counts };
+    });
+  }
+
+  return {
+    listNotes,
+    findNote,
+    createNote,
+    updateNote,
+    deleteNote,
+    lastDeletedSeq,
+    forgetOwners,
+    exportData,
+    importData,
+  };
 }
 
 export type Notes = ReturnType<typeof createNotes>;

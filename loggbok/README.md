@@ -52,18 +52,22 @@ Loggbok needs Heimdall 2 running to sign in, and Heimdall 2 learns of it from `h
 
 Every endpoint requires a Heimdall 2 session on a plan that includes Loggbok (`401 { error, loginUrl }` otherwise). Writes must be `application/json` and come from Loggbok's own origin (`403` otherwise).
 
-| Method | Path           | Description                                           |
-| ------ | -------------- | ----------------------------------------------------- |
-| GET    | /api/me        | `{ id, username, name, tier, tierLabel, accountUrl }` |
-| GET    | /api/notes     | Your notes, newest change first, each with a preview  |
-| GET    | /api/notes?q=  | Search them (title and content)                       |
-| GET    | /api/notes/:id | Read a whole note                                     |
-| POST   | /api/notes     | Create a note: `{ title, content }`                   |
-| PUT    | /api/notes/:id | Update a note: `{ title, content, baseUpdatedAt? }`   |
-| DELETE | /api/notes/:id | Delete a note                                         |
-| GET    | /healthz       | `ok` while the service runs                           |
+| Method | Path           | Description                                                    |
+| ------ | -------------- | -------------------------------------------------------------- |
+| GET    | /api/me        | `{ id, username, name, tier, tierLabel, accountUrl }`          |
+| GET    | /api/notes     | Your notes, newest change first, each with a preview           |
+| GET    | /api/notes?q=  | Search them (title and content)                                |
+| GET    | /api/notes/:id | Read a whole note                                              |
+| POST   | /api/notes     | Create a note: `{ title, content }`                            |
+| PUT    | /api/notes/:id | Update a note: `{ title, content, baseUpdatedAt? }`            |
+| DELETE | /api/notes/:id | Delete a note                                                  |
+| GET    | /api/data      | Your data: every note as one JSON file                         |
+| PUT    | /api/data      | Replace your notes with such a file (`?preview=1`: only count) |
+| GET    | /healthz       | `ok` while the service runs                                    |
 
 The server assigns note ids and timestamps. Lists give `preview`, the first 160 characters of the content, instead of all of it, so they stay small however long the notes are. If the note was saved since `baseUpdatedAt`, the update answers `409 { error, note }` with that newer version. Leave `baseUpdatedAt` out to save regardless.
+
+`/api/data` follows the contract of [`@axis2/data-exchange`](../packages/data-exchange/README.md). The file is `{ "format": "loggbok", "version": 2, "exportedAt", "notes": [{ id, title, content, createdAt, updatedAt }] }`, oldest note first. On import a note with one of your ids is overwritten, a note without an `id` is added, and your notes the file leaves out are deleted; `createdAt` and `updatedAt` are only there to read.
 
 ## Configuration
 

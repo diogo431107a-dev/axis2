@@ -10,6 +10,7 @@ import {
   type Me,
 } from "@axis2/heimdall2-client/browser";
 import { AboutButton } from "./About.tsx";
+import { YourDataButton } from "./YourData.tsx";
 
 /** A note as the list shows it (GET /api/notes). */
 interface NoteSummary {
@@ -336,6 +337,9 @@ export default function Loggbok() {
             onOpen={pickNote}
             onRemove={removeNote}
           />
+        </div>
+        <div className="p-2 border-t border-gray-200">
+          <YourDataButton />
         </div>
       </aside>
 

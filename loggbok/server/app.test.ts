@@ -15,6 +15,8 @@ import type { Notes } from "./notes.ts";
 const USERS: Record<string, { id: string; tier: string }> = {
   ana: { id: "id-ana", tier: "free" },
   bob: { id: "id-bob", tier: "1" },
+  dan: { id: "id-dan", tier: "free" },
+  eve: { id: "id-eve", tier: "free" },
   nan: { id: "id-nan", tier: "none" },
 };
 const DELETED = [
@@ -167,6 +169,82 @@ describe("notes", () => {
       body: JSON.stringify({ title: "x", content: "y" }),
     });
     assert.equal(res.status, 403);
+  });
+});
+
+describe("your data", () => {
+  type File = { format: string; version: number; notes: { id?: string | null; title: string; content: string }[] };
+  const exported = async (user: string) => (await api(user, "GET", "/api/data")).body as unknown as File;
+  const titles = async (user: string) =>
+    ((await api(user, "GET", "/api/notes")).body as unknown as { title: string }[]).map((n) => n.title).sort();
+
+  test("export, edit, preview, import: the file becomes the notes", async () => {
+    await api("dan", "POST", "/api/notes", { title: "Keep", content: "same" });
+    await api("dan", "POST", "/api/notes", { title: "Edit me", content: "old" });
+    await api("dan", "POST", "/api/notes", { title: "Delete me", content: "" });
+
+    const res = await fetch(`${base}/api/data`, { headers: { Cookie: "heimdall2_sid=dan" } });
+    assert.match(res.headers.get("content-disposition") ?? "", /filename="loggbok-\d{4}-\d{2}-\d{2}\.json"/);
+    const file = (await res.json()) as File;
+    assert.equal(file.format, "loggbok");
+    assert.equal(file.version, 2);
+    assert.equal(file.notes.length, 3);
+
+    // A tool corrects the file: one note edited, one dropped, one added without an id.
+    file.notes = file.notes
+      .filter((n) => n.title !== "Delete me")
+      .map((n) => (n.title === "Edit me" ? { ...n, content: "new" } : n));
+    file.notes.push({ title: "Added", content: "by a script" });
+
+    const preview = await api("dan", "PUT", "/api/data?preview=1", file);
+    assert.equal(preview.status, 200);
+    assert.deepEqual(preview.body, {
+      preview: true,
+      summary: { notes: { added: 1, changed: 1, deleted: 1, unchanged: 1 } },
+    });
+    assert.deepEqual(await titles("dan"), ["Delete me", "Edit me", "Keep"]); // a preview writes nothing
+
+    const applied = await api("dan", "PUT", "/api/data", file);
+    assert.equal(applied.body?.preview, false);
+    assert.deepEqual(await titles("dan"), ["Added", "Edit me", "Keep"]);
+    const after = await exported("dan");
+    assert.equal(after.notes.find((n) => n.title === "Edit me")?.content, "new");
+
+    // The same file again changes nothing.
+    const again = await api("dan", "PUT", "/api/data?preview=1", after);
+    assert.deepEqual(again.body?.summary, { notes: { added: 0, changed: 0, deleted: 0, unchanged: 3 } });
+  });
+
+  test("an old export brings a deleted note back with its id", async () => {
+    const file = await exported("dan");
+    const gone = file.notes[0]!;
+    await api("dan", "DELETE", `/api/notes/${gone.id}`);
+    await api("dan", "PUT", "/api/data", file);
+    assert.equal((await api("dan", "GET", `/api/notes/${gone.id}`)).status, 200);
+  });
+
+  test("someone else's id, a bad field and another module's file are refused, changing nothing", async () => {
+    await api("eve", "POST", "/api/notes", { title: "Eve's", content: "secret" });
+    const eveId = (await exported("eve")).notes[0]!.id;
+    const before = await titles("dan");
+
+    const theirs = await api("dan", "PUT", "/api/data", {
+      format: "loggbok",
+      version: 2,
+      notes: [{ id: eveId, title: "Mine now", content: "" }],
+    });
+    assert.equal(theirs.status, 400);
+    assert.match(String(theirs.body?.error), /notes\[0\]: the id .* belongs to someone else/);
+
+    const bad = await api("dan", "PUT", "/api/data", { format: "loggbok", version: 2, notes: [{ title: 5 }] });
+    assert.equal(bad.status, 400);
+    assert.equal(bad.body?.where, "notes[0].title");
+
+    assert.equal((await api("dan", "PUT", "/api/data", { format: "chronos", version: 2 })).status, 400);
+    assert.equal((await api("dan", "PUT", "/api/data", { format: "loggbok", version: 1, notes: [] })).status, 400);
+
+    assert.deepEqual(await titles("dan"), before);
+    assert.equal((await exported("eve")).notes[0]!.title, "Eve's");
   });
 });
 
