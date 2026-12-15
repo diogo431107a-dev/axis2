@@ -1,6 +1,6 @@
 # Heimdall 2 changelog
 
-## Unreleased
+## 0.0.37 — 2026-12-15
 
 - **Heimdall 2 is now just Heimdall,** since Axis 1's Heimdall is gone. It answers at `heimdall.gansoazul.com.br`, and the old `heimdall2.` address leads there. Everyone stays signed in, and Bifrost keeps its order. The server command is now `sudo heimdall`.
 - **By hand**, once, instead of the installer: `sudo bash ~/rename-heimdall-valhalla.sh`. It moves Heimdall's and Valhalla's data, settings and keys to the new names, then installs every module. In development, rename `heimdall/data/heimdall2.db` to `heimdall.db`.

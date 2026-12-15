@@ -2,6 +2,14 @@
 
 Each module has its own changelog in its folder. This file lists the releases of Axis 2 as a whole, with every module's version at the time.
 
+## 0.0.111 — 2026-12-15
+
+- **Your data** in every module: everything you have there downloads as one JSON file, and comes back in by importing it, which replaces your data with the file after showing what would change. Althing, Angel Saga and Tyr only download. Yggdrasil's files and Valhalla's pictures come as a zip, deleted after 48 hours. Janus also reads and writes KeePassXC's CSV. The old backup buttons are gone. See each module's changelog.
+- **Heimdall 2 and Valhalla 2 are now Heimdall and Valhalla,** since Axis 1's are gone: `heimdall.gansoazul.com.br` and `valhalla.gansoazul.com.br`, and the old addresses lead there. Everyone stays signed in.
+- **By hand**, once, instead of the installer: `sudo bash ~/rename-heimdall-valhalla.sh`. It moves Heimdall's and Valhalla's data, settings and keys to the new names, removes the old ones, then installs every module.
+- Shared parts: the new package `@axis2/data-exchange`; `@axis2/heimdall2-client` is now `@axis2/heimdall-client`; the installer writes `HEIMDALL_INTERNAL_URL` and `HEIMDALL_PUBLIC_URL`.
+- Modules: Heimdall 0.0.37, Atman 0.0.13, Angel Saga 0.0.5, Loggbok 0.0.6, Vinr 0.0.5, Chronos 0.0.6, Yggdrasil 0.0.8, Janus 0.0.6, Papyrus 0.0.5, Valkyrie 0.0.7, Mimir 0.0.5, Urd 0.0.5, Every Man is a Star 0.0.5, Fafnir Personal Finances 0.0.5, Tyr 0.0.5, Althing 0.0.5, Valhalla 0.0.5.
+
 ## 0.0.85 — 2026-12-14
 
 - **Valhalla 2** joins Axis 2 from Axis 1 (0.0.71), in the Tier 3 plan: the same companions, signing in with Heimdall 2. It starts with no companions; its Axis 1 version is switched off and its address opens the new one. Its API keys move to `/etc/axis2`. See Valhalla 2's changelog.

@@ -1,6 +1,6 @@
 {
   "name": "valkyrie",
-  "version": "0.0.2",
+  "version": "0.0.7",
   "private": true,
   "description": "Valkyrie — kanban boards for every signed-in user",
   "type": "module",

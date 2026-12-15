@@ -2,7 +2,7 @@
 
 What changed in Yggdrasil, newest first. Each version is tagged in git as `yggdrasil-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
-## Unreleased
+## 0.0.8 — 2026-12-15
 
 - **Heimdall 2 is now called Heimdall.** Links to your account and to sign in go to `heimdall.gansoazul.com.br`.
 - **Your data**, in the sidebar, is now the one place to get your outline in and out, each format's export and import side by side: JSON, OPML (plus text and Markdown, export only), and a zip of your files. The sidebar's **Import OPML…** and **Export…** have moved there; a bullet's own **Export…** stays in its menu.

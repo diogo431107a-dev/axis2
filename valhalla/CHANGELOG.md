@@ -2,7 +2,7 @@
 
 What changed in Valhalla 2, newest first. Each version is tagged in git as `valhalla2-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
-## Unreleased
+## 0.0.5 — 2026-12-15
 
 - **Valhalla 2 is now just Valhalla,** since Axis 1's Valhalla is gone. It answers at `valhalla.gansoazul.com.br`, and the old `valhalla2.` address leads there. Companions, chats, memory and pictures stay as they are. Files from **Your data** exported before the rename still import. The read-aloud switch starts on again once.
 - **By hand**, once: `sudo bash ~/rename-heimdall-valhalla.sh` (see Heimdall's changelog). In development, rename `valhalla/data/valhalla2.db` to `valhalla.db`.

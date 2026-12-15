@@ -1,6 +1,6 @@
 # Chronos changelog
 
-## Unreleased
+## 0.0.6 — 2026-12-15
 
 - **Heimdall 2 is now called Heimdall.** Links to your account and to sign in go to `heimdall.gansoazul.com.br`.
 - **Your data replaces Backup.** The sidebar's **Backup** is now **Your data…**, the one place to get your calendars in and out. **Download** saves every calendar and event, and your settings, as one JSON file in which everything has its id. You can change that file with any tool and **import** it back: you first see how many calendars and events would be added, changed and deleted, then **Replace my data** makes your calendars exactly what the file says. The `.ics` import has moved there from the sidebar, next to an **Export .ics** for each calendar (a calendar's pencil still has both).

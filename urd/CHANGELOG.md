@@ -2,7 +2,7 @@
 
 What changed in Urd, newest first. Each version is tagged in git as `urd-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
-## Unreleased
+## 0.0.5 — 2026-12-15
 
 - **Heimdall 2 is now called Heimdall.** Links to your account and to sign in go to `heimdall.gansoazul.com.br`.
 - **Your data.** A new database button in the header opens **Your data**. **Download** saves every project and session as one JSON file in which each has its id. You can change that file with any tool and **import** it back: you first see how many projects and sessions would be added, changed and deleted, then **Replace my data** makes Urd exactly what the file says.

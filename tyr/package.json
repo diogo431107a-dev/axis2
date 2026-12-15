@@ -1,6 +1,6 @@
 {
   "name": "tyr",
-  "version": "0.0.2",
+  "version": "0.0.5",
   "private": true,
   "description": "Tyr \u2014 a dossier of people: what was said, when, and where",
   "type": "module",

@@ -2,7 +2,7 @@
 
 What changed in Mimir, newest first. Each version is tagged in git as `mimir-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
-## Unreleased
+## 0.0.5 — 2026-12-15
 
 - **Heimdall 2 is now called Heimdall.** Links to your account and to sign in go to `heimdall.gansoazul.com.br`.
 - **Your data replaces Backup.** The sidebar's **Backup** is now **Your data…**, the one place to get your maps in and out. **Download** saves every map as one JSON file in which maps, nodes and arrows have their ids. You can change that file with any tool and **import** it back: you first see how many maps, nodes and arrows would be added, changed and deleted, then **Replace my data** makes your maps exactly what the file says. Nodes the file leaves out are deleted as when you delete them in a map; maps it leaves out are deleted.

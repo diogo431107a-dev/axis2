@@ -2,7 +2,7 @@
 
 What changed in Fafnir, newest first. Each version is tagged in git as `fafnir-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
-## Unreleased
+## 0.0.5 — 2026-12-15
 
 - **Heimdall 2 is now called Heimdall.** Links to your account and to sign in go to `heimdall.gansoazul.com.br`.
 - **Your data.** **Your data…**, in the sidebar, downloads your books as one JSON file and imports such a file back in their place, so you can correct them with another tool and bring them back. Before anything changes it shows how many accounts, categories, entries and budgets would be added, changed and deleted, and asks you to confirm. Anything the file leaves out is deleted. Entries are saved by the same rules as the forms, so their dollars stay as they were unless you change the date, the amount or the dollars, and every change is kept in the history. The spreadsheet (CSV) download moved there from the Accounts page.

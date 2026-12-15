@@ -1,6 +1,6 @@
 # Vinr changelog
 
-## Unreleased
+## 0.0.5 — 2026-12-15
 
 - **Heimdall 2 is now called Heimdall.** Links to your account and to sign in go to `heimdall.gansoazul.com.br`.
 - **Your data replaces Export and import.** The sidebar's **Export and import** is now **Your data…**, the one place to get your contacts in and out. **Download** saves every contact, group and setting as one JSON file in which everything has its id. You can change that file with any tool and **import** it back: you first see how many contacts and groups would be added, changed and deleted, then **Replace my data** makes your contacts exactly what the file says. Contacts the file leaves out go to the recycle bin. vCard export and import sit next to it, and work as before: importing vCard still only adds and fills in.

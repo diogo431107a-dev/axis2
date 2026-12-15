@@ -1,6 +1,6 @@
 # Atman changelog
 
-## Unreleased
+## 0.0.13 — 2026-12-15
 
 - **Heimdall 2 is now called Heimdall.** Links to your account and to sign in go to `heimdall.gansoazul.com.br`.
 - **Your data replaces Export / import.** The page is now called **Your data**, like in the other modules. **Download** and **Copy** save everything as one JSON file in which every workspace, item, project, agenda and reference entry has its id. You can change that file with any tool and **import** it back: you first see how many of each would be added, changed and deleted, then **Replace my data** makes Atman exactly what the file says. Files saved by the old Export, and by the Atman GTD artifact, still import. Importing can no longer be undone with Undo: download a copy first if you may want to go back.

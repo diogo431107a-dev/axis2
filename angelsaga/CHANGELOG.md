@@ -1,6 +1,6 @@
 # Angel Saga changelog
 
-## Unreleased
+## 0.0.5 — 2026-12-15
 
 - **Heimdall 2 is now called Heimdall.** Links to your account and to sign in go to `heimdall.gansoazul.com.br`.
 - **Your data.** The Account page can now download every hero you have played, with its record in the Hall of Fame and its saved game, as one JSON file. It can't be imported back: games are played, not written.

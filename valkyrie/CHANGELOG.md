@@ -2,7 +2,7 @@
 
 What changed in Valkyrie, newest first. Each version is tagged in git as `valkyrie-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
-## Unreleased
+## 0.0.7 — 2026-12-15
 
 - **Heimdall 2 is now called Heimdall.** Links to your account and to sign in go to `heimdall.gansoazul.com.br`.
 - **Your data replaces Backup.** The sidebar's **Backup** is now **Your data…**. **Download** saves every board, with its lists, labels, cards and checklists, as one JSON file in which everything has its id. You can change that file with any tool and **import** it back: you first see how much would be added, changed and deleted, then **Replace my data** makes your boards exactly what the file says: changed cards are overwritten and moved where the file puts them, cards without an id are added, and whatever the file leaves out is deleted. The count shows only real changes: deleting or adding one card doesn't count the cards after it as moved.

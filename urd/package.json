@@ -1,6 +1,6 @@
 {
   "name": "urd",
-  "version": "0.0.2",
+  "version": "0.0.5",
   "private": true,
   "description": "Urd — a time tracker that stays open all day, for every signed-in user",
   "type": "module",
