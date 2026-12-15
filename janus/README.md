@@ -60,7 +60,7 @@ The dialog shows the current code before you save, so you can check it against t
 
 **Generator.** Random passwords (8–64 characters from a–z, A–Z, 0–9 and symbols, optionally without look-alike characters) or passphrases of 3–20 words from the [EFF's long word list](https://www.eff.org/dice) (CC BY 3.0 US, Electronic Frontier Foundation), with the number of bits of randomness shown. It is in the sidebar, and in the editor next to the password.
 
-**Copying** a password, a code or a setup link clears it from the clipboard again after 30 seconds if Janus has the focus then, or else when you come back to Janus. Copying a username or URL doesn't.
+**Copying** a password, a code or a setup link clears it from the clipboard again after 90 seconds if Janus has the focus then, or else when you come back to Janus. Copying a username or URL doesn't.
 
 | Keys                      | Action                                           |
 | ------------------------- | ------------------------------------------------ |

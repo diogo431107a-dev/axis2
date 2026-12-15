@@ -2,6 +2,10 @@
 
 What changed in Janus, newest first. Each version is tagged in git as `janus-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
+## Unreleased
+
+- **More time to paste.** A copied password, code or setup link now stays on the clipboard for 90 seconds before Janus clears it (it was 30).
+
 ## 0.0.8 — 2026-12-15
 
 - **Longer passphrases.** The generator now makes passphrases of up to 20 words (it stopped at 10).
