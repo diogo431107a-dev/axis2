@@ -13,6 +13,8 @@ export default defineConfig({
     // dist/server holds the compiled API; Caddy serves only this folder.
     outDir: "dist/web",
     emptyOutDir: true,
+    // Two pages: the game, and the card studio for admins.
+    rollupOptions: { input: { game: "index.html", studio: "studio.html" } },
   },
   server: {
     // Same host as Heimdall's dev server (127.0.0.1:4000): cookies ignore the port,

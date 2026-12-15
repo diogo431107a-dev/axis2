@@ -5,9 +5,13 @@ import { dataRoutes } from "@axis2/data-exchange/server";
 import { heimdallAuth, type HeimdallOptions } from "@axis2/heimdall-client/server";
 import { GameError, readGame } from "../shared/save.ts";
 import { StoreError, type Store } from "./store.ts";
+import { studioRoutes } from "./studio-routes.ts";
+import type { Studio } from "./studio.ts";
 
 export interface AppOptions {
   store: Store;
+  /** The card studio, for admins. */
+  studio: Studio;
   /** Overrides for the Heimdall client, e.g. a stand-in's address in tests. */
   heimdall?: HeimdallOptions;
 }
@@ -15,7 +19,7 @@ export interface AppOptions {
 /** A picture sent as base64 in JSON is about a third larger than the picture. */
 const ART_BODY = "30mb";
 
-export function createApp({ store, heimdall }: AppOptions): express.Express {
+export function createApp({ store, studio, heimdall }: AppOptions): express.Express {
   const auth = heimdallAuth({ module: "jormungandr", ...heimdall });
   const app = express();
   app.disable("x-powered-by");
@@ -34,6 +38,7 @@ export function createApp({ store, heimdall }: AppOptions): express.Express {
   // Bodies are read only once the user is known. A picture is the largest thing sent.
   app.use("/api/art", express.json({ limit: ART_BODY }));
   app.use("/api/data", express.json({ limit: "8mb" }));
+  app.use("/api/studio/set", express.json({ limit: "8mb" }));
   app.use("/api", express.json({ limit: "2mb" }));
 
   /** Heimdall's id for whoever is signed in. Never shown. */
@@ -141,6 +146,9 @@ export function createApp({ store, heimdall }: AppOptions): express.Express {
       importData: (id, file, preview) => store.importData(id, file, preview),
     }),
   );
+
+  // The card studio, for admins.
+  app.use("/api/studio", studioRoutes(studio, isAdmin));
 
   app.use("/api", (_req, res) => {
     res.status(404).json({ error: "Not found" });

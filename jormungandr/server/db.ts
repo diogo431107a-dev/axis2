@@ -1,5 +1,6 @@
-// Jörmungandr's database: the cards, their pictures, every player's game, and a few values of its
-// own. One SQLite file; the pictures themselves are files beside it, in art/.
+// Jörmungandr's database: the cards, their pictures and prompts, every player's game, and a few
+// values of its own. One SQLite file; the pictures themselves are files beside it, in art/ and
+// (the studio's takes) takes/.
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -9,6 +10,7 @@ import { dirname, join } from "node:path";
 export const STATE_DIR = process.env.STATE_DIRECTORY ?? "data";
 export const DB_FILE = join(STATE_DIR, "jormungandr.db");
 export const ART_DIR = join(STATE_DIR, "art");
+export const TAKES_DIR = join(STATE_DIR, "takes");
 
 // Each entry upgrades the schema by one version; PRAGMA user_version records how far we got.
 // Add new steps to the end, never edit old ones.
@@ -47,6 +49,38 @@ const migrations: ((db: DatabaseSync) => void)[] = [
         key   TEXT PRIMARY KEY,
         value TEXT NOT NULL
       );
+    `);
+  },
+  // v2: the card studio. Each card stage's prompt, and the takes: pictures asked of CivitAI, kept
+  // in takes/ until one is made the card's picture or they are thrown away. The studio's settings
+  // are a value in meta.
+  (db) => {
+    db.exec(`
+      CREATE TABLE prompts (
+        card_id    TEXT NOT NULL REFERENCES cards (id),
+        stage      INTEGER NOT NULL CHECK (stage BETWEEN 0 AND 2),
+        title      TEXT NOT NULL,
+        note       TEXT NOT NULL,
+        prompt     TEXT NOT NULL,
+        negative   TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (card_id, stage)
+      );
+
+      CREATE TABLE takes (
+        id          INTEGER PRIMARY KEY,
+        card_id     TEXT NOT NULL REFERENCES cards (id),
+        stage       INTEGER NOT NULL CHECK (stage BETWEEN 0 AND 2),
+        status      TEXT NOT NULL CHECK (status IN ('working', 'done', 'failed')),
+        job         TEXT NOT NULL,  -- the PictureJob as JSON: prompt, checkpoint, settings, seed
+        workflow    TEXT,           -- CivitAI's id for it, once submitted
+        file        TEXT,           -- its name in takes/, once done
+        error       TEXT,
+        created_at  TEXT NOT NULL,
+        finished_at TEXT,
+        used_at     TEXT            -- when it was made the card's picture
+      );
+      CREATE INDEX takes_by_card ON takes (card_id, stage);
     `);
   },
 ];

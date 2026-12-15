@@ -14,6 +14,7 @@ import { createApp } from "./app.ts";
 import { openDatabase } from "./db.ts";
 import { STARTER_CARDS } from "./starter.ts";
 import { createStore, type Store } from "./store.ts";
+import { createStudio } from "./studio.ts";
 
 // The stand-in Heimdall: the cookie heimdall2_sid=<username> signs that user in. "fay" is on a
 // plan without Jörmungandr, "root" is an admin, "bob" has been deleted.
@@ -63,7 +64,10 @@ before(async () => {
   db = openDatabase(":memory:");
   store = createStore(db, artDir);
   store.seedIfEmpty(STARTER_CARDS);
-  server = createServer(createApp({ store, heimdall: { internalUrl: hUrl, publicUrl: "https://heimdall.test" } }));
+  const studio = createStudio({ db, store, takesFolder: join(artDir, "takes"), civitai: null });
+  server = createServer(
+    createApp({ store, studio, heimdall: { internalUrl: hUrl, publicUrl: "https://heimdall.test" } }),
+  );
   base = await listen(server);
 });
 

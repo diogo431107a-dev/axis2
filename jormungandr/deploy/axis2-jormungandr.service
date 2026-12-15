@@ -21,8 +21,14 @@ UMask=0077
 EnvironmentFile=/etc/axis2/suite.env
 EnvironmentFile=/etc/axis2/jormungandr.env
 Environment=NODE_ENV=production
-# After this long with no visits it stops, freeing its memory, until the next visit.
+# After this long with no visits it stops, freeing its memory, until the next visit (never while
+# the card studio waits for a picture).
 Environment=IDLE_MINUTES=60
+# The CivitAI API key, with which the card studio makes the cards' pictures. Put there by hand
+# before installing (see the README's Configuration): one line, root-only. It may be an empty
+# file: the studio then makes no pictures. systemd refuses to start the service while it is
+# missing, so the game is down until it exists.
+LoadCredential=civitai-api-key:/etc/axis2/jormungandr-civitai.key
 ExecStart=/usr/bin/node /opt/axis2/jormungandr/dist/server/index.js
 # A clean stop when idle is not a failure: it stays stopped, and the socket starts it again.
 Restart=on-failure
