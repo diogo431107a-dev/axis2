@@ -1,5 +1,5 @@
 // Heimdall's database: users, their sessions, the links sent by email, the feed of deleted
-// users for the modules, Bifrost's counts, the record of admin actions, and Draupnir's payments.
+// users for the modules, Bifrost's counts and favorites, the record of admin actions, and Draupnir's payments.
 //
 // One SQLite file in the default rollback-journal mode (no WAL), so a backup is that one file.
 // Every time is a Unix time in milliseconds (INTEGER), compared as numbers.
@@ -134,6 +134,16 @@ const migrations: ((db: DatabaseSync) => void)[] = [
   // v7: Valhalla 2 is renamed Valhalla, so Bifrost's counts move to its new key.
   (db) => {
     db.exec("UPDATE app_visits SET module = 'valhalla' WHERE module = 'valhalla2'");
+  },
+  // v8: the modules each user marked as a favorite in Bifrost, listed before the others.
+  (db) => {
+    db.exec(`
+      CREATE TABLE app_favorites (
+        user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        module  TEXT NOT NULL,
+        PRIMARY KEY (user_id, module)
+      );
+    `);
   },
 ];
 

@@ -589,6 +589,26 @@ describe("Bifrost and plans", () => {
     assert.equal((await b.get("/bifrost/go/secret")).status, 404);
   });
 
+  test("favorites come first in Bifrost, and only modules the user may see can be marked", async () => {
+    await t.makeUser("sif", PASSWORD, "2");
+    const b = t.browser();
+    await b.signIn("sif", PASSWORD);
+    await b.get("/bifrost/go/editor");
+    const order = async () =>
+      [...(await b.get("/bifrost")).text.matchAll(/href="\/bifrost\/go\/([a-z]+)"/g)].map((m) => m[1]);
+    assert.deepEqual(await order(), ["editor", "studio"], "the one opened most first");
+    const csrf = await b.csrf("/bifrost");
+    const r = await b.post("/bifrost/favorite", { csrf, module: "studio", on: "1" });
+    assert.equal(r.status, 303);
+    assert.equal(r.location, "/bifrost#app-studio");
+    assert.deepEqual(await order(), ["studio", "editor"], "the favorite first");
+    assert.match((await b.get("/bifrost")).text, /aria-pressed="true"[^>]*>\s*★/);
+    await b.post("/bifrost/favorite", { csrf, module: "studio", on: "0" });
+    assert.deepEqual(await order(), ["editor", "studio"], "no longer a favorite");
+    assert.equal((await b.post("/bifrost/favorite", { csrf, module: "secret", on: "1" })).status, 404);
+    assert.equal((await b.post("/bifrost/favorite", { csrf: "wrong", module: "editor", on: "1" })).status, 403);
+  });
+
   test("Bifrost and the plans have the snowy plains look, Christmassy in December", async () => {
     const local = await startApp();
     try {

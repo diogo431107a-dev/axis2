@@ -1,5 +1,9 @@
 # Heimdall 2 changelog
 
+## Unreleased
+
+- **Favorites in Bifrost.** Each module you can open has a star (☆) in its corner. Click it to make that module a favorite (★): favorites come first in Bifrost, so the important ones you seldom open are easy to find. The rest follow, the ones you open most first. Click the star again to take it off. Each person's favorites are their own.
+
 ## 0.0.45 — 2026-12-15
 
 - **Atman can tell who mailed it.** Atman, which now turns mail sent to `gtd@gansoazul.com.br` into Inbox items, asks Heimdall which account has the sender's address and whether its plan includes Atman. Only modules on the server itself can ask, and Atman keeps your id, never the address.
