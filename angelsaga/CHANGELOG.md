@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Dates the suite's way.** Dates in the camp log and the check-in and tithe histories read `2026-11-14` (with the day, `2026-11-14 Sat`), whatever language your browser is set to.
+- **Dates the suite's way.** Dates in the camp log and the check-in and tithe histories read `2026-11-14` (with the day of the week, the ISO way: `2026-11-14 W46-6 Sat`, week 46, day 6, Monday being 1), whatever language your browser is set to.
 
 ## 0.0.5 — 2026-12-15
 
