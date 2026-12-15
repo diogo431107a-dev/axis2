@@ -2,6 +2,11 @@
 
 Each module has its own changelog in its folder. This file lists the releases of Axis 2 as a whole, with every module's version at the time.
 
+## 0.0.119 — 2026-12-15
+
+- **Janus:** a copied password, code or setup link stays on the clipboard for 90 seconds before it is cleared (it was 30). See Janus's changelog.
+- Modules: Heimdall 0.0.37, Atman 0.0.13, Angel Saga 0.0.5, Loggbok 0.0.8, Vinr 0.0.5, Chronos 0.0.6, Yggdrasil 0.0.8, Janus 0.0.10, Papyrus 0.0.5, Valkyrie 0.0.7, Mimir 0.0.5, Urd 0.0.5, Every Man is a Star 0.0.5, Fafnir Personal Finances 0.0.5, Tyr 0.0.5, Althing 0.0.5, Valhalla 0.0.5.
+
 ## 0.0.117 — 2026-12-15
 
 - **Janus:** the password generator makes passphrases of up to 20 words (it stopped at 10). See Janus's changelog.

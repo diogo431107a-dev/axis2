@@ -2,7 +2,7 @@
 
 What changed in Janus, newest first. Each version is tagged in git as `janus-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
-## Unreleased
+## 0.0.10 — 2026-12-15
 
 - **More time to paste.** A copied password, code or setup link now stays on the clipboard for 90 seconds before Janus clears it (it was 30).
 
