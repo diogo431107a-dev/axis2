@@ -15,6 +15,7 @@ import { KIND_NAMES, localDate, parseAmount } from "../format.ts";
 import { Dialog } from "../ui/Dialog.tsx";
 import { Dollars, ReadAs } from "./Dollars.tsx";
 import { typedUsd, useTypedDollars } from "./typed.ts";
+import { DateField } from "./DateField.tsx";
 
 const KIND_HINTS: Record<MoneyKind, string> = {
   cash: "Money in your wallet.",
@@ -186,7 +187,7 @@ export function AccountDialog({
               </label>
               <label className="field">
                 <span>On what day?</span>
-                <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+                <DateField value={date} onChange={setDate} />
               </label>
             </div>
             {starting !== 0 && (

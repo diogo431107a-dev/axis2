@@ -6,6 +6,7 @@ import { Dialog } from "../ui/Dialog.tsx";
 import { AmountInput } from "./AmountInput.tsx";
 import { Dollars } from "./Dollars.tsx";
 import { typedUsd, useTypedDollars } from "./typed.ts";
+import { DateField } from "./DateField.tsx";
 
 /** A new value for something the user owns, recorded as the difference. */
 export function ValueDialog({
@@ -61,7 +62,7 @@ export function ValueDialog({
           </label>
           <label className="field">
             <span>On what day?</span>
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <DateField value={date} onChange={setDate} />
           </label>
         </div>
         {difference !== null && difference !== 0 && (

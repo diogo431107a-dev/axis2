@@ -2,6 +2,10 @@
 
 What changed in Fafnir, newest first. Each version is tagged in git as `fafnir-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
+## Unreleased
+
+- **Dates the suite's way.** Dates read `2026-01-01` and months `2026-12` everywhere, including the chart and the spending table (`2026-01` at the start of each year, then `02`, `03`…), whatever language your browser is set to. Every date field is typed as `2026-10-13` (`20261013` works too) or picked from a small month, Monday first, by its calendar button, instead of the browser's own date picker.
+
 ## 0.0.5 — 2026-12-15
 
 - **Heimdall 2 is now called Heimdall.** Links to your account and to sign in go to `heimdall.gansoazul.com.br`.

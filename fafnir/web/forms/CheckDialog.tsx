@@ -5,6 +5,7 @@ import { localDate, money, parseAmount } from "../format.ts";
 import { Dialog } from "../ui/Dialog.tsx";
 import { Dollars, ReadAs } from "./Dollars.tsx";
 import { typedUsd, useTypedDollars } from "./typed.ts";
+import { DateField } from "./DateField.tsx";
 
 /** Check balance: compares what the bank shows with what is recorded, and adds any difference. */
 export function CheckDialog({
@@ -89,7 +90,7 @@ export function CheckDialog({
           </label>
           <label className="field">
             <span>On what day?</span>
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <DateField value={date} onChange={setDate} />
           </label>
         </div>
         {typed.typing && (

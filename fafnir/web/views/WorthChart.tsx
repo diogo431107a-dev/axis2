@@ -5,7 +5,6 @@ import { PART_NAMES, money, showMonth } from "../format.ts";
 const HEIGHT = 260;
 const MARGIN = { top: 14, right: 16, bottom: 28, left: 58 };
 const GAP = 2;
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** Whole dollars, compact from a thousand up, for the axis. */
 function axisMoney(cents: number): string {
@@ -151,8 +150,7 @@ export function WorthChart({ points }: { points: WorthPoint[] }) {
               {bars}
               {(i % every === 0 || i === points.length - 1) && (
                 <text className="tick" x={centre(i)} y={HEIGHT - 8} textAnchor="middle">
-                  {MONTHS[Number(p.month.slice(5)) - 1]}
-                  {p.month.endsWith("-01") || i === 0 ? ` ${p.month.slice(2, 4)}` : ""}
+                  {p.month.endsWith("-01") || i === 0 ? p.month : p.month.slice(5)}
                 </text>
               )}
             </g>

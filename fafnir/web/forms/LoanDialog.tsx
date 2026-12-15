@@ -14,6 +14,7 @@ import { Dialog } from "../ui/Dialog.tsx";
 import { AmountInput } from "./AmountInput.tsx";
 import { Dollars } from "./Dollars.tsx";
 import { typedUsd, useTypedDollars } from "./typed.ts";
+import { DateField } from "./DateField.tsx";
 
 /** Adds a loan: new money through one of the user's accounts, or an older one with what's left of it. */
 export function LoanDialog({ book, onClose, onSaved }: { book: Book; onClose: () => void; onSaved: () => void }) {
@@ -198,7 +199,7 @@ export function LoanDialog({ book, onClose, onSaved }: { book: Book; onClose: ()
         <div className="two">
           <label className="field">
             <span>{asOlder ? "As of which day?" : "Date"}</span>
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <DateField value={date} onChange={setDate} />
           </label>
           {!asOlder && (
             <label className="field">

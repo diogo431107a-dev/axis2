@@ -6,22 +6,6 @@ import type { Currency, IsoDate, MoneyKind, WorthPart } from "../shared/protocol
 /** Whether an account's balance below zero is what the user owes on it, rather than an overdraft. */
 export const holdsDebt = (account: { kind: MoneyKind }) => account.kind === "card" || account.kind === "borrowed";
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const LONG_MONTHS = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
-
 export function plainAmount(amount: number, currency: Currency = "USD"): string {
   return amountDigits(amount, currency, true);
 }
@@ -75,13 +59,14 @@ export function localDate(date: Date = new Date()): IsoDate {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-export function showDate(date: IsoDate): string {
-  return `${MONTHS[Number(date.slice(5, 7)) - 1]} ${Number(date.slice(8, 10))}, ${date.slice(0, 4)}`;
-}
+// Dates the suite's way, whatever the browser's language: days as YYYY-MM-DD and months as YYYY-MM,
+// just as they are kept. These two say where a date is shown, should that ever change.
 
-export function showMonth(month: string): string {
-  return `${LONG_MONTHS[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
-}
+/** "2026-01-01" */
+export const showDate = (date: IsoDate): string => date;
+
+/** "2026-12" */
+export const showMonth = (month: string): string => month;
 
 export function addMonths(month: string, count: number): string {
   const index = Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1 + count;

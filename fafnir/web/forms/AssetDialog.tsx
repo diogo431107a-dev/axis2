@@ -7,6 +7,7 @@ import { Dialog } from "../ui/Dialog.tsx";
 import { AmountInput } from "./AmountInput.tsx";
 import { Dollars } from "./Dollars.tsx";
 import { typedUsd, useTypedDollars } from "./typed.ts";
+import { DateField } from "./DateField.tsx";
 
 /** Adds something the user owns: bought now through an account or a loan, or already theirs. */
 export function AssetDialog({ book, onClose, onSaved }: { book: Book; onClose: () => void; onSaved: () => void }) {
@@ -147,7 +148,7 @@ export function AssetDialog({ book, onClose, onSaved }: { book: Book; onClose: (
         <div className="two">
           <label className="field">
             <span>{alreadyOwned ? "As of which day?" : "Date"}</span>
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <DateField value={date} onChange={setDate} />
           </label>
           {!alreadyOwned && (
             <label className="field">

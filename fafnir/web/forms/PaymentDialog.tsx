@@ -14,6 +14,7 @@ import { AmountInput } from "./AmountInput.tsx";
 import { DeleteEntry } from "./DeleteEntry.tsx";
 import { Dollars } from "./Dollars.tsx";
 import { typedUsd, useTypedDollars } from "./typed.ts";
+import { DateField } from "./DateField.tsx";
 
 /** Records a payment on a loan, or changes one: a total, and how much of it was interest. */
 export function PaymentDialog({
@@ -172,7 +173,7 @@ export function PaymentDialog({
         <div className="two">
           <label className="field">
             <span>Date</span>
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <DateField value={date} onChange={setDate} />
           </label>
           <label className="field">
             <span>Note (optional)</span>
