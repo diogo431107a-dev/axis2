@@ -68,16 +68,14 @@ export function YourDataDialog({ calendars, onImportIcs, onExportIcs, onError, o
     <Dialog title={WORDS.title} onClose={onClose} canClose={() => !busy}>
       <div className="space-y-5 text-sm">
         <section className="space-y-2">
-          <h3 className="font-medium text-gray-800">Everything, as JSON</h3>
-          <p className="text-stone-500">
-            {WORDS.exportText} {WORDS.importText("Chronos")}
-          </p>
+          <h3 className="font-medium text-gray-800">{WORDS.jsonHeading}</h3>
+          <p className="text-stone-500">{WORDS.jsonText("Chronos")}</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" className={primaryButton} disabled={busy} onClick={() => void run(downloadData)}>
               <Download className="h-4 w-4" aria-hidden /> Download
             </button>
             <label className={`${secondaryButton} cursor-pointer`}>
-              <Upload className="h-4 w-4" aria-hidden /> Import…
+              <Upload className="h-4 w-4" aria-hidden /> {WORDS.importButton}
               <input
                 type="file"
                 accept=".json,application/json"
