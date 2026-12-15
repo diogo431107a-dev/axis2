@@ -188,6 +188,19 @@ if [[ $MODULE == heimdall || $MODULE == hermod ]]; then
   fi
 fi
 
+# Atman's mailbox password, for reading gtd@ (capture by email): put there by hand, never
+# replaced. An empty one stands in until then, and mail to gtd@ waits in the mailbox meanwhile.
+IMAP_FILE=$CONF_DIR/atman-imap.password
+if [[ $MODULE == atman ]]; then
+  [[ -e $IMAP_FILE ]] || (umask 077 && : >"$IMAP_FILE")
+  chown root:root "$IMAP_FILE"
+  chmod 600 "$IMAP_FILE"
+  if [[ -z $LOCAL_MODE && ! -s $IMAP_FILE ]]; then
+    echo "    Note: $IMAP_FILE is empty, so Atman doesn't read mail sent to gtd@ yet."
+    echo "    See \"Capture by email\" in Atman's README."
+  fi
+fi
+
 # Heimdall's PayPal settings for Draupnir (mode, client_id, client_secret): put there by hand,
 # never replaced. An empty one stands in until then, and payments stay off meanwhile.
 PAYPAL_FILE=$CONF_DIR/heimdall-paypal.secret

@@ -45,6 +45,8 @@ A module that encrypts its data with a key of the server's (its unit has `LoadCr
 
 A module that sends mail (Heimdall, Hermod) signs in to the mail server's submission port as its own mailbox, with the password in `/etc/axis2/<module>-smtp.password` (root only, handed to the service by systemd). The installer makes the file empty if it is missing and never replaces it; the owner puts the password in by hand. Until then Heimdall writes its mail to the journal and Hermod keeps its letters waiting. On `localhost` or a bare IP address both write their mail to the journal.
 
+Atman reads the mailbox `gtd@` (capture by email) over IMAP, with that mailbox's password in `/etc/axis2/atman-imap.password`, kept the same way: made empty if missing, root only, never replaced, put in by hand. Until then mail to `gtd@` waits in its mailbox.
+
 ## Adding a module
 
 1. Give it a line in `deploy/modules.conf` (the next free `port` and `local_port`, its `host` and its `tier`) and in `pnpm-workspace.yaml`.
