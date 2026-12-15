@@ -2,9 +2,10 @@
 
 Each module has its own changelog in its folder. This file lists the releases of Axis 2 as a whole, with every module's version at the time.
 
-## Unreleased
+## 0.0.161 — 2026-12-15
 
 - **Key backup.** The keys and passwords the nightly backup leaves out (`janus.key`, Valhalla's API keys, PayPal's secret, the mail passwords, and the backup's own password and pCloud token) now have a backup of their own in pCloud. It is encrypted with a passphrase only you know, which the server never stores. `keys.sh save` makes one, `keys.sh restore` opens one, and any computer with gpg can open it too. The nightly backup's mail now reminds you when a key has changed since your last key backup, and its subject says "needs attention". See README, "Backups", "Keys". **By hand**, once: `sudo bash deploy/backup/install.sh`, then `sudo /opt/axis2/backup/keys.sh save`, and keep the passphrase in KeePassXC and on paper. Until then, every nightly mail reminds you.
+- Modules: Heimdall 0.0.47, Atman 0.0.19, Angel Saga 0.0.8, Loggbok 0.0.10, Vinr 0.0.8, Chronos 0.0.8, Yggdrasil 0.0.11, Janus 0.0.12, Papyrus 0.0.9, Valkyrie 0.0.7, Mimir 0.0.5, Urd 0.0.8, Every Man is a Star 0.0.5, Fafnir Personal Finances 0.0.8, Tyr 0.0.5, Althing 0.0.5, Valhalla 0.0.7, Hermod 0.0.4.
 
 ## 0.0.159 — 2026-12-15
 
