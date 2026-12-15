@@ -1,7 +1,9 @@
 import { randomBytes } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
-import type { EntrySummary, ExportFile } from "../shared/protocol.ts";
+import type { EntrySummary } from "../shared/protocol.ts";
+import { KEEPASS_COLUMNS, parseCsv, readKeepassCsv, toKeepassCsv } from "./csv.ts";
+import { createDataExchange } from "./data.ts";
 import { openDatabase } from "./db.ts";
 import { parseKey } from "./keys.ts";
 import { OpenError, createSealer } from "./seal.ts";
@@ -264,7 +266,20 @@ describe("vault", () => {
     });
   });
 
-  describe("export and import", () => {
+  describe("your data", () => {
+    let data: ReturnType<typeof createDataExchange>;
+    beforeEach(() => {
+      data = createDataExchange(db, createSealer(key));
+    });
+    const exported = (owner = "alice") => structuredClone(data.exportData(owner));
+    const apply = (file: unknown, owner = "alice", preview = false) => data.importData(owner, file, preview).summary;
+    const titles = (owner = "alice") =>
+      vault
+        .load(owner)
+        .entries.filter((e) => !e.deletedAt)
+        .map((e) => e.title)
+        .sort();
+
     function fill(owner: string) {
       const work = vault.createGroup(owner, { name: "Work", parentId: null });
       const servers = vault.createGroup(owner, { name: "Servers", parentId: work.id });
@@ -272,48 +287,141 @@ describe("vault", () => {
       newEntry(owner, { groupId: servers.id, title: "db", totp: `otpauth://totp/Acme:me?secret=${SECRET}` });
       newEntry(owner, { title: "top" });
       vault.deleteEntry(owner, newEntry(owner, { title: "binned" }).id);
+      return { work, servers };
     }
 
-    it("exports groups by path and entries in plain text, without the bin", () => {
+    it("exports groups nested with their entries, in plain text, without the bin; the same file changes nothing", () => {
       fill("alice");
-      const file = vault.exportAll("alice");
-      expect(file).toMatchObject({ format: "janus", version: 1 });
-      expect(file.groups).toEqual(expect.arrayContaining([["Work"], ["Work", "Servers"], ["Empty"]]));
-      expect(file.entries.map((e) => [e.group, e.title, e.password])).toEqual(
-        expect.arrayContaining([
-          [["Work", "Servers"], "db", "hunter2"],
-          [[], "top", "hunter2"],
-        ]),
-      );
-      expect(file.entries).toHaveLength(2);
-      expect(file.entries.find((e) => e.title === "db")!.totp).toContain(SECRET);
+      const file = exported();
+      expect(file).toMatchObject({ format: "janus", version: 2, entries: [{ title: "top", password: "hunter2" }] });
+      const work = file.groups.find((g) => g.name === "Work")!;
+      expect(work.groups[0]).toMatchObject({ name: "Servers", entries: [{ title: "db" }] });
+      expect(work.groups[0]!.entries[0]!.totp).toContain(SECRET);
+      expect(apply(file)).toEqual({
+        groups: { added: 0, changed: 0, deleted: 0, unchanged: 3 },
+        entries: { added: 0, changed: 0, deleted: 0, unchanged: 2 },
+      });
     });
 
-    it("imports into another vault, and a second time adds nothing", () => {
-      fill("alice");
-      const file: ExportFile = JSON.parse(JSON.stringify(vault.exportAll("alice")));
-      expect(vault.importAll("bob", file)).toEqual({ groups: 3, entries: 2, skipped: 0 });
-      expect(vault.importAll("bob", file)).toEqual({ groups: 0, entries: 0, skipped: 2 });
-      const bob = vault.exportAll("bob");
-      expect(bob.groups).toEqual(expect.arrayContaining(file.groups));
-      expect(bob.entries.map(({ createdAt: _c, ...e }) => e)).toEqual(
-        expect.arrayContaining(file.entries.map(({ createdAt: _c, ...e }) => e)),
-      );
+    it("overwrites, moves, adds, bins and deletes as the file says; a preview changes nothing", () => {
+      const { servers } = fill("alice");
+      const file = exported();
+      const work = file.groups.find((g) => g.name === "Work")!;
+      const db_ = work.groups[0]!.entries[0]!;
+      db_.password = "correct horse";
+      db_.totp = null;
+      file.entries = [db_, { title: "new", password: "x" } as never]; // db moves to the top; "top" goes
+      work.groups = []; // Servers goes
+      file.groups = file.groups.filter((g) => g.name !== "Empty");
+      file.groups.push({ name: "Home", entries: [{ title: "wifi", password: "w" }], groups: [] } as never);
+
+      expect(apply(file, "alice", true)).toEqual({
+        groups: { added: 1, changed: 0, deleted: 2, unchanged: 1 },
+        entries: { added: 2, changed: 1, deleted: 1, unchanged: 0 },
+      });
+      expect(titles()).toEqual(["db", "top"]);
+
+      apply(file);
+      expect(titles()).toEqual(["db", "new", "wifi"]);
+      const v = vault.load("alice");
+      expect(v.groups.map((g) => g.name).sort()).toEqual(["Home", "Work"]);
+      expect(v.groups.some((g) => g.id === servers.id)).toBe(false);
+      const dbEntry = vault.getEntry("alice", db_.id);
+      expect(dbEntry).toMatchObject({ groupId: null, password: "correct horse", totp: null });
+      // "top" is in the recycle bin, and an older file brings it back.
+      expect(v.entries.find((e) => e.title === "top")!.deletedAt).not.toBeNull();
     });
 
-    it("merges into groups that already exist", () => {
-      vault.createGroup("bob", { name: "Work", parentId: null });
+    it("refuses a bad file whole, saying where, and someone else's ids", () => {
       fill("alice");
-      expect(vault.importAll("bob", vault.exportAll("alice")).groups).toBe(2);
-    });
-
-    it("refuses a bad file without writing anything", () => {
-      fill("alice");
-      const file = vault.exportAll("alice");
-      file.entries.push({ ...file.entries[0]!, totp: "otpauth://totp/x?secret=1" });
-      expect(refusal(() => vault.importAll("bob", file)).message).toMatch(/^Entry 3: .*base32/);
+      let file = exported();
+      file.entries[0]!.totp = "otpauth://totp/x?secret=1";
+      expect(() => apply(file)).toThrow(/^entries\[0\]\.totp: .*base32/i);
+      file = exported();
+      file.groups[0]!.name = " ";
+      expect(() => apply(file)).toThrow(/^groups\[0\]\.name: The group name is empty/);
+      expect(() => apply(exported(), "bob")).toThrow(/belongs to someone else/);
+      expect(() => apply({ format: "janus", version: 1, groups: [], entries: [] })).toThrow(/old backup/);
+      expect(titles()).toEqual(["db", "top"]);
       expect(vault.load("bob")).toEqual({ groups: [], entries: [] });
-      expect(refusal(() => vault.importAll("bob", { format: "keepass" })).status).toBe(400);
+    });
+
+    describe("KeePassXC CSV", () => {
+      const KEEPASS = [
+        '"Group","Title","Username","Password","URL","Notes","TOTP","Icon","Last Modified","Created"',
+        '"Passwords/Work/Servers","db","root","s3cr""et","https://db.example","line one\nline two","JBSWY3DPEHPK3PXP","0","2024-05-01T10:00:00Z","2024-01-01T09:00:00Z"',
+        '"Passwords","Mail","me","hunter2","","","","0","2024-05-01T10:00:00Z","2024-01-01T09:00:00Z"',
+        '"Passwords/Recycle Bin","old","x","y","","","","0","2024-05-01T10:00:00Z","2024-01-01T09:00:00Z"',
+        "",
+      ].join("\n");
+
+      it("writes KeePassXC's columns, every field quoted", () => {
+        fill("alice");
+        const csv = toKeepassCsv(data.exportData("alice"));
+        const rows = parseCsv(csv);
+        expect(rows[0]).toEqual([...KEEPASS_COLUMNS]);
+        expect(csv.split("\n")[0]).toBe(KEEPASS.split("\n")[0]);
+        expect(rows.find((r) => r[1] === "db")).toEqual([
+          "Root/Work/Servers",
+          "db",
+          "me",
+          "hunter2",
+          "",
+          "",
+          expect.stringContaining(SECRET),
+          "0",
+          expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/),
+          expect.stringMatching(/Z$/),
+        ]);
+        expect(rows.find((r) => r[1] === "top")![0]).toBe("Root");
+        expect(rows).toHaveLength(3);
+      });
+
+      it("reads KeePassXC's file: root name dropped, recycle bin skipped, quotes and line breaks kept", () => {
+        const entries = readKeepassCsv(KEEPASS, 100);
+        expect(entries.map((e) => [e.group, e.fields.title])).toEqual([
+          [["Work", "Servers"], "db"],
+          [[], "Mail"],
+        ]);
+        expect(entries[0]!.fields).toMatchObject({ password: 's3cr"et', notes: "line one\nline two" });
+        expect(entries[0]!.totp).toMatchObject({ secret: SECRET });
+        expect(entries[0]!.times.createdAt).toBe("2024-01-01T09:00:00.000Z");
+      });
+
+      it("adds only: a preview writes nothing, and the same file twice adds nothing", () => {
+        vault.createGroup("bob", { name: "Work", parentId: null });
+        const rows = readKeepassCsv(KEEPASS, 100);
+        expect(data.addEntries("bob", rows, true).summary.entries).toEqual({
+          added: 2,
+          changed: 0,
+          deleted: 0,
+          unchanged: 0,
+        });
+        expect(vault.load("bob").entries).toEqual([]);
+        expect(data.addEntries("bob", rows, false)).toEqual({
+          preview: false,
+          summary: {
+            groups: { added: 1, changed: 0, deleted: 0, unchanged: 0 },
+            entries: { added: 2, changed: 0, deleted: 0, unchanged: 0 },
+          },
+        });
+        expect(data.addEntries("bob", rows, false).summary.entries).toMatchObject({ added: 0, unchanged: 2 });
+      });
+
+      it("round-trips through its own CSV", () => {
+        fill("alice");
+        const back = readKeepassCsv(toKeepassCsv(data.exportData("alice")), 100);
+        data.addEntries("carol", back, false);
+        expect(titles("carol")).toEqual(["db", "top"]);
+        expect(data.addEntries("carol", back, false).summary.entries!.added).toBe(0);
+      });
+
+      it("refuses a bad row, saying which", () => {
+        const bad = KEEPASS.replace("JBSWY3DPEHPK3PXP", "not base32!");
+        expect(() => readKeepassCsv(bad, 100)).toThrow(/^row 2: /);
+        expect(() => readKeepassCsv('"a","b"\n"1","2"\n', 100)).toThrow(/^row 1: this isn't KeePassXC's CSV/);
+        expect(() => readKeepassCsv('"Title","Password"\n"x', 100)).toThrow(/never ends/);
+      });
     });
   });
 });

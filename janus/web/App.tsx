@@ -15,7 +15,7 @@ import { Generator } from "./generator/Generator.tsx";
 import { Dialog } from "./ui/Dialog.tsx";
 import { iconButton, primaryButton } from "./ui/buttons.ts";
 import { compareText, groupPaths, matches, openableUrl, searchWords } from "./util.ts";
-import { BackupDialog } from "./vault/BackupDialog.tsx";
+import { YourDataDialog } from "./vault/YourDataDialog.tsx";
 import { EntryEditor } from "./vault/EntryEditor.tsx";
 import { EntryList } from "./vault/EntryList.tsx";
 import { EntryView, type CopyKind } from "./vault/EntryView.tsx";
@@ -23,8 +23,7 @@ import { GroupDialog } from "./vault/GroupDialog.tsx";
 import { Sidebar, type View } from "./vault/Sidebar.tsx";
 import { createBody, draftOf, isDirty, newDraft, patchBody, type Draft } from "./vault/draft.ts";
 
-type DialogState =
-  { kind: "group"; group?: Group; parentId: string | null } | { kind: "generator" } | { kind: "backup" };
+type DialogState = { kind: "group"; group?: Group; parentId: string | null } | { kind: "generator" } | { kind: "data" };
 
 interface Notice {
   text: string;
@@ -417,9 +416,9 @@ export default function App() {
             setNavOpen(false);
             setDialog({ kind: "generator" });
           }}
-          onBackup={() => {
+          onYourData={() => {
             setNavOpen(false);
-            setDialog({ kind: "backup" });
+            setDialog({ kind: "data" });
           }}
         />
       </aside>
@@ -570,13 +569,7 @@ export default function App() {
           <Generator onCopy={(value) => copyValue("password", value)} />
         </Dialog>
       )}
-      {dialog?.kind === "backup" && (
-        <BackupDialog
-          onImported={() => loadVault().catch(handleError)}
-          onError={handleError}
-          onClose={() => setDialog(null)}
-        />
-      )}
+      {dialog?.kind === "data" && <YourDataDialog onError={handleError} onClose={() => setDialog(null)} />}
     </div>
   );
 }

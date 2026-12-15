@@ -1,6 +1,9 @@
 import express, { type ErrorRequestHandler } from "express";
 import { heimdall2Auth, watchDeletedUsers } from "@axis2/heimdall2-client/server";
-import { USER_HEADER, type ApiError } from "../shared/protocol.ts";
+import { dataFileName, dataRoutes, sendDataFileError, sendDownload } from "@axis2/data-exchange/server";
+import { LIMITS, USER_HEADER, type ApiError } from "../shared/protocol.ts";
+import { readKeepassCsv, toKeepassCsv } from "./csv.ts";
+import { createDataExchange } from "./data.ts";
 import { DB_FILE, openDatabase } from "./db.ts";
 import { KeyError, loadKey } from "./keys.ts";
 import { createSealer } from "./seal.ts";
@@ -14,16 +17,17 @@ console.log(`Vault database: ${DB_FILE}`);
 
 // Refuses to start if the key is missing, or isn't the one the database was made with. Those are
 // problems with the installation, not bugs: one line in the journal says what to do.
-function openVault(): VaultStore {
+function openVault(): { vault: VaultStore; data: ReturnType<typeof createDataExchange> } {
   try {
-    return createVault(db, createSealer(loadKey()));
+    const sealer = createSealer(loadKey());
+    return { vault: createVault(db, sealer), data: createDataExchange(db, sealer) };
   } catch (err) {
     if (!(err instanceof KeyError || err instanceof KeyMismatchError)) throw err;
     console.error(`Janus can't start: ${err.message}`);
     process.exit(1);
   }
 }
-const vault = openVault();
+const { vault, data } = openVault();
 
 // The vaults of users deleted from Heimdall 2 go for good: checked now and every hour. The last
 // deletion seen is saved with the vaults, so each one is handled once. VACUUM gives the space
@@ -56,7 +60,8 @@ app.get("/healthz", (_req, res) => {
   res.type("text/plain").set("Cache-Control", "no-store").send("ok");
 });
 
-// An import sends a whole vault at once.
+// A data file holds a whole vault; anything else is at most one entry.
+app.use(["/api/data", "/api/data.csv"], express.json({ limit: "64mb" }));
 app.use(express.json({ limit: "10mb" }));
 app.use("/api", auth.sameOriginWrites, auth.requireUser, (req, res, next) => {
   res.set("Cache-Control", "no-store");
@@ -117,12 +122,30 @@ app.get("/api/entries/:id/totp/uri", (req, res) => {
   res.json({ uri: vault.totpUri(owner(req), req.params.id) });
 });
 
-app.get("/api/export", (req, res) => {
-  const file = vault.exportAll(owner(req));
-  res.attachment(`janus-${file.exportedAt.slice(0, 10)}.json`).json(file);
+// Your data: the whole vault in plain text as one JSON file, and that file imported back in its
+// place.
+app.use(
+  dataRoutes({
+    module: "janus",
+    owner: (req) => auth.user(req).id,
+    exportData: (id) => data.exportData(id),
+    importData: (id, file, preview) => data.importData(id, file, preview),
+  }),
+);
+// KeePassXC's CSV: the vault as KeePassXC writes it, and such a file's entries added (nothing
+// changed or deleted). The CSV comes as JSON { csv }, as every write here does.
+app.get("/api/data.csv", (req, res) => {
+  const csv = toKeepassCsv(data.exportData(owner(req)));
+  sendDownload(res, dataFileName("janus", "csv"), "text/csv; charset=utf-8", csv);
 });
-app.post("/api/import", (req, res) => {
-  res.json(vault.importAll(owner(req), req.body));
+app.post("/api/data.csv", (req, res) => {
+  const csv = (req.body as { csv?: unknown } | undefined)?.csv;
+  if (typeof csv !== "string") return void res.status(400).json({ error: "Send the CSV as { csv }", code: "invalid" });
+  try {
+    res.json(data.addEntries(owner(req), readKeepassCsv(csv, LIMITS.importEntries), req.query.preview === "1"));
+  } catch (err) {
+    if (!sendDataFileError(res, err)) throw err;
+  }
 });
 
 app.use("/api", (_req, res) => {

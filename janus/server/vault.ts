@@ -7,10 +7,7 @@ import {
   type EntryFields,
   type EntrySummary,
   type ErrorCode,
-  type ExportEntry,
-  type ExportFile,
   type Group,
-  type ImportResult,
   type TotpInfo,
   type Vault,
 } from "../shared/protocol.ts";
@@ -35,7 +32,7 @@ export class VaultError extends Error {
 /** The database was sealed with another key than the one the service has. */
 export class KeyMismatchError extends Error {}
 
-interface GroupRow {
+export interface GroupRow {
   id: string;
   owner: string;
   parent_id: string | null;
@@ -44,7 +41,7 @@ interface GroupRow {
   updated_at: string;
 }
 
-interface EntryRow {
+export interface EntryRow {
   id: string;
   owner: string;
   group_id: string | null;
@@ -56,23 +53,23 @@ interface EntryRow {
   deleted_at: string | null;
 }
 
-const FIELD_LIMITS: Record<keyof EntryFields, number> = {
+export const FIELD_LIMITS: Record<keyof EntryFields, number> = {
   title: LIMITS.titleChars,
   username: LIMITS.usernameChars,
   password: LIMITS.passwordChars,
   url: LIMITS.urlChars,
   notes: LIMITS.notesChars,
 };
-const FIELD_NAMES = Object.keys(FIELD_LIMITS) as (keyof EntryFields)[];
-const EMPTY_FIELDS: EntryFields = { title: "", username: "", password: "", url: "", notes: "" };
+export const FIELD_NAMES = Object.keys(FIELD_LIMITS) as (keyof EntryFields)[];
+export const EMPTY_FIELDS: EntryFields = { title: "", username: "", password: "", url: "", notes: "" };
 
 const KEY_CHECK = "key_check";
 const KEY_CHECK_CONTEXT = "meta:key_check";
 
 // What each sealed value is bound to (see seal.ts).
-const groupContext = (row: { owner: string; id: string }) => `groups:${row.owner}:${row.id}`;
-const dataContext = (row: { owner: string; id: string }) => `entries.data:${row.owner}:${row.id}`;
-const totpContext = (row: { owner: string; id: string }) => `entries.totp:${row.owner}:${row.id}`;
+export const groupContext = (row: { owner: string; id: string }) => `groups:${row.owner}:${row.id}`;
+export const dataContext = (row: { owner: string; id: string }) => `entries.data:${row.owner}:${row.id}`;
+export const totpContext = (row: { owner: string; id: string }) => `entries.totp:${row.owner}:${row.id}`;
 
 function invalid(message: string): never {
   throw new VaultError(400, message, "invalid");
@@ -85,20 +82,20 @@ function objectBody(input: unknown): Record<string, unknown> {
   return input as Record<string, unknown>;
 }
 
-function text(value: unknown, name: string, max: number): string {
+export function text(value: unknown, name: string, max: number): string {
   if (typeof value !== "string") invalid(`${name} must be text`);
   if (value.length > max) invalid(`${name} is longer than ${max} characters`);
   return value;
 }
 
-function groupName(value: unknown): string {
+export function groupName(value: unknown): string {
   const name = text(value, "The group name", LIMITS.groupNameChars).trim();
   if (!name) invalid("The group name is empty");
   return name;
 }
 
 /** The entry fields present in a request body. */
-function entryFields(b: Record<string, unknown>): Partial<EntryFields> {
+export function entryFields(b: Record<string, unknown>): Partial<EntryFields> {
   const fields: Partial<EntryFields> = {};
   for (const name of FIELD_NAMES) {
     if (b[name] !== undefined) fields[name] = text(b[name], name, FIELD_LIMITS[name]);
@@ -106,7 +103,7 @@ function entryFields(b: Record<string, unknown>): Partial<EntryFields> {
   return fields;
 }
 
-function totpParams(value: unknown): TotpParams {
+export function totpParams(value: unknown): TotpParams {
   const parsed = parseTotpInput(text(value, "totp", LIMITS.totpInputChars));
   if (typeof parsed === "string") invalid(parsed);
   return parsed;
@@ -114,7 +111,7 @@ function totpParams(value: unknown): TotpParams {
 
 const totpInfo = ({ secret: _secret, ...info }: TotpParams): TotpInfo => info;
 
-const isoOr = (value: unknown, fallback: string) =>
+export const isoOr = (value: unknown, fallback: string) =>
   typeof value === "string" && !Number.isNaN(Date.parse(value)) ? new Date(value).toISOString() : fallback;
 
 export function createVault(db: DatabaseSync, sealer: Sealer) {
@@ -444,127 +441,6 @@ export function createVault(db: DatabaseSync, sealer: Sealer) {
         deleteDeletedGroups.run({ $ids });
         setDeletedSeq.run(seq);
         return removed;
-      });
-    },
-
-    /** The whole vault in plain text (recycle bin left out). */
-    exportAll(owner: string): ExportFile {
-      const groups = selectGroups.all(owner) as unknown as GroupRow[];
-      const byId = new Map(groups.map((g) => [g.id, g]));
-      const names = new Map(groups.map((g) => [g.id, openGroupName(g)]));
-      const pathOf = (id: string | null): string[] => {
-        const path: string[] = [];
-        for (let g = id ? byId.get(id) : undefined; g; g = g.parent_id ? byId.get(g.parent_id) : undefined) {
-          path.unshift(names.get(g.id)!);
-        }
-        return path;
-      };
-      const entries: ExportEntry[] = (selectEntries.all(owner) as unknown as EntryRow[])
-        .filter((row) => !row.deleted_at)
-        .map((row) => {
-          const params = openTotp(row);
-          return {
-            group: pathOf(row.group_id),
-            ...openFields(row),
-            totp: params && formatOtpauth(params),
-            createdAt: row.created_at,
-            updatedAt: row.updated_at,
-          };
-        });
-      return {
-        format: "janus",
-        version: 1,
-        exportedAt: new Date().toISOString(),
-        groups: groups.map((g) => pathOf(g.id)),
-        entries,
-      };
-    },
-
-    /**
-     * Adds an export file's groups and entries to the vault. Groups are matched by their path of
-     * names, so importing into a vault that has the same groups fills them. An entry identical to
-     * one already in its group is skipped, so importing the same file twice adds nothing.
-     * Everything is checked before anything is written: a bad file changes nothing.
-     */
-    importAll(owner: string, input: unknown): ImportResult {
-      const b = objectBody(input);
-      if (b.format !== "janus" || b.version !== 1) invalid("This is not a Janus export file (format janus, version 1)");
-      const path = (value: unknown, where: string): string[] => {
-        if (!Array.isArray(value)) invalid(`${where}: the group must be a list of names`);
-        try {
-          return value.map(groupName);
-        } catch (err) {
-          if (err instanceof VaultError) invalid(`${where}: ${err.message}`);
-          throw err;
-        }
-      };
-      if (!Array.isArray(b.groups) || !Array.isArray(b.entries)) invalid("The file must have groups and entries lists");
-      if (b.entries.length > LIMITS.importEntries)
-        invalid(`At most ${LIMITS.importEntries} entries can be imported at once`);
-      const groupPaths = b.groups.map((g, i) => path(g, `Group ${i + 1}`));
-      const now = new Date().toISOString();
-      const incoming = b.entries.map((e, i) => {
-        const where = `Entry ${i + 1}`;
-        try {
-          const eb = objectBody(e);
-          return {
-            group: path(eb.group ?? [], where),
-            fields: { ...EMPTY_FIELDS, ...entryFields(eb) },
-            totp: eb.totp === undefined || eb.totp === null ? null : totpParams(eb.totp),
-            times: { createdAt: isoOr(eb.createdAt, now), updatedAt: isoOr(eb.updatedAt, now) },
-          };
-        } catch (err) {
-          if (err instanceof VaultError && !err.message.startsWith(where)) invalid(`${where}: ${err.message}`);
-          throw err;
-        }
-      });
-
-      return transaction(() => {
-        const result: ImportResult = { groups: 0, entries: 0, skipped: 0 };
-        // The owner's groups by path ("[\"Work\",\"Servers\"]" → id). With two groups of the
-        // same name side by side, the first one wins.
-        const groups = selectGroups.all(owner) as unknown as GroupRow[];
-        const byId = new Map(groups.map((g) => [g.id, { row: g, name: openGroupName(g) }]));
-        const idOf = new Map<string, string | null>([["[]", null]]);
-        const keyOf = (id: string): string[] => {
-          const g = byId.get(id)!;
-          return [...(g.row.parent_id ? keyOf(g.row.parent_id) : []), g.name];
-        };
-        for (const g of groups) {
-          const key = JSON.stringify(keyOf(g.id));
-          if (!idOf.has(key)) idOf.set(key, g.id);
-        }
-        const ensure = (names: string[]): string | null => {
-          const key = JSON.stringify(names);
-          const known = idOf.get(key);
-          if (known !== undefined) return known;
-          const row = addGroup(owner, ensure(names.slice(0, -1)), names[names.length - 1]!);
-          result.groups++;
-          idOf.set(key, row.id);
-          return row.id;
-        };
-        groupPaths.forEach(ensure);
-
-        // What is already there, to skip exact copies.
-        const fingerprint = (groupId: string | null, fields: EntryFields, params: TotpParams | null) =>
-          JSON.stringify([groupId, ...FIELD_NAMES.map((f) => fields[f]), params && formatOtpauth(params)]);
-        const existing = new Set(
-          (selectEntries.all(owner) as unknown as EntryRow[])
-            .filter((row) => !row.deleted_at)
-            .map((row) => fingerprint(row.group_id, openFields(row), openTotp(row))),
-        );
-        for (const e of incoming) {
-          const groupId = ensure(e.group);
-          const print = fingerprint(groupId, e.fields, e.totp);
-          if (existing.has(print)) {
-            result.skipped++;
-            continue;
-          }
-          existing.add(print);
-          addEntry(owner, groupId, e.fields, e.totp, e.times);
-          result.entries++;
-        }
-        return result;
       });
     },
   };

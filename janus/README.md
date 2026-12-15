@@ -21,7 +21,7 @@ server/
   db.ts              SQLite schema and migrations (PRAGMA user_version)
   vault.ts           the only place vaults are read and written
 web/
-  vault/             groups, the entry list, an entry, the editor, export and import
+  vault/             groups, the entry list, an entry, the editor, Your data
   totp/              codes on screen, the TOTP setup dialog, reading QR codes
   generator/         passwords and passphrases (with the EFF's word list)
 deploy/
@@ -77,7 +77,10 @@ The dialog shows the current code before you save, so you can check it against t
 
 KeePass uses Ctrl+N, Ctrl+E and Ctrl+T, but browsers keep those for their own windows and tabs, so Janus uses N, E and T.
 
-**Export and import** (sidebar) writes the whole vault, recycle bin excluded, to a JSON file and reads it back. **The file is not encrypted:** it holds every password and TOTP secret in plain text. An import adds to the vault: groups with the same path of names are filled rather than made twice, and an entry identical to one already in its group is skipped, so importing the same file twice adds nothing.
+**Your data…** (sidebar) is the one place to get the vault in and out. **The files are not encrypted:** they hold every password and TOTP secret in plain text, so the dialog asks you to confirm before downloading.
+
+- **Everything, as JSON** downloads the whole vault, recycle bin excluded, as `{ "format": "janus", "version": 2, "exportedAt", "entries": [ … ], "groups": [ … ] }`, described by [`@axis2/data-exchange`](../packages/data-exchange/README.md). `entries` are those at the top level; each group has its `id`, `name`, `entries` and nested `groups`; an entry has its `id`, `title`, `username`, `password`, `url`, `notes` and `totp` (an `otpauth://` link, a bare Base32 secret, or null). Importing such a file makes the vault exactly what it says: groups and entries with one of your ids are overwritten (an entry moves to the group it is in), those without an `id` are added, entries it leaves out go to the recycle bin (one there whose id is in the file comes back), and groups it leaves out are deleted.
+- **KeePassXC CSV** downloads the vault as KeePassXC writes its CSV (`Group`, `Title`, `Username`, `Password`, `URL`, `Notes`, `TOTP`, `Icon`, `Last Modified`, `Created`; groups as `Root/Work/Servers`), and imports one: KeePassXC's root group is dropped and its recycle bin skipped. A CSV import only adds: groups are matched by their path of names and made when missing, and an entry identical to one already in its group is skipped, so the same file twice adds nothing.
 
 ## Local development
 
@@ -109,8 +112,10 @@ Every endpoint but `/healthz` requires a Heimdall 2 session on Tier 1 or above (
 | POST   | /api/entries/:id/restore  | Take out of the recycle bin                                                                                    |
 | GET    | /api/entries/:id/totp     | `{ code, period, remaining }`: the current code                                                                |
 | GET    | /api/entries/:id/totp/uri | `{ uri }`: the TOTP as an `otpauth://` link, secret included                                                   |
-| GET    | /api/export               | The vault as an export file (plain text)                                                                       |
-| POST   | /api/import               | An export file → `{ groups, entries, skipped }`                                                                |
+| GET    | /api/data                 | Your data: the vault as one JSON file (plain text)                                                             |
+| PUT    | /api/data                 | Replace the vault with such a file (`?preview=1`: only count)                                                  |
+| GET    | /api/data.csv             | The vault as KeePassXC's CSV (plain text)                                                                      |
+| POST   | /api/data.csv             | `{ csv }`: add a KeePassXC CSV's entries (`?preview=1`: only count)                                            |
 | GET    | /healthz                  | `ok` while the service runs (not served through Caddy)                                                         |
 
 `totp` in a request is an `otpauth://totp/…` link or a bare base32 secret. The page sends `X-Janus-User: <user id>` with every request; the API answers `409 other-user` if someone else is signed in. The types are in [`shared/protocol.ts`](shared/protocol.ts).

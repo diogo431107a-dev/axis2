@@ -2,7 +2,7 @@ import { memo, useMemo, useState } from "react";
 import {
   ChevronDown,
   ChevronRight,
-  DatabaseBackup,
+  Database,
   Folder,
   FolderOpen,
   FolderPlus,
@@ -32,7 +32,7 @@ interface SidebarProps {
   onEditGroup: (group: Group) => void;
   onDeleteGroup: (group: Group) => void;
   onGenerator: () => void;
-  onBackup: () => void;
+  onYourData: () => void;
 }
 
 const itemClass = (selected: boolean) =>
@@ -182,8 +182,8 @@ export const Sidebar = memo(function Sidebar(props: SidebarProps) {
         <button type="button" className={itemClass(false)} onClick={props.onGenerator}>
           <WandSparkles className="w-4 h-4 shrink-0 text-gray-400" /> Password generator
         </button>
-        <button type="button" className={itemClass(false)} onClick={props.onBackup}>
-          <DatabaseBackup className="w-4 h-4 shrink-0 text-gray-400" /> Export and import
+        <button type="button" className={itemClass(false)} onClick={props.onYourData}>
+          <Database className="w-4 h-4 shrink-0 text-gray-400" /> Your data…
         </button>
       </div>
     </nav>

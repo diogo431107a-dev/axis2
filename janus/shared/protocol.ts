@@ -14,7 +14,7 @@ export const LIMITS = {
   urlChars: 4000,
   notesChars: 100_000,
   totpInputChars: 2000,
-  /** entries in one import */
+  /** entries in one import (Your data's JSON or a KeePassXC CSV) */
   importEntries: 20_000,
 } as const;
 
@@ -110,31 +110,4 @@ export type ErrorCode = "invalid" | "not-found" | "conflict" | "not-empty" | "ot
 export interface ApiError {
   error: string;
   code?: ErrorCode;
-}
-
-/** GET /api/export, POST /api/import: a whole vault in plain text. */
-export interface ExportFile {
-  format: "janus";
-  version: 1;
-  exportedAt: string;
-  /** every group, by its path of names from the top: ["Work", "Servers"] */
-  groups: string[][];
-  entries: ExportEntry[];
-}
-
-export interface ExportEntry extends EntryFields {
-  /** path of the entry's group; [] = top level */
-  group: string[];
-  /** otpauth:// link, or null */
-  totp: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-/** POST /api/import answers how much it added. */
-export interface ImportResult {
-  groups: number;
-  entries: number;
-  /** entries already in the vault, exactly the same in every field */
-  skipped: number;
 }
