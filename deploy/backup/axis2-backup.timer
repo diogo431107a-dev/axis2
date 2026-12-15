@@ -1,0 +1,11 @@
+# Runs axis2-backup every night at about 03:30, or soon after boot if the server was off then.
+[Unit]
+Description=Axis 2 nightly backup
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=10m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

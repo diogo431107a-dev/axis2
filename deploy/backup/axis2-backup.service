@@ -1,0 +1,19 @@
+# Axis 2's nightly backup: see /opt/axis2/backup/axis2-backup.sh and README.md, "Backups".
+# Installed by deploy/backup/install.sh; started by axis2-backup.timer.
+[Unit]
+Description=Axis 2 backup (restic: this server, then pCloud)
+Wants=network-online.target
+After=network-online.target
+OnFailure=axis2-backup-alert.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/axis2/backup/axis2-backup.sh
+Nice=10
+IOSchedulingClass=idle
+UMask=0077
+# /usr, /boot and /etc are read-only to the backup; it writes /var/backups/axis2 and its cache.
+ProtectSystem=full
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes

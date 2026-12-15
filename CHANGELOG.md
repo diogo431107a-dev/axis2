@@ -2,6 +2,10 @@
 
 Each module has its own changelog in its folder. This file lists the releases of Axis 2 as a whole, with every module's version at the time.
 
+## Unreleased
+
+- **Nightly backups.** Every night at about 03:30, everything Axis 2 keeps (each module's data and its settings) is saved, encrypted, on this server and in your pCloud, keeping 7 daily, 4 weekly and 12 monthly copies. Keys and passwords are never in it. If a backup fails, you get a mail. `restore.sh` puts one module's data back from any copy. See README, "Backups". **By hand**, once: set up pCloud in rclone on your computer, then run `sudo bash deploy/backup/install.sh` and save the password it shows off the server, together with `janus.key` and Valhalla's API keys. Put the pCloud section in `/etc/axis2/backup/rclone.conf` and your address in `/etc/axis2/backup/notify`, and run the installer again.
+
 ## 0.0.156 — 2026-12-15
 
 - **Heimdall: favorites in Bifrost.** Each module you can open has a star (☆); click it to make the module a favorite (★), and favorites come first in Bifrost, before the ones you open most. Click again to take it off. See Heimdall's changelog.

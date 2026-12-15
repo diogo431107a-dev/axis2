@@ -1,0 +1,7 @@
+# Mails the address in /etc/axis2/backup/notify when axis2-backup fails (its OnFailure=).
+[Unit]
+Description=Axis 2 backup failure alert
+
+[Service]
+Type=oneshot
+ExecStart=/opt/axis2/backup/alert.sh

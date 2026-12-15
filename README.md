@@ -70,3 +70,33 @@ It is served at `https://<host>.<domain>`; its `key` must not be a module's. Ins
 ## Your data
 
 Every module lets its users export their data as one JSON file, change it with any tool, and import it back: the import replaces their data with the file (matched by id; what the file leaves out is deleted). Modules with attachments also build a zip of them on request, which the server keeps for 48 hours. The contract, the routes and the rules are in [`packages/data-exchange`](packages/data-exchange/README.md).
+
+## Backups
+
+`deploy/backup/` backs Axis 2 up every night at about 03:30 with [restic](https://restic.net/), into two repositories that don't depend on each other: one on this server's disk (`/var/backups/axis2/restic`), and one in pCloud (`axis2-restic`, through rclone) once it is set up. Each keeps 7 daily, 4 weekly and 12 monthly snapshots, encrypted with one password. On Sundays both are checked. If anything fails, a mail goes to the address in `/etc/axis2/backup/notify`.
+
+- **What's in it:** every module's `/var/lib/axis2-<module>`. Databases are copied with SQLite's own `.backup` while the modules run, then checked. Files are copied as they are: Yggdrasil's attachments, Valhalla's pictures and speech. Valhalla's own `backups/` is left out because it only repeats its database. `/etc/axis2` is copied too, but without any file only root can read.
+- **What's never in it:** `janus.key`, Valhalla's API keys, the mail passwords, PayPal's secret, and the backup's own `/etc/axis2/backup`. Keep those, and the backups' password, off the server, for example in KeePassXC on your computer. Without the password no backup can be read. Without `janus.key`, Janus's data can't be read even after a restore.
+
+### Setting it up
+
+1. On your computer, with [rclone](https://rclone.org/downloads/) installed: run `rclone config`, add a remote named `pcloud` of type `pcloud`, and sign in to pCloud in the browser it opens. Then `rclone config show pcloud` prints a `[pcloud]` section with `hostname` and `token`.
+2. On the server: `sudo bash deploy/backup/install.sh`. It installs restic, rclone and sqlite3, makes the local repository, starts the nightly timer, and **shows the backups' password once**. Save it, then:
+3. `sudo vim /etc/axis2/backup/rclone.conf`: replace the `[pcloud]` section with the one from step 1.
+4. `sudo vim /etc/axis2/backup/notify`: the address to tell about failures, alone on a line.
+5. `sudo bash deploy/backup/install.sh` again makes the pCloud repository. `sudo systemctl start axis2-backup` makes a backup now, and `sudo journalctl -u axis2-backup` shows how it went.
+
+Until rclone.conf has a token, backups stay on this server only.
+
+### Restoring
+
+```bash
+sudo /opt/axis2/backup/restore.sh --list                      # snapshots here (add --from pcloud for pCloud's)
+sudo /opt/axis2/backup/restore.sh loggbok                     # Loggbok's data from the latest snapshot
+sudo /opt/axis2/backup/restore.sh janus 1a2b3c4d --from pcloud
+sudo /opt/axis2/backup/restore.sh config                      # /etc/axis2's settings, into a folder to copy from
+```
+
+A restore asks first. It then stops the module, moves its current data aside to `/var/lib/axis2-<module>.before-restore-<date>`, puts the snapshot's data in place and starts the module again. Nothing is deleted: remove the moved-aside folder when you're sure.
+
+On a new server, set up the backup first with the same password in `/etc/axis2/backup/restic.password` and the same rclone.conf, put `janus.key` back, install each module, and restore each one. To restore everything from pCloud with no server at all: `restic -r rclone:pcloud:axis2-restic restore latest --target <folder>`, with rclone set up as in step 1.
