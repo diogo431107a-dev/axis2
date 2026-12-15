@@ -1,5 +1,9 @@
 # Loggbok changelog
 
+## Unreleased
+
+- **Dates the suite's way.** "Saved" times and the dates in the list read like `2026-12-15 14:30`: year-month-day and a 24-hour clock, whatever language your browser is set to.
+
 ## 0.0.8 — 2026-12-15
 
 - **Switching entries no longer loses what you typed.** Changes stay unsaved until you press **Update** (or **Save Entry**), but they are kept when you open another entry, and also when you reload the page or close the browser. They are kept on that device only. An entry with unsaved changes says so in the list, and new entries you haven't saved yet are listed at the top.
