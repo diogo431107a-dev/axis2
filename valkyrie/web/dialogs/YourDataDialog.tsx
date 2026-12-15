@@ -65,30 +65,27 @@ export function YourDataDialog({ onError, onClose }: YourDataDialogProps) {
     <Dialog title={WORDS.title} onClose={onClose} canClose={() => !busy}>
       <div className="space-y-5 text-sm">
         <section className="space-y-2">
-          <h3 className="font-medium text-gray-800">{WORDS.exportHeading}</h3>
-          <p className="text-stone-500">{WORDS.exportText}</p>
-          <button type="button" className={primaryButton} disabled={busy} onClick={() => void run(downloadData)}>
-            <Download className="h-4 w-4" aria-hidden /> Download
-          </button>
-        </section>
-
-        <section className="space-y-2">
-          <h3 className="font-medium text-gray-800">{WORDS.importHeading}</h3>
-          <p className="text-stone-500">{WORDS.importText("Valkyrie")}</p>
-          <label className={`${secondaryButton} cursor-pointer`}>
-            <Upload className="h-4 w-4" aria-hidden /> {WORDS.importButton}
-            <input
-              type="file"
-              accept=".json,application/json"
-              className="sr-only"
-              disabled={busy}
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                e.target.value = "";
-                if (file) void choose(file);
-              }}
-            />
-          </label>
+          <h3 className="font-medium text-gray-800">{WORDS.jsonHeading}</h3>
+          <p className="text-stone-500">{WORDS.jsonText("Valkyrie")}</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={primaryButton} disabled={busy} onClick={() => void run(downloadData)}>
+              <Download className="h-4 w-4" aria-hidden /> Download
+            </button>
+            <label className={`${secondaryButton} cursor-pointer`}>
+              <Upload className="h-4 w-4" aria-hidden /> {WORDS.importButton}
+              <input
+                type="file"
+                accept=".json,application/json"
+                className="sr-only"
+                disabled={busy}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (file) void choose(file);
+                }}
+              />
+            </label>
+          </div>
 
           {chosen && (
             <div className="rounded-lg border border-gray-200 p-3">
