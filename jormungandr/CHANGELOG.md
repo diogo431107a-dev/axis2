@@ -1,6 +1,6 @@
 # Jörmungandr changelog
 
-## Unreleased
+## 0.0.3 — 2026-12-15
 
 - **Jörmungandr is new.** A card battler: summon cards, grow them with stars and evolutions, put five in a team and send it against a rival. It is the game you tried as a Claude artifact, with the same rules and cards, now in Axis 2 for Tier 2 and up. Everyone starts with a fresh game.
 - **Your game is saved on the server**, so it is the same on every device you sign in on. If two tabs play at once, the one that saves second reloads with the newer game and tells you so. **Your data…** exports your game as one file and imports it back, as in the other modules.

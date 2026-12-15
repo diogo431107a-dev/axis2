@@ -2,6 +2,13 @@
 
 Each module has its own changelog in its folder. This file lists the releases of Axis 2 as a whole, with every module's version at the time.
 
+## 0.0.168 — 2026-12-15
+
+- **Jörmungandr is new** (Tier 2): a card battler. Summon cards, grow them with stars and evolutions, and send a team of five against rivals; your game is saved on the server. It is the first module that **starts on demand**: it runs only once someone opens it and stops after an hour without visits, so it takes no memory while nobody plays. Admins get the **card studio**: change and add cards, write each picture's prompt, have CivitAI make pictures, and use one for everyone; card sets bring cards and prompts in as one file (the twelve zodiac cards come in that way). See Jörmungandr's changelog. **By hand**, once, before installing: the CivitAI key in `/etc/axis2/jormungandr-civitai.key` (Jörmungandr doesn't start without that file); then the checkpoint's CivitAI link in the studio's Settings.
+- **Heimdall: Bifrost by plan.** Modules are listed under a heading for each plan, your favorites in a row of their own at the top. See Heimdall's changelog.
+- **The installer and `restore.sh` handle modules that start on demand** (a `.socket` unit, and a `.timer` when the module has one). Nothing changes for the others.
+- Modules: Heimdall 0.0.50, Atman 0.0.19, Angel Saga 0.0.8, Loggbok 0.0.10, Vinr 0.0.8, Chronos 0.0.8, Yggdrasil 0.0.11, Janus 0.0.12, Papyrus 0.0.9, Valkyrie 0.0.7, Mimir 0.0.5, Urd 0.0.8, Every Man is a Star 0.0.5, Fafnir Personal Finances 0.0.8, Tyr 0.0.5, Althing 0.0.5, Valhalla 0.0.9, Hermod 0.0.4, Jörmungandr 0.0.3.
+
 ## 0.0.163 — 2026-12-15
 
 - **Valhalla keeps no backups of its own any more.** Its daily copies of the database sat on the same disk and left the pictures out; the nightly backup already keeps all of Valhalla, here and in pCloud. The **Back up now** button is gone from the Memory page. The old copies are deleted when Valhalla starts. To back up before something risky: `sudo systemctl start axis2-backup`.

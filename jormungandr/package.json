@@ -1,6 +1,6 @@
 {
   "name": "jormungandr",
-  "version": "0.0.0",
+  "version": "0.0.3",
   "private": true,
   "description": "Jörmungandr — a collectible card battler",
   "type": "module",
