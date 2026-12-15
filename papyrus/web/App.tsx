@@ -24,7 +24,6 @@ import {
 import { BinView } from "./BinView.tsx";
 import { Sidebar, type SidebarDialog } from "./Sidebar.tsx";
 import { api, describeError, query, setPageUser } from "./api.ts";
-import { resolveWeekStart } from "./calendar/calendar.ts";
 import { MonthView } from "./calendar/MonthView.tsx";
 import { YearView } from "./calendar/YearView.tsx";
 import { DayView } from "./day/DayView.tsx";
@@ -81,7 +80,7 @@ export default function App() {
   const [loadError, setLoadError] = useState("");
   const [journals, setJournals] = useState<Journal[] | null>(null);
   const [templates, setTemplates] = useState<Template[]>([]);
-  const [settings, setSettings] = useState<Settings>({ prompts: null, weekStart: null });
+  const [settings, setSettings] = useState<Settings>({ prompts: null });
   const [tags, setTags] = useState<TagCount[]>([]);
   const [streak, setStreak] = useState(0);
   // Goes up a moment after pages are saved (here or in another tab): calendars, tags and counts follow.
@@ -196,7 +195,6 @@ export default function App() {
   const routeJournal = route.kind === "day" ? live.find((j) => j.id === route.journalId) : undefined;
   const current = routeJournal ?? live.find((j) => me && j.id === lastJournal(me.id)) ?? live[0] ?? null;
   const date = route.kind === "day" ? route.date : today;
-  const weekStart = resolveWeekStart(settings.weekStart);
   const prompts = useMemo(() => promptList(settings.prompts), [settings.prompts]);
 
   useEffect(() => {
@@ -356,7 +354,6 @@ export default function App() {
         journals={live}
         date={route.date}
         today={today}
-        weekStart={weekStart}
         templates={templates}
         prompts={prompts}
         revision={revision}
@@ -370,7 +367,6 @@ export default function App() {
         journalId={route.journalId}
         month={route.month}
         today={today}
-        weekStart={weekStart}
         defaultJournal={current}
         revision={revision}
         onError={handleError}
@@ -419,7 +415,6 @@ export default function App() {
             journal={current}
             date={date}
             today={today}
-            weekStart={weekStart}
             tags={tags}
             streak={streak}
             binCount={binned.length}

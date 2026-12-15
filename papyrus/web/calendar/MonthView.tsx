@@ -17,7 +17,6 @@ interface MonthViewProps {
   journalId: string | null;
   month: string;
   today: string;
-  weekStart: number;
   /** where a day without a page opens */
   defaultJournal: Journal;
   revision: number;
@@ -25,18 +24,9 @@ interface MonthViewProps {
 }
 
 /** A month of pages: each day with its mood and the start of its text. */
-export function MonthView({
-  journals,
-  journalId,
-  month,
-  today,
-  weekStart,
-  defaultJournal,
-  revision,
-  onError,
-}: MonthViewProps) {
+export function MonthView({ journals, journalId, month, today, defaultJournal, revision, onError }: MonthViewProps) {
   const [days, setDays] = useState<DaySummary[]>([]);
-  const weeks = useMemo(() => monthGrid(month, weekStart), [month, weekStart]);
+  const weeks = useMemo(() => monthGrid(month), [month]);
   const from = weeks[0]![0]!;
   const to = weeks.at(-1)![6]!;
 
@@ -83,7 +73,7 @@ export function MonthView({
       </header>
 
       <div className="grid grid-cols-7 border-b border-stone-200 pb-1 text-center text-xs text-stone-400">
-        {weekdayNames(weekStart).map((name) => (
+        {weekdayNames().map((name) => (
           <span key={name}>{name}</span>
         ))}
       </div>

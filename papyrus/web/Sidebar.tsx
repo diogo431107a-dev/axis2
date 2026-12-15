@@ -33,7 +33,6 @@ interface SidebarProps {
   /** the day shown, or today */
   date: string;
   today: string;
-  weekStart: number;
   tags: TagCount[];
   streak: number;
   binCount: number;
@@ -50,7 +49,7 @@ const navItem = (active: boolean) =>
   }`;
 
 export function Sidebar(props: SidebarProps) {
-  const { me, route, journals, journal, date, today, weekStart, tags, streak, binCount, revision } = props;
+  const { me, route, journals, journal, date, today, tags, streak, binCount, revision } = props;
   const { onDialog, onNavigate, onError } = props;
   const searching = route.kind === "search" ? route.q : "";
   const [q, setQ] = useState(searching);
@@ -143,7 +142,6 @@ export function Sidebar(props: SidebarProps) {
         journalId={journal.id}
         date={date}
         today={today}
-        weekStart={weekStart}
         revision={revision}
         onPick={onNavigate}
         onError={onError}

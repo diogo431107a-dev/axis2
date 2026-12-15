@@ -1,29 +1,14 @@
-// Calendar arithmetic: the weeks of a month, which day a week starts on, and moods by day.
+// Calendar arithmetic: the weeks of a month (Monday first) and moods by day.
 import { addDays, monthStart, weekday } from "../../shared/dates.ts";
-import type { DaySummary, Mood, WeekStart } from "../../shared/protocol.ts";
+import type { DaySummary, Mood } from "../../shared/protocol.ts";
 
-/** The day weeks start on: the setting, else the browser's custom, else Monday. */
-export function resolveWeekStart(setting: WeekStart, language = navigator.language): 0 | 1 | 6 {
-  if (setting !== null) return setting;
-  try {
-    const locale = new Intl.Locale(language) as Intl.Locale & {
-      getWeekInfo?: () => { firstDay: number };
-      weekInfo?: { firstDay: number };
-    };
-    const firstDay = (locale.getWeekInfo?.() ?? locale.weekInfo)?.firstDay;
-    // Intl counts 1 = Monday … 7 = Sunday.
-    if (firstDay === 7) return 0;
-    if (firstDay === 6) return 6;
-  } catch {
-    // an unknown language
-  }
-  return 1;
-}
-
-/** The weeks shown for a month: 7 days each, from the week of its 1st to the week of its last day. */
-export function monthGrid(date: string, weekStart: number): string[][] {
+/**
+ * The weeks shown for a month: 7 days each, Monday first (the ISO way, the same in every module), from
+ * the week of its 1st to the week of its last day.
+ */
+export function monthGrid(date: string): string[][] {
   const first = monthStart(date);
-  let day = addDays(first, -((weekday(first) - weekStart + 7) % 7));
+  let day = addDays(first, -((weekday(first) + 6) % 7));
   const weeks: string[][] = [];
   do {
     const week: string[] = [];

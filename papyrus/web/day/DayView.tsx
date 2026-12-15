@@ -20,8 +20,6 @@ interface DayViewProps {
   journals: Journal[];
   date: string;
   today: string;
-  /** the day weeks start on, 0 = Sunday */
-  weekStart: number;
   templates: Template[];
   prompts: readonly string[];
   revision: number;
@@ -29,18 +27,7 @@ interface DayViewProps {
 }
 
 /** One journal's page for one day: the date, the mood, the text, and earlier years' pages. */
-export function DayView({
-  sync,
-  journal,
-  journals,
-  date,
-  today,
-  weekStart,
-  templates,
-  prompts,
-  revision,
-  onError,
-}: DayViewProps) {
+export function DayView({ sync, journal, journals, date, today, templates, prompts, revision, onError }: DayViewProps) {
   const key = pageKey(journal.id, date);
   const editor = useRef<HTMLTextAreaElement>(null);
   const pickerBox = useRef<HTMLDivElement>(null);
@@ -164,7 +151,6 @@ export function DayView({
                   journalId={journal.id}
                   date={date}
                   today={today}
-                  weekStart={weekStart}
                   revision={revision}
                   onPick={() => setPicking(false)}
                   onError={onError}

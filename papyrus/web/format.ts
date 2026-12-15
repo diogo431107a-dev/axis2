@@ -14,10 +14,10 @@ export const monthName = (date: string) => date.slice(0, 7);
 /** "10" for a month 1–12 */
 export const shortMonth = (month: number) => pad(month);
 
-/** The names of the week's days, starting on weekStart (0 = Sunday). */
-export function weekdayNames(weekStart: number): string[] {
-  // 2026-10-11 is a Sunday.
-  return Array.from({ length: 7 }, (_, i) => weekdayName(addDays("2026-10-11", weekStart + i)).slice(0, 3));
+/** The names of the week's days, Monday first: "Mon" … "Sun". */
+export function weekdayNames(): string[] {
+  // 2026-10-12 is a Monday.
+  return Array.from({ length: 7 }, (_, i) => weekdayName(addDays("2026-10-12", i)).slice(0, 3));
 }
 
 /** "Today", "Yesterday" or "Tomorrow", else null. */
