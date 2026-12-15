@@ -90,6 +90,11 @@ describe("passphrases", () => {
     expect(phrase.split("-")).toHaveLength(6);
     for (const word of phrase.split("-")) expect(list).toContain(word);
   });
+  it("makes passphrases of up to 20 words, and no more", () => {
+    const options = { separator: "-", capitalize: false, number: false };
+    expect(generatePassphrase({ ...options, words: 20 }, list).split("-")).toHaveLength(20);
+    expect(generatePassphrase({ ...options, words: 21 }, list).split("-")).toHaveLength(20);
+  });
   it("capitalizes and adds a digit", () => {
     const phrase = generatePassphrase({ words: 4, separator: " ", capitalize: true, number: true }, list);
     expect(phrase.split(" ").every((w) => /^[A-Z][a-z]+\d?$/.test(w))).toBe(true);

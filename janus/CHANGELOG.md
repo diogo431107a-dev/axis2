@@ -2,6 +2,10 @@
 
 What changed in Janus, newest first. Each version is tagged in git as `janus-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
+## Unreleased
+
+- **Longer passphrases.** The generator now makes passphrases of up to 20 words (it stopped at 10).
+
 ## 0.0.6 — 2026-12-15
 
 - **Heimdall 2 is now called Heimdall.** Links to your account and to sign in go to `heimdall.gansoazul.com.br`.
