@@ -82,6 +82,8 @@ Saving a Prompted entry warns once, and never blocks. Whose voice, on each file,
 
 **Signing out.** If the session ends, a notice asks to sign in again in a new tab, and an open form keeps what was typed. If a different user signs in (in another tab), the page starts over as that user: every request names the user the page belongs to, and the API refuses it (409) if someone else is signed in.
 
+**Your data.** **Your data…**, at the foot of the drawer, downloads the whole drawer as one JSON file, `{ "format": "tyr", "version": 2, "exportedAt", "people", "places", "entries", "answers", "care", "words", "concerns", "corrections", "reports", "incidents" }` (see [`@axis2/data-exchange`](../packages/data-exchange/README.md)), in the same shape as the page loads it (`Dossier` in [`shared/protocol.ts`](shared/protocol.ts)): every answer revision, incident history and hearsay included. It can't be imported back (`PUT /api/data` answers `405`): Tyr is written by hand and only added to. The file isn't encrypted and holds what people asked me not to repeat, as the dialog says.
+
 **Narrow windows.** Below 820px the page shows the drawer or the open file, not both, instead of Axis 2's usual slide-in sidebar, because the drawer is the app.
 
 ## Decisions

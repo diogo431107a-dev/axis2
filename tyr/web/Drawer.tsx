@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { drawerGroups } from "./model.ts";
 import { usePage } from "./page.ts";
 import { Marker } from "./ui/Marker.tsx";
+import { YourDataButton } from "./ui/YourData.tsx";
 import { SOURCES } from "../shared/protocol.ts";
 import { SOURCE_LABEL } from "./vocab.ts";
 
@@ -110,6 +111,7 @@ export function Drawer() {
           <button type="button" className="btn ghost sm" onClick={() => setSheet({ what: "muninn", tab: "met" })}>
             Just met someone
           </button>
+          <YourDataButton />
         </div>
       </div>
     </aside>

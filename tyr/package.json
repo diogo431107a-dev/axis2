@@ -2,7 +2,7 @@
   "name": "tyr",
   "version": "0.0.2",
   "private": true,
-  "description": "Tyr — a dossier of people: what was said, when, and where",
+  "description": "Tyr \u2014 a dossier of people: what was said, when, and where",
   "type": "module",
   "engines": {
     "node": ">=24.11"
@@ -26,6 +26,7 @@
     "seed": "node --conditions=development server/seed.ts"
   },
   "dependencies": {
+    "@axis2/data-exchange": "workspace:*",
     "@axis2/heimdall2-client": "workspace:*",
     "express": "^5.1.0"
   },

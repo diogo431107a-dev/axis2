@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { NewEntry, Stamp } from "../shared/protocol.ts";
+import { createDataExchange } from "./data.ts";
 import { openDatabase } from "./db.ts";
 import { createStore, type Store } from "./dossier.ts";
 import { StoreError } from "./errors.ts";
@@ -296,6 +297,26 @@ describe("profile answers", () => {
       () => store.addAnswer(ME, { id: id(), person: ana, q: "nonsense", text: "x", ev: [], revised: "2026-10-05" }),
       400,
     );
+  });
+});
+
+describe("your data", () => {
+  it("downloads the whole drawer, every answer revision included, and only this user's", () => {
+    const file = openFile("Ana");
+    const entry = addEntry(file, { conf: true });
+    store.addAnswer(ME, { id: id(), person: file, q: "joy", text: "Running.", ev: [entry], revised: "2026-10-05" });
+    store.addAnswer(ME, { id: id(), person: file, q: "joy", text: "Her garden.", ev: [], revised: "2026-10-06" });
+    openFile("Bia", OTHER);
+    const data = createDataExchange(store);
+    const file1 = data.exportData(ME);
+    expect(file1).toMatchObject({ format: "tyr", version: 2 });
+    expect(typeof file1.exportedAt).toBe("string");
+    const { format: _f, version: _v, exportedAt: _at, ...rest } = file1;
+    expect(rest).toEqual(store.load(ME));
+    expect(rest.people.map((p) => p.name)).toEqual(["Ana"]);
+    expect(rest.answers.map((a) => a.text)).toEqual(["Running.", "Her garden."]);
+    expect(rest.entries.find((e) => e.id === entry)?.conf).toBe(true);
+    expect(data.exportData(OTHER).people.map((p) => p.name)).toEqual(["Bia"]);
   });
 });
 

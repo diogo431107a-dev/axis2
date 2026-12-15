@@ -1,6 +1,8 @@
 import express, { type ErrorRequestHandler, type Request } from "express";
+import { dataRoutes } from "@axis2/data-exchange/server";
 import { heimdall2Auth, watchDeletedUsers } from "@axis2/heimdall2-client/server";
 import { USER_HEADER, type ApiError } from "../shared/protocol.ts";
+import { createDataExchange } from "./data.ts";
 import { DB_FILE, openDatabase } from "./db.ts";
 import { createStore } from "./dossier.ts";
 import { StoreError } from "./errors.ts";
@@ -11,6 +13,7 @@ const PORT = Number(process.env.PORT ?? 4014);
 const db = openDatabase(DB_FILE);
 console.log(`Files database: ${DB_FILE}`);
 const store = createStore(db);
+const data = createDataExchange(store);
 
 // What belongs to users deleted from Heimdall 2 goes for good: checked now and every hour. The
 // last deletion seen is saved with the data, so each one is handled once. VACUUM gives the
@@ -154,6 +157,16 @@ app.post("/api/incidents/:id/notes", (req, res) => {
   store.addIncidentNote(owner(req), req.params.id, req.body);
   res.status(201).json(saved);
 });
+
+// Your data: the whole drawer as one JSON file. Written by hand and only added to, so there is no
+// import (405).
+app.use(
+  dataRoutes({
+    module: "tyr",
+    owner: (req) => auth.user(req).id,
+    exportData: (id) => data.exportData(id),
+  }),
+);
 
 app.use("/api", (_req, res) => {
   res.status(404).json({ error: "No such API" } satisfies ApiError);

@@ -1658,6 +1658,10 @@ dialog.about::backdrop {
   font-size: 12.5px;
   color: var(--ink-3);
 }
+.your-data-actions {
+  display: flex;
+  gap: 8px;
+}
 
 @media (max-width: 620px) {
   .capture-btn {
