@@ -1,7 +1,10 @@
 import { randomUUID } from "node:crypto";
 import express from "express";
+import { dirname, join } from "node:path";
 import { heimdall2Auth, watchDeletedUsers } from "@axis2/heimdall2-client/server";
+import { createAttachmentArchives, dataRoutes } from "@axis2/data-exchange/server";
 import { IMAGE_TYPES, LIMITS, USER_HEADER, isUuid, type UploadedFile } from "../shared/protocol.ts";
+import { createDataExchange } from "./data.ts";
 import { DB_FILE, openDatabase } from "./db.ts";
 import { createEvents } from "./events.ts";
 import { FILES_DIR, TooLargeError, createFiles } from "./files.ts";
@@ -23,10 +26,21 @@ const MIN_FREE_BYTES = Number(process.env.YGGDRASIL_MIN_FREE_MB ?? 2048) * 1024 
 // The trees and files of users deleted from Heimdall 2 go for good: checked now and every hour.
 // The last deletion seen is saved with the tree, so each one is handled once. VACUUM gives the
 // space back to the disk.
+const data = createDataExchange(db, tree);
+// Zips of a user's files, kept 48 hours, next to the files folder.
+const archives = createAttachmentArchives({
+  dir: join(dirname(FILES_DIR), "exports"),
+  module: "yggdrasil",
+  list: (owner) => data.files(owner).map((f) => ({ ...f, path: files.path(f.id) })),
+  // A zip leaves as much disk free as uploads do.
+  reserveBytes: MIN_FREE_BYTES,
+});
+
 const deletedUsers = watchDeletedUsers({
   lastSeq: () => tree.lastDeletedSeq(),
   onDeleted(ids, seq) {
     const { removed, fileIds } = tree.forgetOwners(ids, seq);
+    archives.forgetOwners(ids);
     for (const id of fileIds) files.remove(id);
     for (const { owner, rows } of removed) console.log(`Deleted ${rows} bullets of ${owner}, deleted from Heimdall 2`);
     if (removed.length > 0 || fileIds.length > 0) db.exec("VACUUM");
@@ -178,7 +192,8 @@ app.put("/api/files/:id/preview", auth.requireUser, uploadGuard, async (req, res
   }
 });
 
-// An OPML import sends a few thousand bullets at once.
+// An imported data file holds the whole outline; an OPML import sends a few thousand bullets.
+app.use("/api/data", express.json({ limit: "64mb" }));
 app.use(express.json({ limit: "10mb" }));
 app.use("/api", auth.sameOriginWrites, auth.requireUser, (req, res, next) => {
   res.set("Cache-Control", "no-store");
@@ -267,6 +282,23 @@ function sendFile(req: express.Request, res: express.Response, wantPreview: bool
 app.get("/api/files/:id", (req, res) => sendFile(req, res, false));
 app.get("/api/files/:id/preview", (req, res) => sendFile(req, res, true));
 
+// Your data: the whole outline as one JSON file, imported back in its place, and a zip of the
+// files. After an import every page showing part of the tree loads it again (its revision
+// resets them), and the bytes of files the import deleted go.
+app.use(
+  dataRoutes({
+    module: "yggdrasil",
+    owner: (req) => auth.user(req).id,
+    exportData: (owner) => data.exportData(owner),
+    importData: (owner, file, preview) =>
+      data.importData(owner, file, preview, ({ rev, notify, removedFiles }) => {
+        for (const id of removedFiles) files.remove(id);
+        for (const u of notify) events.publish(u, { rev, clientId: "import" });
+      }),
+    archives,
+  }),
+);
+
 // Live updates: a "rev" event each time the user's tree, or a bullet shared with them, changes
 app.get("/api/events", (req, res) => {
   events.subscribe(auth.user(req).id, req, res);
@@ -288,6 +320,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => {
     // Event streams never end on their own, so they are closed first.
     deletedUsers.stop();
+    archives.stop();
     events.closeAll();
     server.close(() => {
       db.close();

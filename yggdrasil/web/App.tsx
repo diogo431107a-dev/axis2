@@ -8,6 +8,7 @@ import { insertDrafts } from "./model/commands.ts";
 import { Outliner } from "./model/outliner.ts";
 import type { Focus } from "./model/undo.ts";
 import { ExportDialog } from "./outline/ExportDialog.tsx";
+import { YourDataDialog } from "./outline/YourDataDialog.tsx";
 import { HelpDialog } from "./outline/HelpDialog.tsx";
 import { OutlinerContext, useNode, useOutliner, useSyncState, useView } from "./outline/hooks.ts";
 import { focusSearch, zoomFromLocation } from "./outline/nav.ts";
@@ -238,6 +239,7 @@ function Page({ me, notice }: { me: Me; notice: string }) {
       <SaveProgress />
       <UploadProgress />
       {dialog?.kind === "export" && <ExportDialog root={dialog.root} onClose={closeDialog} />}
+      {dialog?.kind === "data" && <YourDataDialog onClose={closeDialog} />}
       {help && (
         <HelpDialog
           onClose={() => {

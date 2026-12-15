@@ -855,6 +855,13 @@ export function createTree(db: DatabaseSync) {
       return new Set((selectFileIds.all() as { id: string }[]).map((r) => r.id));
     },
 
+    /**
+     * For the data import (data.ts), which writes nodes and files itself: its transaction, a new
+     * revision in which some people must load their whole tree again, who sees part of an
+     * owner's tree, and the record of which files a node's text refers to.
+     */
+    forImport: { transaction, newRev, audienceOf, syncRefs },
+
     /** The last of Heimdall 2's user deletions handled, for watchDeletedUsers. */
     lastDeletedSeq(): number {
       return (getDeletedSeq.get() as { value: number } | undefined)?.value ?? 0;

@@ -81,6 +81,8 @@ The sidebar's **Outline** is the whole tree, starting at Home: the arrow beside 
 
 **OPML.** Import an OPML file from the sidebar, or drop it on the outline. Everything lands under a new bullet "Imported <file> <date>" in the zoomed-in bullet, as one undo step. Dynalist exports keep their markdown; Workflowy's HTML formatting becomes markdown. Export (sidebar, or a bullet's menu) writes a bullet or the whole tree as OPML 2.0, plain indented text or Markdown.
 
+**Your data.** The sidebar's **Your data…** downloads the whole outline as one JSON file, `{ "format": "yggdrasil", "version": 2, "exportedAt", "bullets": [ … ], "files": [ … ] }`, as described by [`@axis2/data-exchange`](../packages/data-exchange/README.md). Each bullet has its `id`, `content`, `note`, `completedAt`, `collapsed`, `starred` and `children`, in the order shown; `createdAt` and `updatedAt` are there to read. Importing such a file makes the outline exactly what it says: a bullet with one of your ids is overwritten and moved where the file puts it (one from the recycle bin comes back), a bullet without an `id` is added, and bullets the file leaves out go to the recycle bin. `files` lists each uploaded file (`id`, `name`, `type`, `size`): renaming one there renames it, leaving one out deletes it, but files can't be added this way. Every open tab loads the outline again afterwards. The same dialog makes a zip of all your files, each as `<id>/<name>`; the server deletes it after 48 hours.
+
 ## Images and files
 
 Paste an image (a screenshot, say) or files into a bullet, drop files on a bullet, or use its menu → **Attach files…**. Each file is uploaded (at most 200 MB; a bar shows how far along it is) and goes into the text at the caret, or in the note if that is where you are typing:
@@ -124,6 +126,12 @@ Every endpoint but `/healthz` requires a Heimdall 2 session on Tier 1 or above (
 | PUT    | /api/files/:id/preview       | An image's smaller copy (WebP or JPEG, at most 1 MB), once, from whoever uploaded it                                                                                             |
 | GET    | /api/files/:id               | The file; images inline, anything else as a download                                                                                                                             |
 | GET    | /api/files/:id/preview       | The image's preview, or the file itself if it has none                                                                                                                           |
+| GET    | /api/data                    | Your data: the whole outline and the list of files, as one JSON file                                                                                                             |
+| PUT    | /api/data                    | Replace the outline with such a file (`?preview=1`: only count)                                                                                                                  |
+| POST   | /api/data/attachments        | Start making a zip of the user's files (`409` if there are none, `507` if the disk is too full)                                                                                  |
+| GET    | /api/data/attachments        | The zip's state: `none`, `working`, `ready` (with `bytes`, `expiresAt`) or `failed`                                                                                              |
+| GET    | /api/data/attachments.zip    | The zip, whole or one byte range (downloads can resume)                                                                                                                          |
+| DELETE | /api/data/attachments        | Delete the zip now                                                                                                                                                               |
 | GET    | /api/events                  | Server-sent events: `rev` events `{ rev, clientId }`, a heartbeat every 25 s; closed after 10 minutes so the reconnect asks Heimdall 2 again                                     |
 | GET    | /healthz                     | `ok` while the service runs (not served through Caddy)                                                                                                                           |
 
@@ -149,6 +157,6 @@ sudo systemctl start axis2-yggdrasil
 sudo chown "$USER": ~/yggdrasil-backup-*.tar.gz && chmod 600 ~/yggdrasil-backup-*.tar.gz
 ```
 
-Uploads are refused while they would leave less than 2 GB free on the disk (the mail server needs it too). To change that, set `YGGDRASIL_MIN_FREE_MB` in a drop-in, which the installer leaves alone: `sudo SYSTEMD_EDITOR=vim systemctl edit axis2-yggdrasil`, add `[Service]` and `Environment=YGGDRASIL_MIN_FREE_MB=4096`, then `sudo systemctl restart axis2-yggdrasil`.
+Uploads, and zips of a user's files (Your data), are refused while they would leave less than 2 GB free on the disk (the mail server needs it too). Zips are made in `/var/lib/axis2-yggdrasil/exports/` and deleted after 48 hours. To change that, set `YGGDRASIL_MIN_FREE_MB` in a drop-in, which the installer leaves alone: `sudo SYSTEMD_EDITOR=vim systemctl edit axis2-yggdrasil`, add `[Service]` and `Environment=YGGDRASIL_MIN_FREE_MB=4096`, then `sudo systemctl restart axis2-yggdrasil`.
 
 Bullets belong to a Heimdall 2 user **id**, so a user can change their username or email and keep their tree. When a user is deleted in Heimdall 2, Yggdrasil deletes their tree and its files within the hour (it asks Heimdall 2 at start-up and then every hour).

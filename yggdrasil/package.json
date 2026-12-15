@@ -25,8 +25,10 @@
     "dev:server": "node --env-file=dev.env --conditions=development --watch server/index.ts"
   },
   "dependencies": {
+    "@axis2/data-exchange": "workspace:*",
     "@axis2/heimdall2-client": "workspace:*",
-    "express": "^5.1.0"
+    "express": "^5.1.0",
+    "fractional-indexing": "^4.0.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.11",
@@ -36,7 +38,6 @@
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.2",
     "concurrently": "^9.1.2",
-    "fractional-indexing": "^4.0.0",
     "happy-dom": "^20.14.0",
     "lucide-react": "^0.525.0",
     "react": "^19.2.7",

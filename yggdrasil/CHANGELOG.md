@@ -2,6 +2,11 @@
 
 What changed in Yggdrasil, newest first. Each version is tagged in git as `yggdrasil-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
+## Unreleased
+
+- **Your data**, in the sidebar. **Download** saves your whole outline as one JSON file in which every bullet has its id, along with the list of your uploaded files. You can change that file with any tool and **import** it back: you first see how many bullets and files would be added, changed and deleted, then **Replace my data** makes your outline exactly what the file says. Changed bullets are overwritten and moved where the file puts them, bullets without an id are added, and bullets the file leaves out go to the recycle bin. Files can be renamed or deleted from the file, but not added. Open tabs show the result straight away.
+- **Your files as a zip.** The same dialog prepares a zip of every file you uploaded, to download within 48 hours; then the server deletes it. A zip, like an upload, is refused when the disk would be left with less than 2 GB free.
+
 ## 0.0.3 — 2026-12-14
 
 - **Yggdrasil joins Axis 2.** It is Yggdrasil from Axis 1 (1.3.0), the same outliner, with files and images. Users sign in with their Heimdall 2 account, and it is in the **Tier 1** plan. It starts with no bullets; an OPML file exported from Yggdrasil in Axis 1 (a bullet's menu → Export…, or the sidebar's export) can be imported, but without its uploaded files and images. Yggdrasil in Axis 1 is switched off when this one is installed.

@@ -3,7 +3,7 @@
 // counts. Built from the whole tree, so it updates a moment after typing (useDeferredValue)
 // rather than on every key. Every bullet listed is also a place to drop dragged bullets.
 import { useCallback, useDeferredValue, useMemo, useRef, type ReactNode } from "react";
-import { Download, Hash, Star, Upload, Users } from "lucide-react";
+import { Database, Download, Hash, Star, Upload, Users } from "lucide-react";
 import type { Node } from "../../shared/protocol.ts";
 import { importFile } from "../io/importer.ts";
 import type { Store } from "../model/store.ts";
@@ -190,6 +190,17 @@ export function Sidebar({ onPick }: { onPick?: () => void }) {
         >
           <Download className="h-3.5 w-3.5 text-gray-400" />
           Export…
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            o.ui.setDialog({ kind: "data" });
+            onPick?.();
+          }}
+          className="flex w-full items-center gap-1.5 rounded px-2 py-1 text-left text-gray-600 hover:bg-gray-100"
+        >
+          <Database className="h-3.5 w-3.5 text-gray-400" />
+          Your data…
         </button>
       </section>
     </nav>

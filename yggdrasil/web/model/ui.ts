@@ -43,7 +43,8 @@ export interface View {
  * A dialog over the page. Move to… keeps the caret or selection the user had, which the dialog
  * takes the focus from, to give it back.
  */
-export type Dialog = { kind: "export"; root: string | null } | { kind: "move"; ids: string[]; before: Focus };
+export type Dialog =
+  { kind: "export"; root: string | null } | { kind: "data" } | { kind: "move"; ids: string[]; before: Focus };
 
 const SHOW_COMPLETED_KEY = "yggdrasil.showCompleted";
 
