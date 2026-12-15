@@ -1,0 +1,44 @@
+[Unit]
+Description=Jörmungandr, the Axis 2 card battler
+After=network.target
+# Started on demand by axis2-jormungandr.socket (at a visit) or axis2-jormungandr.timer (daily),
+# never at boot: this unit has no [Install] section. It gets the socket as file descriptor 3.
+Requires=axis2-jormungandr.socket
+After=axis2-jormungandr.socket
+
+[Service]
+Type=simple
+User=axis2-jormungandr
+Group=axis2-jormungandr
+WorkingDirectory=/opt/axis2/jormungandr
+# jormungandr.db and the cards' pictures (art/) live in /var/lib/axis2-jormungandr (passed to the
+# app as STATE_DIRECTORY).
+StateDirectory=axis2-jormungandr
+StateDirectoryMode=0700
+UMask=0077
+# Written by deploy/install.sh: Axis 2's domain and Heimdall's addresses, then this module's
+# HOST, PORT, PUBLIC_URL and AXIS_MODULE. It listens on the socket systemd hands it, not on PORT.
+EnvironmentFile=/etc/axis2/suite.env
+EnvironmentFile=/etc/axis2/jormungandr.env
+Environment=NODE_ENV=production
+# After this long with no visits it stops, freeing its memory, until the next visit.
+Environment=IDLE_MINUTES=60
+ExecStart=/usr/bin/node /opt/axis2/jormungandr/dist/server/index.js
+# A clean stop when idle is not a failure: it stays stopped, and the socket starts it again.
+Restart=on-failure
+RestartSec=2
+
+# Hardening. Keep this block the same in every module's unit.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native

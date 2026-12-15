@@ -410,6 +410,43 @@ importers:
         specifier: ^4.1.11
         version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(happy-dom@20.14.6)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
 
+  jormungandr:
+    dependencies:
+      '@axis2/data-exchange':
+        specifier: workspace:*
+        version: link:../packages/data-exchange
+      '@axis2/heimdall-client':
+        specifier: workspace:*
+        version: link:../packages/heimdall-client
+      express:
+        specifier: ^5.1.0
+        version: 5.3.0(supports-color@8.1.1)
+    devDependencies:
+      '@fontsource/alegreya-sans':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/cinzel':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@tabler/icons':
+        specifier: ^3.59.0
+        version: 3.59.0
+      '@types/express':
+        specifier: ^5.0.6
+        version: 5.0.6
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.4
+      concurrently:
+        specifier: ^9.1.2
+        version: 9.2.5
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vite:
+        specifier: ^8.1.0
+        version: 8.4.1(@types/node@24.19.4)(jiti@2.7.0)
+
   loggbok:
     dependencies:
       '@axis2/data-exchange':
@@ -1033,6 +1070,9 @@ packages:
     resolution: {integrity: sha512-+JezpAGYSxs8/Yd+4fNxF/LkLzqd/YXn6RGpTsU4peX1EhXkUUYJ/A4fgEDh74BRCaznV/1jaN7ovUS+xN/Hbg==}
     engines: {node: '>=6.9.0'}
 
+  '@fontsource/alegreya-sans@5.3.1':
+    resolution: {integrity: sha512-EH/iPckWBdlqaMAmm3nnr8JSa/7uFQ+3SzEpSM9ATPz7tHI06Ik4NPkYS/U3c7SpS3GAU3LBR6i4qADLPnChKg==}
+
   '@fontsource/archivo@5.3.0':
     resolution: {integrity: sha512-5DIMgPVJRi62OqdOVoogCFxP73EkNM/E0YVTSDIQlDEJfDbxqZduwM/YoNZwC9Sx1CDgpKinqf8ckRY1QNIecw==}
 
@@ -1360,6 +1400,9 @@ packages:
 
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
+
+  '@tabler/icons@3.59.0':
+    resolution: {integrity: sha512-NKtHK6GgS2Q6ZwG7PuWyW4omrB57EgxfU202OM6SH6HYff176egrf9k990Q9Ccz7FODPfEMMaA+iPqN6jNiM+w==}
 
   '@tailwindcss/node@4.3.5':
     resolution: {integrity: sha512-yT53FzV4ke0cr/BguDxhWMpm5MJu1O2muzk+tKw6lKHjODAsYArBbWwFbJiaksfzFv1tpkO9QHGzmfs1hJT66g==}
@@ -2551,6 +2594,8 @@ snapshots:
 
   '@babel/runtime@7.29.19': {}
 
+  '@fontsource/alegreya-sans@5.3.1': {}
+
   '@fontsource/archivo@5.3.0': {}
 
   '@fontsource/cinzel@5.3.1': {}
@@ -2760,6 +2805,8 @@ snapshots:
   '@stablelib/base64@1.0.1': {}
 
   '@standard-schema/spec@1.1.0': {}
+
+  '@tabler/icons@3.59.0': {}
 
   '@tailwindcss/node@4.3.5':
     dependencies:
