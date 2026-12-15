@@ -1,0 +1,49 @@
+{
+  "name": "hermod",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Hermod — letters to your future self, delivered by email on the day you choose",
+  "type": "module",
+  "engines": {
+    "node": ">=24.11"
+  },
+  "axis2": {
+    "name": "Hermod",
+    "what": "Letters to the future",
+    "about": "Write a letter now and Hermod emails it to you on the day you choose, from a month to ten years ahead."
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b && vite build",
+    "typecheck": "tsc -b",
+    "test": "node --conditions=development --test \"server/**/*.test.ts\"",
+    "start": "node dist/server/index.js",
+    "dev": "concurrently -k -n web,server -c blue,green \"pnpm dev:web\" \"pnpm dev:server\"",
+    "dev:web": "vite",
+    "dev:server": "node --env-file=dev.env --conditions=development --watch server/index.ts"
+  },
+  "dependencies": {
+    "@axis2/data-exchange": "workspace:*",
+    "@axis2/heimdall-client": "workspace:*",
+    "express": "^5.1.0",
+    "nodemailer": "^7.0.10"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.11",
+    "@types/express": "^5.0.6",
+    "@types/node": "catalog:",
+    "@types/nodemailer": "^7.0.3",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.2",
+    "concurrently": "^9.1.2",
+    "lucide-react": "^0.525.0",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7",
+    "tailwindcss": "^4.1.11",
+    "typescript": "catalog:",
+    "vite": "^8.1.0"
+  }
+}

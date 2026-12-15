@@ -21,6 +21,7 @@ A suite of web modules behind one sign-in. It starts with **Heimdall**, the logi
 | [Tyr](tyr/README.md)                                  | A dossier of people: what they said, when and where, and how you know it (Tier 1)     |
 | [Althing](althing/README.md)                          | Real-time chat: a lobby, rooms and direct messages, under nicknames (Tier 1)          |
 | [Valhalla](valhalla/README.md)                        | Companions you define, on Claude, Grok or GPT, who remember (Tier 3)                  |
+| [Hermod](hermod/README.md)                            | Letters to your future self, emailed on the day you choose (Tier 2)                   |
 | [heimdall-client](packages/heimdall-client/README.md) | How a module learns who is signed in (a package, not a service)                       |
 | [data-exchange](packages/data-exchange/README.md)     | "Your data": export, import and attachment zips, the same in every module (a package) |
 

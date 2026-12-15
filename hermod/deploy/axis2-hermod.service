@@ -1,0 +1,43 @@
+[Unit]
+Description=Hermod, the Axis 2 letters-to-the-future app
+After=network.target
+
+[Service]
+Type=simple
+User=axis2-hermod
+Group=axis2-hermod
+WorkingDirectory=/opt/axis2/hermod
+# Every user's letters live in /var/lib/axis2-hermod (passed to the app as STATE_DIRECTORY).
+StateDirectory=axis2-hermod
+StateDirectoryMode=0700
+UMask=0077
+# Written by deploy/install.sh: Axis 2's domain and Heimdall's addresses, then this module's
+# HOST, PORT, PUBLIC_URL and AXIS_MODULE.
+EnvironmentFile=/etc/axis2/suite.env
+EnvironmentFile=/etc/axis2/hermod.env
+Environment=NODE_ENV=production
+# The password of the mailbox hermod@gansoazul.com.br, put there by hand (see Hermod's README):
+# one line, root-only. systemd hands a copy to the service as $CREDENTIALS_DIRECTORY/smtp-password.
+# The installer makes it empty if it is missing; while it is empty, letters wait and nothing is sent.
+LoadCredential=smtp-password:/etc/axis2/hermod-smtp.password
+ExecStart=/usr/bin/node /opt/axis2/hermod/dist/server/index.js
+Restart=on-failure
+RestartSec=2
+
+# Hardening. Keep this block the same in every module's unit.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target
