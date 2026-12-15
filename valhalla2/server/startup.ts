@@ -22,15 +22,21 @@ export function closeCutShortRuns(db: DatabaseSync): void {
 /**
  * Someone deleted from Heimdall 2 leaves nothing behind: checked now and every hour. The last
  * deletion seen is saved with the data, so each one is handled once. `afterwards` runs after any
- * were deleted (to delete their files). Returns the stop.
+ * were deleted (to delete their files), and `forget` with every id Heimdall 2 listed (for what is
+ * kept outside the database). Returns the stop.
  */
-export function removeGoneUsers(db: DatabaseSync, afterwards: () => void = () => {}): () => void {
+export function removeGoneUsers(
+  db: DatabaseSync,
+  afterwards: () => void = () => {},
+  forget: (ids: readonly string[]) => void = () => {},
+): () => void {
   const watch = watchDeletedUsers({
     lastSeq: () => lastDeletedSeq(db),
     onDeleted(ids, seq) {
       const gone = forgetOwners(db, ids, seq);
       for (const id of gone) console.log(`Deleted the companions and chats of ${id}, deleted from Heimdall 2`);
       if (gone.length > 0) afterwards();
+      forget(ids);
     },
   });
   return () => watch.stop();

@@ -67,6 +67,14 @@ default. See [Chats](docs/chats.md#what-valhalla-2-adds-to-a-request).
 - **When the API declines a turn**, the refusal is kept and shown, and another model can answer
   instead. See [Chats](docs/chats.md#when-the-api-declines-a-turn).
 
+## Your data
+
+**Your data** (beside Account, under the list) downloads every companion as one JSON file, `{ "format": "valhalla2", "version": 2, "exportedAt", "companions": [ … ] }` (see [`@axis2/data-exchange`](../packages/data-exchange/README.md)), and imports such a file back in their place, after showing what it would add, change and delete. Each companion carries its settings and prompt texts, the topics it leaves alone (`quiet`), its pinned moments (`pins`), its `memoryFiles`, its `chats` and its `pictures`. A chat's `messages` are its tree: each message has its `replies`, and the one marked `"active": true` ends the path the chat shows.
+
+The file is the truth, by the app's own rules. A companion is saved as its form saves it (the API it talks to and whether it has memory don't change). A message whose `text` changed is edited, keeping the old words; one the file leaves out is deleted with everything under it, as on the page, and what memory already had of either is marked for correction. A message without an `id` is added where it sits in the tree; a message can't move or change its role. A memory file is saved as your own edit on the Memory page, with a version; leaving `memoryFiles` out leaves memory as it is. Topics and pins can be changed, added (a new pin names its `chat` and `message`) or deleted. Pictures can be renamed (their `caption`) or deleted, never added. An import that would change a companion whose memory is being written waits: try again in a minute. Scenes, tones, read-aloud audio, likes, reasons for rejecting and memory's versions and runs aren't in the file.
+
+The pictures come as a zip of their own, `<picture id>/<file>`, made on the server and deleted after 48 hours. Replies read aloud aren't in it: they can be read again.
+
 ## Documentation
 
 The [`docs/`](docs/README.md) folder explains how everything works:

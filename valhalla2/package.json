@@ -27,6 +27,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "~1.8.0",
+    "@axis2/data-exchange": "workspace:*",
     "@axis2/heimdall2-client": "workspace:*",
     "express": "^5.1.0",
     "openai": "~7.64.0"

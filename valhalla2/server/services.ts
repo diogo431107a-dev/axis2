@@ -53,10 +53,18 @@ export function createServices(db: DatabaseSync) {
 
   const pictures = startPictures(db);
   // A deleted user's pictures go with their companions; their files go right after.
-  const stopDeletedUsers = removeGoneUsers(db, () => {
-    const swept = pictures.files.sweep(knownFiles(db));
-    if (swept > 0) console.log(`Deleted ${swept} picture file(s) of deleted users`);
-  });
+  // What else keeps something of a user's outside the database (the Your data zip) is told too.
+  const forgetters: ((ids: readonly string[]) => void)[] = [];
+  const stopDeletedUsers = removeGoneUsers(
+    db,
+    () => {
+      const swept = pictures.files.sweep(knownFiles(db));
+      if (swept > 0) console.log(`Deleted ${swept} picture file(s) of deleted users`);
+    },
+    (ids) => {
+      for (const forget of forgetters) forget(ids);
+    },
+  );
   const speech = startSpeech(db);
 
   const auth = heimdall2Auth({ module: "valhalla2" });
@@ -111,6 +119,8 @@ export function createServices(db: DatabaseSync) {
     tones: createTones({ db, read: readOnItsApi }),
     remembered,
     moment,
+    /** Also forgets these users' things kept outside the database, when they are deleted. */
+    onUsersDeleted: (forget: (ids: readonly string[]) => void) => void forgetters.push(forget),
     ownedBy,
     companionOf,
     /** Stops the timers, so the process can end. */

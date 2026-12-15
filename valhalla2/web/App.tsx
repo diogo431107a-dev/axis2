@@ -7,6 +7,7 @@ import { PageContext, usePage, type Page, type Selection } from "./page.ts";
 import { CompanionForm } from "./forms/CompanionForm.tsx";
 import { Chat } from "./views/chat/Chat.tsx";
 import { Gallery } from "./views/Gallery.tsx";
+import { YourDataDialog } from "./views/YourDataDialog.tsx";
 import { Memory } from "./views/memory/Memory.tsx";
 import { Start } from "./views/Start.tsx";
 import { About } from "./ui/About.tsx";
@@ -27,6 +28,7 @@ export function App() {
   const [loadError, setLoadError] = useState("");
   const [selection, setSelection] = useState<Selection>({ kind: "none" });
   const [railOpen, setRailOpen] = useState(false);
+  const [yourData, setYourData] = useState(false);
 
   const reload = useCallback(async () => {
     const [companions, chats] = await Promise.all([
@@ -121,6 +123,10 @@ export function App() {
             <a href={me.accountUrl} className="text-faint hover:text-accent">
               Account
             </a>
+            <span className="text-faint"> · </span>
+            <button type="button" className="text-faint hover:text-accent" onClick={() => setYourData(true)}>
+              Your data
+            </button>
           </div>
         </nav>
 
@@ -136,6 +142,7 @@ export function App() {
           </div>
         </main>
       </div>
+      {yourData && <YourDataDialog onClose={() => setYourData(false)} />}
     </PageContext.Provider>
   );
 }

@@ -2,6 +2,10 @@
 
 What changed in Valhalla 2, newest first. Each version is tagged in git as `valhalla2-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
+## Unreleased
+
+- **Your data.** **Your data**, beside Account under the list, downloads every companion (its settings, chats, memory files, pinned moments, topics left alone and pictures' details) as one JSON file, and imports such a file back in their place, so you can correct it with another tool and bring it back. Before anything changes it shows how much would be added, changed and deleted, and asks you to confirm. Anything the file leaves out is deleted; edited messages keep their old words, as when you edit them in a chat. The pictures can be downloaded as a zip, which the server deletes after 48 hours.
+
 ## 0.0.2 — 2026-12-14
 
 - **Valhalla 2 joins Axis 2.** It is Valhalla 2 from Axis 1 (0.0.71), the same companions. Users sign in with their Heimdall 2 account, and it is in the **Tier 3** plan, the only module there: every message costs the server's API keys. It starts with no companions. Valhalla 2 in Axis 1 is switched off when this one is installed.

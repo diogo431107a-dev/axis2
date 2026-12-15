@@ -703,6 +703,9 @@ importers:
       '@anthropic-ai/sdk':
         specifier: ~1.8.0
         version: 1.8.0
+      '@axis2/data-exchange':
+        specifier: workspace:*
+        version: link:../packages/data-exchange
       '@axis2/heimdall2-client':
         specifier: workspace:*
         version: link:../packages/heimdall2-client
