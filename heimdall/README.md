@@ -158,6 +158,8 @@ Modules use [`@axis2/heimdall-client`](../packages/heimdall-client/README.md) ra
 - **`GET /internal/deleted?after=<seq>`** returns `{"deleted":[{"seq","id","deletedAt"}],"last"}`, the accounts deleted after `seq`, oldest first, at most 1000 at a time.
   - Only a module's server on the same machine may ask: a request through Caddy, or from another address, gets a 404.
   - A module remembers `last` and deletes the data of every id listed. Nothing else ever makes a module delete a user's data.
+- **`GET /internal/email?id=<id>`** returns `{"id","email","name"}` for a confirmed account, and `404 {"error","gone":true}` for one that doesn't exist or isn't confirmed. It is for a module that mails its user on its own (Hermod), asked right before sending: modules never store emails.
+  - Only a module's server on the same machine may ask, as for `/internal/deleted`. Ids are random, so they can't be guessed.
 - **`/?next=<url>`**: after signing in, or at once if already signed in, the browser goes back to that URL, if it belongs to an installed module. When the user's plan doesn't include that module, it goes to the plans page instead. Any other address is ignored, so this can't be used as an open redirect.
 - **The cookie** is `heimdall2_sid`, a name kept from when this was Heimdall 2: renaming it would sign everyone out, and `heimdall_sid` was Axis 1's. On a server it is scoped to the whole domain (`COOKIE_DOMAIN`), so every module's subdomain receives it. It stays HttpOnly, Secure and SameSite=Lax.
 

@@ -1,5 +1,9 @@
 # Heimdall 2 changelog
 
+## Unreleased
+
+- **Hermod can find your email address.** Hermod, the new mail scheduler, asks Heimdall for your current email address on the day a letter is due, so a letter still reaches you if you change your address in the meantime. Only modules on the server itself can ask, and none of them keeps the address. The development server lists Hermod (Tier 2) too, so it can be tried with `pnpm dev`.
+
 ## 0.0.41 — 2026-12-15
 
 - **Roundcube in Bifrost.** Bifrost has a card for Roundcube, the webmail, for Tier 1 and up. It takes its place among the modules you open most; the Free plan sees it under **Not in your plan**. Roundcube keeps its own sign-in (your email address and its password). Other apps on the server can be listed the same way, from `deploy/links/`; see the main README.

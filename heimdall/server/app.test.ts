@@ -821,6 +821,27 @@ describe("for the modules", () => {
     }
   });
 
+  test("/internal/email gives a confirmed account's email and name, and refuses requests that came through the proxy", async () => {
+    const local = await startApp();
+    try {
+      const id = await local.makeUser("gus", PASSWORD);
+      const user = local.app.users.byId(id)!;
+      const b = local.browser();
+      const found = await b.get(`/internal/email?id=${encodeURIComponent(id)}`);
+      assert.equal(found.status, 200);
+      assert.deepEqual(JSON.parse(found.text), { id, email: user.email, name: user.name });
+      assert.equal((await b.get(`/internal/email?id=${id}`, { "x-forwarded-for": "203.0.113.9" })).status, 404);
+      assert.equal((await b.get("/internal/email")).status, 400);
+      const unknown = await b.get("/internal/email?id=nobody");
+      assert.equal(unknown.status, 404);
+      assert.deepEqual(JSON.parse(unknown.text), { error: "No such user", gone: true });
+      local.app.users.delete(id);
+      assert.equal((await b.get(`/internal/email?id=${id}`)).status, 404);
+    } finally {
+      await local.close();
+    }
+  });
+
   test("/healthz answers ok", async () => {
     assert.equal((await t.browser().get("/healthz")).text, "ok");
   });

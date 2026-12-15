@@ -1,0 +1,8 @@
+{
+  "key": "hermod",
+  "name": "Hermod",
+  "what": "Letters to the future",
+  "about": "Hermod's dev server (pnpm dev): the app on port 5190, its API on 4017.",
+  "url": "http://127.0.0.1:5190",
+  "tier": "2"
+}
