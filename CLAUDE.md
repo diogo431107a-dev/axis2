@@ -20,6 +20,17 @@ Every module depends on Heimdall (`heimdall/`) for sign-in, so its contract with
 - A module never deletes a user's data unless `/internal/deleted` lists that id.
 - Users and their data live in databases on the server, never in this repository. The repository is public.
 
+## Dates and language
+
+Every module shows dates and times the same way, whatever language the reader's browser uses and however the dates are stored. The interface is English only, with no internationalization.
+
+- Dates are ISO 8601, `2026-12-15`; months are `2026-12`. Never a day or month without its year (`12-15`, `Dec`, `02`), except as column labels in a grid whose heading gives the year.
+- Times are `14:30` on a 24-hour clock, with `:05` seconds where they matter. Date and time together: `2026-12-15 14:30`.
+- Weeks start on Monday and are numbered the ISO way (`2026-W51`). There is no setting to change that.
+- Where the day of the week is shown, it is the ISO week and day number (Monday is 1) followed by the English name: `2026-12-15 W51-2 Tue`. When the week belongs to the other year, it carries that year: `2027-01-01 2026-W53-5 Fri`. Where the date is already clear from its context, `W51-2 Tue` alone is enough.
+- Never format for display with `toLocaleString`, `toLocaleDateString` or `Intl.DateTimeFormat` in the browser's locale: they follow its language. Numbers that need grouping use `"en-US"`.
+- No `<input type="date">`, `"time"` or `"datetime-local"`: they show dates the browser's way. Use a text field that takes `YYYY-MM-DD` (and `HH:MM`), with a small Monday-first month to pick from, as Chronos's `DateField` and `TimeField` do. Copy it into the module rather than sharing it.
+
 ## Environments
 
 | Where                      | What it is                            | Rules                                                                                                                                                                                                      |
