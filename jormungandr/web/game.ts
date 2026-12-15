@@ -786,6 +786,9 @@ function onChange(e: Event) {
 /** Starts the game: the player's saved one, or a new player's. */
 export function start(player: Me, saved: Game | null, notice: string, reload: () => Promise<void>) {
   me = player;
+  // Admins get a link to the card studio.
+  const studio = document.querySelector<HTMLElement>("#studioLink");
+  if (studio) studio.hidden = !me.admin;
   reloadCards = async () => {
     await reload();
     render();

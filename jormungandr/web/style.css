@@ -199,6 +199,25 @@ nav button[aria-current="page"] {
 nav button:hover {
   color: var(--ink);
 }
+/* The card studio's link, for admins. */
+nav a.navlink {
+  flex: none;
+  min-height: 44px;
+  padding: 6px 14px;
+  border-radius: 10px;
+  color: var(--brass2);
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+}
+nav a.navlink[hidden] {
+  display: none;
+}
+nav a.navlink:hover {
+  background: var(--pan);
+}
 
 .cd {
   width: var(--w, 100%);

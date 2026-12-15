@@ -22,7 +22,7 @@
     "start": "node dist/server/index.js",
     "dev": "concurrently -k -n web,server -c blue,green \"pnpm dev:web\" \"pnpm dev:server\"",
     "dev:web": "vite",
-    "dev:server": "node --env-file=dev.env --conditions=development --watch server/index.ts"
+    "dev:server": "node --env-file=dev.env --env-file-if-exists=data/secret.env --conditions=development --watch server/index.ts"
   },
   "dependencies": {
     "@axis2/data-exchange": "workspace:*",

@@ -100,6 +100,46 @@ export function createStore(db: DatabaseSync, artFolder: string, now: () => Date
 
   const cardExists = (id: string) => !!db.prepare("SELECT 1 FROM cards WHERE id = ?").get(id);
 
+  /** A card's definition and whether it is in the game, or null. */
+  function cardOf(id: string): { def: CardDef; inGame: boolean } | null {
+    const row = db.prepare("SELECT def, retired FROM cards WHERE id = ?").get(id) as
+      { def: string; retired: number } | undefined;
+    return row ? { def: JSON.parse(row.def) as CardDef, inGame: row.retired === 0 } : null;
+  }
+
+  /**
+   * Writes a card: a new one goes last, out of the game unless `inGame` says otherwise; an existing
+   * one keeps its place, and its state unless `inGame` is given. Returns whether anything changed.
+   * The caller checks the definition (readCardDef) and runs it in a transaction with whatever else
+   * it changes.
+   */
+  function writeCard(def: CardDef, inGame?: boolean): "added" | "changed" | "unchanged" {
+    const old = cardOf(def.id);
+    const json = JSON.stringify(def);
+    if (!old) {
+      const { p } = db.prepare("SELECT COALESCE(MAX(position), -1) + 1 AS p FROM cards").get() as { p: number };
+      db.prepare("INSERT INTO cards (id, position, def, retired, updated_at) VALUES (?, ?, ?, ?, ?)").run(
+        def.id,
+        p,
+        json,
+        inGame ? 0 : 1,
+        at(),
+      );
+      bumpCards();
+      return "added";
+    }
+    const playing = inGame ?? old.inGame;
+    if (JSON.stringify(old.def) === json && playing === old.inGame) return "unchanged";
+    db.prepare("UPDATE cards SET def = ?, retired = ?, updated_at = ? WHERE id = ?").run(
+      json,
+      playing ? 0 : 1,
+      at(),
+      def.id,
+    );
+    bumpCards();
+    return "changed";
+  }
+
   // ---- Pictures ------------------------------------------------------------------------------
 
   /** The picture of a card's stage: its file and type, and the hash its address carries. */
@@ -244,6 +284,9 @@ export function createStore(db: DatabaseSync, artFolder: string, now: () => Date
     seedIfEmpty,
     listCards,
     cardExists,
+    cardOf,
+    writeCard,
+    transaction,
     artOf,
     setArt,
     removeArt,

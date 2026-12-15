@@ -28,6 +28,17 @@ import upload from "@tabler/icons/outline/upload.svg?raw";
 import photo from "@tabler/icons/outline/photo.svg?raw";
 import trash from "@tabler/icons/outline/trash.svg?raw";
 import user from "@tabler/icons/outline/user.svg?raw";
+// The card studio's.
+import brush from "@tabler/icons/outline/brush.svg?raw";
+import check from "@tabler/icons/outline/check.svg?raw";
+import deviceFloppy from "@tabler/icons/outline/device-floppy.svg?raw";
+import eyeOff from "@tabler/icons/outline/eye-off.svg?raw";
+import fileExport from "@tabler/icons/outline/file-export.svg?raw";
+import fileImport from "@tabler/icons/outline/file-import.svg?raw";
+import loader2 from "@tabler/icons/outline/loader-2.svg?raw";
+import search from "@tabler/icons/outline/search.svg?raw";
+import settings from "@tabler/icons/outline/settings.svg?raw";
+import wand from "@tabler/icons/outline/wand.svg?raw";
 
 const SVG: Record<string, string> = {
   "arrow-big-up-lines": arrowBigUpLines,
@@ -57,6 +68,16 @@ const SVG: Record<string, string> = {
   photo: photo,
   trash: trash,
   user: user,
+  brush: brush,
+  check: check,
+  "device-floppy": deviceFloppy,
+  "eye-off": eyeOff,
+  "file-export": fileExport,
+  "file-import": fileImport,
+  "loader-2": loader2,
+  search: search,
+  settings: settings,
+  wand: wand,
 };
 
 export type IconName = keyof typeof SVG;
