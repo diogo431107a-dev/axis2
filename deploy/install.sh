@@ -248,7 +248,9 @@ EOF
 fi
 
 # A change in suite.env or in the list of modules reaches the running modules by a restart.
-others=$(registry | awk -v m="$MODULE" '$1 != m { print "axis2-" $1 }' | xargs)
+# Only modules installed on this machine: try-restart refuses a unit that doesn't exist.
+others=$(registry | awk -v m="$MODULE" '$1 != m { print "axis2-" $1 }' |
+  while read -r unit; do if [[ -f /etc/systemd/system/$unit.service ]]; then echo "$unit"; fi; done | xargs)
 if [[ -n $suite_changed && -n $others ]]; then
   # shellcheck disable=SC2086
   systemctl try-restart $others
