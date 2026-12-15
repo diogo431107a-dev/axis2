@@ -5,7 +5,7 @@
 // Atman GTD artifact's, wrap a system as { data: {...} }: those still import.
 import { randomUUID } from "node:crypto";
 import { DataFileError, dataFile, readDataFile, type Counts, type ImportResult } from "@axis2/data-exchange/server";
-import { MAX_STATE_BYTES, isState } from "./app.ts";
+import { MAX_STATE_BYTES, isState, itemIds } from "./app.ts";
 import type { Store } from "./store.ts";
 
 /** The page puts ids into its HTML as they are, so they stay plain. */
@@ -139,7 +139,10 @@ export function createDataExchange(store: Store) {
       const doc = store.get(owner);
       const summary = counts(doc.data === null ? null : (JSON.parse(doc.data) as Json), system);
       const changes = Object.values(summary).some((c) => c.added + c.changed + c.deleted > 0);
-      if (!preview && changes) store.replace(owner, JSON.stringify(system));
+      if (!preview && changes) {
+        store.replace(owner, JSON.stringify(system));
+        store.ackMail(owner, itemIds(system));
+      }
       return { preview, summary };
     },
   };

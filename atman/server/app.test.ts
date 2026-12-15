@@ -285,6 +285,58 @@ describe("your data", () => {
   });
 });
 
+describe("capture by email", () => {
+  const mail = async (user: string | null) => fetch(`${base}/api/mail`, as(user));
+
+  test("GET /api/mail lists the user's waiting mail, and needs a user whose plan includes Atman", async () => {
+    store.addMail("id-ana", { id: "m-api1", title: "Buy milk #personal", note: "Two litres" });
+    store.addMail("id-bob", { id: "m-api2", title: "Bob's", note: "" });
+    const r = await mail("ana");
+    assert.equal(r.status, 200);
+    const body = (await r.json()) as { mail: { id: string; title: string; note: string; receivedAt: number }[] };
+    assert.deepEqual(
+      body.mail.map((m) => [m.id, m.title, m.note]),
+      [["m-api1", "Buy milk #personal", "Two litres"]],
+    );
+    assert.equal(typeof body.mail[0]!.receivedAt, "number");
+    assert.equal((await mail(null)).status, 401);
+    assert.equal((await mail("fay")).status, 401);
+  });
+
+  test("a save whose items hold a waiting mail's id ends its wait; other saves leave it", async () => {
+    store.addMail("id-ana", { id: "m-api3", title: "Later", note: "" });
+    const rev = store.get("id-ana").rev;
+    const item = (id: string) => ({ id, ws: "w", list: "inbox", title: "x" });
+    assert.equal((await put("ana", { rev, data: { ...SYSTEM, items: [item("other")] } })).status, 200);
+    assert.equal(store.pendingMail("id-ana").length, 2);
+    // Refused saves (an old revision) end nothing.
+    assert.equal((await put("ana", { rev, data: { ...SYSTEM, items: [item("m-api1")] } })).status, 409);
+    assert.equal(store.pendingMail("id-ana").length, 2);
+    assert.equal((await put("ana", { rev: rev + 1, data: { ...SYSTEM, items: [item("m-api1")] } })).status, 200);
+    assert.deepEqual(
+      store.pendingMail("id-ana").map((m) => m.id),
+      ["m-api3"],
+    );
+    // An import that holds it ends it too.
+    const file = {
+      format: "atman",
+      version: 2,
+      system: { ...SYSTEM, ws: [{ id: "w", name: "Work" }], items: [item("m-api3")] },
+    };
+    const r = await fetch(
+      `${base}/api/data`,
+      as("ana", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", Origin: base },
+        body: JSON.stringify(file),
+      }),
+    );
+    assert.equal(r.status, 200, await r.clone().text());
+    assert.deepEqual(store.pendingMail("id-ana"), []);
+    assert.equal(store.pendingMail("id-bob").length, 1);
+  });
+});
+
 describe("deleted users", () => {
   test("their systems are deleted, and only theirs", async () => {
     await put("bob", { rev: 0, data: SYSTEM });

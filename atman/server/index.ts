@@ -2,6 +2,7 @@
 import { createServer } from "node:http";
 import { watchDeletedUsers } from "@axis2/heimdall-client/server";
 import { createApp } from "./app.ts";
+import { imapMailbox, imapSettingsFromEnv, watchMailbox } from "./mailbox.ts";
 import { openDb, Store } from "./store.ts";
 
 const HOST = process.env.HOST ?? "127.0.0.1";
@@ -24,6 +25,11 @@ watchDeletedUsers({
   lastSeq: () => store.lastDeletedSeq(),
   onDeleted: (ids, seq) => store.deleteOwners(ids, seq),
 });
+
+// Capture by email: mail sent to gtd@ becomes Inbox items, once the mailbox password is there.
+const imap = imapSettingsFromEnv(process.env);
+if (imap) watchMailbox(imapMailbox(imap), { store });
+else console.log("Capture by email is off: no mailbox password (/etc/axis2/atman-imap.password).");
 
 server.listen(PORT, HOST, () => {
   console.log(`Atman listening on http://${HOST}:${PORT}, public address ${PUBLIC_URL}`);

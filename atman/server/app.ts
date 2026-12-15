@@ -117,6 +117,16 @@ export function isState(value: unknown): boolean {
   return Array.isArray(v.ws) && v.ws.length > 0 && Array.isArray(v.items) && Array.isArray(v.projects);
 }
 
+/** The ids of a saved system's items, in any list. */
+export function itemIds(state: unknown): string[] {
+  const items = (state as { items?: unknown }).items;
+  if (!Array.isArray(items)) return [];
+  return items.flatMap((i) => {
+    const id = (i as { id?: unknown } | null)?.id;
+    return typeof id === "string" ? [id] : [];
+  });
+}
+
 export function createApp(options: AppOptions) {
   const { store } = options;
   const auth = heimdallAuth({ module: "atman", ...options.heimdall });
@@ -174,6 +184,11 @@ export function createApp(options: AppOptions) {
       return yourData(req, res, () => sendJson(res, 404, { error: "No such API" }));
     }
 
+    // Capture by email: mail sent to gtd@, waiting for the page to put it in the Inbox.
+    if (path === "/api/mail" && req.method === "GET") {
+      return sendJson(res, 200, { mail: store.pendingMail(user.id) });
+    }
+
     if (path === "/api/state" && req.method === "GET") {
       const doc = store.get(user.id);
       return sendJson(res, 200, { rev: doc.rev, data: doc.data === null ? null : JSON.parse(doc.data) });
@@ -197,7 +212,11 @@ export function createApp(options: AppOptions) {
         return sendJson(res, 400, { error: "Expected { rev, data } with a whole GTD system" });
       }
       const result = store.put(user.id, body.rev as number, JSON.stringify(body.data));
-      if (result.ok) return sendJson(res, 200, { rev: result.rev });
+      if (result.ok) {
+        // Mail the page has put in the Inbox stops waiting.
+        store.ackMail(user.id, itemIds(body.data));
+        return sendJson(res, 200, { rev: result.rev });
+      }
       const cur = result.current;
       return sendJson(res, 409, { rev: cur.rev, data: cur.data === null ? null : JSON.parse(cur.data) });
     }
