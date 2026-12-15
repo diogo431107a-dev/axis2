@@ -1,5 +1,9 @@
 # Vinr changelog
 
+## Unreleased
+
+- **Dates the suite's way.** Birthdays and other dates read `1986-10-13` (`--10-13` when the year is left out), Upcoming's headings read `2026-10` and its days `10-13 Tue`, and when something was saved or deleted reads `2026-12-15 14:30`, whatever language your browser is set to. In the contact form a date is now entered year, month, day, with the month as a number.
+
 ## 0.0.5 — 2026-12-15
 
 - **Heimdall 2 is now called Heimdall.** Links to your account and to sign in go to `heimdall.gansoazul.com.br`.
