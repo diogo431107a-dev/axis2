@@ -76,7 +76,7 @@ Every module lets its users export their data as one JSON file, change it with a
 `deploy/backup/` backs Axis 2 up every night at about 03:30 with [restic](https://restic.net/), into two repositories that don't depend on each other: one on this server's disk (`/var/backups/axis2/restic`), and one in pCloud (`axis2-restic`, through rclone) once it is set up. Each keeps 7 daily, 4 weekly and 12 monthly snapshots, encrypted with one password. On Sundays both are checked. If anything fails, a mail goes to the address in `/etc/axis2/backup/notify`.
 
 - **What's in it:** every module's `/var/lib/axis2-<module>`. Databases are copied with SQLite's own `.backup` while the modules run, then checked. Files are copied as they are: Yggdrasil's attachments, Valhalla's pictures and speech. Valhalla's own `backups/` is left out because it only repeats its database. `/etc/axis2` is copied too, but without any file only root can read.
-- **What's never in it:** `janus.key`, Valhalla's API keys, the mail passwords, PayPal's secret, and the backup's own `/etc/axis2/backup`. Keep those, and the backups' password, off the server, for example in KeePassXC on your computer. Without the password no backup can be read. Without `janus.key`, Janus's data can't be read even after a restore.
+- **What's never in it:** `janus.key`, Valhalla's API keys, the mail passwords, PayPal's secret, and the backup's own `/etc/axis2/backup`. The backups' password has to live on the server for the nightly run, so anyone who had it and your pCloud would have every key. The keys get a backup of their own instead, under a passphrase only you know (see Keys, below). Without `janus.key`, Janus's data can't be read even after a restore.
 
 ### Setting it up
 
@@ -99,4 +99,20 @@ sudo /opt/axis2/backup/restore.sh config                      # /etc/axis2's set
 
 A restore asks first. It then stops the module, moves its current data aside to `/var/lib/axis2-<module>.before-restore-<date>`, puts the snapshot's data in place and starts the module again. Nothing is deleted: remove the moved-aside folder when you're sure.
 
-On a new server, set up the backup first with the same password in `/etc/axis2/backup/restic.password` and the same rclone.conf, put `janus.key` back, install each module, and restore each one. To restore everything from pCloud with no server at all: `restic -r rclone:pcloud:axis2-restic restore latest --target <folder>`, with rclone set up as in step 1.
+On a new server, open the newest key backup first (see Keys, below) and copy its files into `/etc/axis2`, `backup/` included. Then run `deploy/backup/install.sh`, which keeps the restic password and rclone.conf it finds, install each module, and restore each one. To restore everything from pCloud with no server at all: `restic -r rclone:pcloud:axis2-restic restore latest --target <folder>`, with rclone set up as in step 1.
+
+### Keys
+
+The keys and passwords in `/etc/axis2` are every file there that only root can read: `janus.key`, Valhalla's API keys, PayPal's secret, the mail passwords, and the backup's own `restic.password` and `rclone.conf`. They are backed up apart, by hand, under a passphrase you type each time. The server never stores it, so a key backup in pCloud is useless to anyone without it.
+
+```bash
+sudo /opt/axis2/backup/keys.sh save        # asks for the passphrase twice, then uploads to pCloud
+sudo /opt/axis2/backup/keys.sh list        # the key backups in pCloud, newest first
+sudo /opt/axis2/backup/keys.sh restore     # opens the newest into /root/axis2-keys-restore-<date>
+```
+
+- **Each save** is one new file in pCloud, `axis2-keys/axis2-keys-<YYYY-MM-DD-HHMM>.tar.gpg`. It is a tar archive encrypted with AES-256 (OpenPGP, `gpg --symmetric`), checked before it is uploaded. Old ones are never replaced or deleted.
+- **The passphrase:** 12 characters or more. Keep it in KeePassXC on your computer and on paper, never in Janus (Janus needs these very keys). It is the one thing that can't be recovered: without it, the key backups are lost.
+- **The reminder:** the nightly backup compares the keys with the last key backup. When one is new, changed or gone, or there is no key backup yet, its alert mail says so and names them. Save again then.
+- **Restoring** never writes `/etc/axis2`. The files go into a new root-only folder, and you copy back what you need (`sudo cp -p …/janus.key /etc/axis2/`, then restart that module). Remove the folder afterwards: it holds every key, unencrypted.
+- **With no server at all:** download the file from pCloud's web page and open it with gpg (Gpg4win on Windows): `gpg -d axis2-keys-….tar.gpg | tar -x`. `backup/restic.password` and `backup/rclone.conf` in it then open the nightly backups too.

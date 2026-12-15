@@ -2,6 +2,10 @@
 
 Each module has its own changelog in its folder. This file lists the releases of Axis 2 as a whole, with every module's version at the time.
 
+## Unreleased
+
+- **Key backup.** The keys and passwords the nightly backup leaves out (`janus.key`, Valhalla's API keys, PayPal's secret, the mail passwords, and the backup's own password and pCloud token) now have a backup of their own in pCloud. It is encrypted with a passphrase only you know, which the server never stores. `keys.sh save` makes one, `keys.sh restore` opens one, and any computer with gpg can open it too. The nightly backup's mail now reminds you when a key has changed since your last key backup, and its subject says "needs attention". See README, "Backups", "Keys". **By hand**, once: `sudo bash deploy/backup/install.sh`, then `sudo /opt/axis2/backup/keys.sh save`, and keep the passphrase in KeePassXC and on paper. Until then, every nightly mail reminds you.
+
 ## 0.0.159 — 2026-12-15
 
 - **Nightly backups.** Every night at about 03:30, everything Axis 2 keeps (each module's data and its settings) is saved, encrypted, on this server and in your pCloud, keeping 7 daily, 4 weekly and 12 monthly copies. Keys and passwords are never in it. If a backup fails, you get a mail. `restore.sh` puts one module's data back from any copy. See README, "Backups". **By hand**, once: set up pCloud in rclone on your computer, then run `sudo bash deploy/backup/install.sh` and save the password it shows off the server, together with `janus.key` and Valhalla's API keys. Put the pCloud section in `/etc/axis2/backup/rclone.conf` and your address in `/etc/axis2/backup/notify`, and run the installer again.

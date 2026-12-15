@@ -9,6 +9,8 @@
 # 3. Saves the staging folder as a snapshot in each repository (this server's disk, then pCloud
 #    once rclone.conf has a token), and keeps 7 daily, 4 weekly and 12 monthly snapshots.
 #    On Sundays it also checks each repository.
+# 4. Reminds the owner (through the alert mail) when a key in /etc/axis2 has changed since the last
+#    key backup, made by hand with keys.sh under a passphrase the server never sees.
 #
 # Exits non-zero if anything failed, so systemd runs axis2-backup-alert. A pCloud failure doesn't
 # undo the local snapshot.
@@ -104,8 +106,22 @@ for name in "${repos[@]}"; do
   fi
 done
 
+# ---- 4. Keys: saved apart by keys.sh, under the owner's own passphrase -----------------------
+
+if [[ ! -f $KEYS_HASH ]]; then
+  echo "REMINDER: the keys in $ETC_DIR have no key backup yet. Run: sudo /opt/axis2/backup/keys.sh save" >&2
+  failed+=("keys: never saved")
+else
+  # Lines only in one of the two lists name a key that is new, gone or changed.
+  changed=$(diff <(cat "$KEYS_HASH") <(key_hashes) | awk '/^[<>]/ { print $3 }' | LC_ALL=C sort -u | xargs || true)
+  if [[ -n $changed ]]; then
+    echo "REMINDER: keys changed since the last key backup: $changed. Run: sudo /opt/axis2/backup/keys.sh save" >&2
+    failed+=("keys: changed")
+  fi
+fi
+
 if ((${#failed[@]})); then
-  echo "Backup finished with errors: ${failed[*]}" >&2
+  echo "Backup finished with errors or reminders: ${failed[*]}" >&2
   exit 1
 fi
 echo "Backup done: $modules modules, repositories: ${repos[*]}."

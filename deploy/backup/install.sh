@@ -3,7 +3,7 @@
 #
 #   sudo bash deploy/backup/install.sh
 #
-# Installs restic, rclone and sqlite3; copies the scripts to /opt/axis2/backup and the units to
+# Installs restic, rclone, sqlite3 and gnupg; copies the scripts to /opt/axis2/backup and the units to
 # /etc/systemd/system; makes /etc/axis2/backup with the restic password (once, never replaced),
 # an empty notify file and an rclone.conf to fill in; makes each repository that is missing; and
 # starts axis2-backup.timer. How backups work, and the steps by hand: README.md, "Backups".
@@ -16,15 +16,15 @@ source "$HERE/common.sh"
 APP_DIR=/opt/axis2/backup
 UNITS=(axis2-backup.service axis2-backup.timer axis2-backup-alert.service)
 
-echo "==> Packages: restic, rclone, sqlite3"
-apt-get install -y -q restic rclone sqlite3 >/dev/null
+echo "==> Packages: restic, rclone, sqlite3, gnupg"
+apt-get install -y -q restic rclone sqlite3 gnupg >/dev/null
 echo "    $(restic version | head -n 1)"
 echo "    $(rclone version | head -n 1)"
 
 echo "==> Scripts in $APP_DIR, units in /etc/systemd/system"
 install -d -m 755 "$APP_DIR"
 install -m 644 "$HERE/common.sh" "$APP_DIR/common.sh"
-for script in axis2-backup.sh restore.sh alert.sh; do
+for script in axis2-backup.sh restore.sh alert.sh keys.sh; do
   install -m 755 "$HERE/$script" "$APP_DIR/$script"
 done
 for unit in "${UNITS[@]}"; do
@@ -105,4 +105,6 @@ grep -Eqv '^[[:space:]]*(#|$)' "$CONF_DIR/notify" ||
   echo "Next: put the address to tell about failures in $CONF_DIR/notify (sudo vim $CONF_DIR/notify)."
 pcloud_configured ||
   echo "Next: set up pCloud in $RCLONE_CONFIG, then run this installer again (README.md, \"Backups\")."
+[[ -f $KEYS_HASH ]] ||
+  echo "Next: back up the keys under a passphrase of your own: sudo $APP_DIR/keys.sh save"
 echo "Run a backup now with: sudo systemctl start axis2-backup && sudo journalctl -u axis2-backup -f"

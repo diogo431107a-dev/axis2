@@ -15,13 +15,16 @@ BACKUP_DIR="${AXIS2_BACKUP_DIR:-/var/backups/axis2}"
 STAGE="$BACKUP_DIR/staging"                        # what each snapshot holds, rebuilt every run
 LOCAL_REPO="${AXIS2_LOCAL_REPO:-$BACKUP_DIR/restic}"
 PCLOUD_REPO="${AXIS2_PCLOUD_REPO:-rclone:pcloud:axis2-restic}"
+PCLOUD_KEYS="${AXIS2_PCLOUD_KEYS:-pcloud:axis2-keys}"   # the key backups (keys.sh), apart from restic
+KEYS_HASH="$CONF_DIR/keys.sha256"                  # what the last key backup held, by sha256
 SNAPSHOT_HOST=axis2
 SNAPSHOT_TAG=nightly
 
 export RESTIC_PASSWORD_FILE="$CONF_DIR/restic.password"
 export RCLONE_CONFIG="$CONF_DIR/rclone.conf"
 export RESTIC_CACHE_DIR="${AXIS2_RESTIC_CACHE:-/var/cache/axis2/restic}"
-export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin${AXIS2_EXTRA_PATH:+:$AXIS2_EXTRA_PATH}
+# AXIS2_EXTRA_PATH (tests only) comes first, so stand-ins replace the real restic and rclone.
+export PATH=${AXIS2_EXTRA_PATH:+$AXIS2_EXTRA_PATH:}/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 die() {
   echo "$*" >&2
@@ -37,6 +40,21 @@ pcloud_configured() {
   [[ -r $RCLONE_CONFIG ]] &&
     grep -q '^\[pcloud\]' "$RCLONE_CONFIG" &&
     grep -Eq '^token[[:space:]]*=[[:space:]]*[^[:space:]]' "$RCLONE_CONFIG"
+}
+
+# The key files: every file in /etc/axis2 that others can't read (the nightly backup takes the
+# rest), the backup's own restic.password and rclone.conf included. Paths relative to /etc/axis2.
+key_files() {
+  [[ -d $ETC_DIR ]] || return 0
+  (cd "$ETC_DIR" && find . -type f ! -perm -o=r ! -path "./${KEYS_HASH#"$ETC_DIR"/}" -printf '%P\n' | LC_ALL=C sort)
+}
+
+# "<sha256>  <path>" for each key file, as keys.sha256 holds them.
+key_hashes() {
+  local files
+  files=$(key_files)
+  [[ -n $files ]] || return 0
+  (cd "$ETC_DIR" && tr '\n' '\0' <<<"$files" | xargs -0 sha256sum)
 }
 
 # The repository a name stands for: local or pcloud.
