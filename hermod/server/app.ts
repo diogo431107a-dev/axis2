@@ -58,7 +58,8 @@ export function createApp(options: AppOptions): { app: express.Express; letters:
     res.json(letters.rules());
   });
 
-  // Every letter, waiting and sent. Each comes with a preview of its body.
+  // Every letter, waiting and sent. A waiting one is sealed: only its dates. A sent one comes with
+  // a preview of its body.
   app.get("/api/letters", (req, res) => {
     res.json(letters.listLetters(owner(req)));
   });
@@ -73,20 +74,20 @@ export function createApp(options: AppOptions): { app: express.Express; letters:
     answer(res, () => res.status(201).json(letters.createLetter(owner(req), req.body)));
   });
 
-  // With baseUpdatedAt (the version the page started from), a letter saved since then answers
-  // 409 with that version instead of being overwritten.
-  app.put("/api/letters/:id", (req, res) => {
-    const { baseUpdatedAt } = (req.body ?? {}) as { baseUpdatedAt?: unknown };
-    if (baseUpdatedAt !== undefined && typeof baseUpdatedAt !== "string") {
-      return void res.status(400).json({ error: "baseUpdatedAt must be a string" });
-    }
-    answer(res, () => res.json(letters.updateLetter(req.params.id, owner(req), req.body, baseUpdatedAt ?? null)));
+  // A sealed letter's subject, alone: the page asks for it only when the user wants to peek. The
+  // letter itself is never given before it has been sent.
+  app.get("/api/letters/:id/subject", (req, res) => {
+    const subject = letters.findSubject(req.params.id, owner(req));
+    if (subject === null) return void res.status(404).json(NOT_FOUND);
+    res.json({ subject });
   });
 
-  // Cancels a waiting letter, or deletes the copy of a sent one.
+  // Deletes the copy of a sent letter. A sealed one can't be cancelled (409).
   app.delete("/api/letters/:id", (req, res) => {
-    if (!letters.deleteLetter(req.params.id, owner(req))) return void res.status(404).json(NOT_FOUND);
-    res.status(204).end();
+    answer(res, () => {
+      if (!letters.deleteLetter(req.params.id, owner(req))) return void res.status(404).json(NOT_FOUND);
+      res.status(204).end();
+    });
   });
 
   // Your data: every letter as one JSON file, and that file imported back in its place.

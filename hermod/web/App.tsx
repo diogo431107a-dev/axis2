@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Clock, Mail, Menu, Plus, RotateCcw, Send, Trash2, TriangleAlert, UserRound, X } from "lucide-react";
+import { Clock, Eye, Lock, Mail, Menu, Plus, RotateCcw, Send, Trash2, TriangleAlert, UserRound, X } from "lucide-react";
 import { SignedOutError, apiFetch, fetchMe, goToSignIn, signInUrl, type Me } from "@axis2/heimdall-client/browser";
 import { addMonthsToDate, dayLabel, daysBetween, isDate, localDateTime } from "../shared/dates.ts";
 import { AboutButton } from "./About.tsx";
@@ -7,27 +7,41 @@ import { YourDataButton } from "./YourData.tsx";
 import { DateField } from "./inputs/DateField.tsx";
 import { dangerButton, primaryButton, secondaryButton } from "./ui.ts";
 
-type Status = "scheduled" | "sending" | "sent";
-
-/** A letter as the list shows it (GET /api/letters). */
-interface LetterSummary {
+/**
+ * A letter that hasn't been sent yet: sealed. The server gives only its dates; the subject comes
+ * from GET /api/letters/:id/subject, when the user asks to peek.
+ */
+interface SealedLetter {
   id: string;
+  sealed: true;
+  deliverOn: string;
+  createdAt: string;
+  /** "sending": its moment has come and it is going out. */
+  status: "scheduled" | "sending";
+  /** Sending failed; Hermod tries again then. */
+  retryAt: string | null;
+}
+
+/** A sent letter as the list shows it (GET /api/letters). */
+interface SentSummary {
+  id: string;
+  sealed: false;
   subject: string;
   /** The start of the body. The list doesn't get all of it. */
   preview: string;
   deliverOn: string;
   createdAt: string;
-  updatedAt: string;
-  sentAt: string | null;
-  status: Status;
-  /** Sending failed; Hermod tries again then. */
-  retryAt: string | null;
+  sentAt: string;
+  status: "sent";
 }
 
-/** A whole letter, as GET /api/letters/:id, POST and PUT answer. */
-interface Letter extends LetterSummary {
+/** A whole sent letter (GET /api/letters/:id): the copy. */
+interface SentLetter extends SentSummary {
   body: string;
 }
+
+type LetterSummary = SealedLetter | SentSummary;
+type Letter = SealedLetter | SentLetter;
 
 /** Today's delivery window, by the server's clock (GET /api/rules). */
 interface Rules {
@@ -40,50 +54,29 @@ interface Rules {
   limits: { subjectChars: number; bodyChars: number; scheduled: number };
 }
 
-/** What the editor holds: a new letter (id null) or a waiting one. */
+/** What the editor holds: a new letter. Once scheduled it is sealed, so it is never edited again. */
 interface Draft {
-  id: string | null;
   subject: string;
   body: string;
   deliverOn: string;
-  /** The delivery date it was saved with; it may stay even once it is less than a month away. */
-  savedDeliverOn: string | null;
-  /** The saved version this draft started from; the server refuses to save over a newer one. */
-  updatedAt: string | null;
   dirty: boolean;
 }
 
 const API = "/api/letters";
 
-const newDraft = (rules: Rules): Draft => ({
-  id: null,
-  subject: "",
-  body: "",
-  deliverOn: rules.suggested,
-  savedDeliverOn: null,
-  updatedAt: null,
-  dirty: false,
-});
+const newDraft = (rules: Rules): Draft => ({ subject: "", body: "", deliverOn: rules.suggested, dirty: false });
 
-const draftOf = (letter: Letter): Draft => ({
-  id: letter.id,
-  subject: letter.subject,
-  body: letter.body,
-  deliverOn: letter.deliverOn,
-  savedDeliverOn: letter.deliverOn,
-  updatedAt: letter.updatedAt,
-  dirty: false,
-});
-
-function summaryOf({ body: _body, ...summary }: Letter): LetterSummary {
+function summaryOf(letter: Letter): LetterSummary {
+  if (letter.sealed) return letter;
+  const { body: _body, ...summary } = letter;
   return summary;
 }
 
 // apiFetch throws an Error holding the response body, which is JSON for the API's own errors.
-function errorBody(e: unknown): { error?: string; letter?: Letter } | null {
+function errorBody(e: unknown): { error?: string } | null {
   if (!(e instanceof Error)) return null;
   try {
-    return JSON.parse(e.message) as { error?: string; letter?: Letter };
+    return JSON.parse(e.message) as { error?: string };
   } catch {
     return null;
   }
@@ -113,20 +106,18 @@ const SHORTCUTS: { label: string; months: number }[] = [
 
 const byDate = (a: LetterSummary, b: LetterSummary) =>
   a.deliverOn.localeCompare(b.deliverOn) || a.createdAt.localeCompare(b.createdAt);
-const bySentDesc = (a: LetterSummary, b: LetterSummary) => (b.sentAt ?? "").localeCompare(a.sentAt ?? "");
+const bySentDesc = (a: SentSummary, b: SentSummary) => b.sentAt.localeCompare(a.sentAt);
 
 export default function Hermod() {
   const [me, setMe] = useState<Me | null>(null);
   const [rules, setRules] = useState<Rules | null>(null);
   const [letters, setLetters] = useState<LetterSummary[]>([]);
-  // The letter open on the right: a draft to edit, or a sent (or sending) letter to read.
+  // What is open on the right: a new letter being written, or a letter (sealed, or a sent copy).
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [reading, setReading] = useState<Letter | null>(null);
+  const [open, setOpen] = useState<Letter | null>(null);
   const [loadError, setLoadError] = useState("");
   // Set when the session ends mid-use. Holds the sign-in URL; the draft is kept.
   const [signedOut, setSignedOut] = useState<string | null>(null);
-  // Set when saving finds a newer version, saved from another tab; holds that version.
-  const [conflict, setConflict] = useState<Letter | null>(null);
   // The last thing that went wrong, shown until the next action succeeds.
   const [problem, setProblem] = useState("");
   const [saving, setSaving] = useState(false);
@@ -165,6 +156,12 @@ export default function Hermod() {
         .then(([r, list]) => {
           if (r) setRules(r);
           setLetters(list ?? []);
+          // An open sealed letter follows its status (sending, retrying). Once sent it opens from
+          // the list, under Sent.
+          setOpen((prev) => {
+            const now = prev?.sealed ? list?.find((l) => l.id === prev.id) : undefined;
+            return now?.sealed ? now : prev;
+          });
         })
         .catch((e) => {
           if (e instanceof SignedOutError) setSignedOut(signInUrl(e.loginUrl));
@@ -199,21 +196,14 @@ export default function Hermod() {
     );
   }
 
-  /** Shows a letter: in the editor while it waits, read-only once its day has come. */
   function show(letter: Letter) {
-    if (letter.status === "scheduled") {
-      setDraft(draftOf(letter));
-      setReading(null);
-    } else {
-      setReading(letter);
-      setDraft(null);
-    }
+    setOpen(letter);
+    setDraft(null);
   }
 
   async function openLetter(id: string) {
     if (!mayLeave()) return;
     setNavOpen(false);
-    setConflict(null);
     setProblem("");
     opening.current = id;
     try {
@@ -230,9 +220,8 @@ export default function Hermod() {
     if (!rules || !mayLeave()) return;
     opening.current = null;
     setNavOpen(false);
-    setReading(null);
+    setOpen(null);
     setDraft(newDraft(rules));
-    setConflict(null);
     setProblem("");
   }
 
@@ -240,81 +229,49 @@ export default function Hermod() {
     setDraft((d) => (d ? { ...d, ...fields, dirty: true } : d));
   }
 
-  async function save(overwrite = false) {
+  /** Schedules the new letter, which seals it: the user confirms first. */
+  async function schedule() {
     if (!draft) return;
+    const sealing =
+      `Seal this letter until ${dayLabel(draft.deliverOn)}?\n\n` +
+      "From now until it arrives in your inbox, you won't be able to read it, change it or cancel it.";
+    if (!confirm(sealing)) return;
     setSaving(true);
     try {
       const payload = { subject: draft.subject, body: draft.body, deliverOn: draft.deliverOn };
-      const letter = draft.id
-        ? await apiFetch<Letter>(`${API}/${draft.id}`, {
-            method: "PUT",
-            body: JSON.stringify(overwrite ? payload : { ...payload, baseUpdatedAt: draft.updatedAt }),
-          })
-        : await apiFetch<Letter>(API, { method: "POST", body: JSON.stringify(payload) });
+      const letter = await apiFetch<Letter>(API, { method: "POST", body: JSON.stringify(payload) });
       if (letter) {
         listSaved(letter);
-        setDraft(draftOf(letter));
+        show(letter);
       }
-      setConflict(null);
       setProblem("");
       setSignedOut(null);
     } catch (e) {
-      const body = errorBody(e);
-      if (body?.letter) {
-        listSaved(body.letter);
-        if (body.letter.status === "scheduled") {
-          setConflict(body.letter); // saved in another tab since this one opened it
-        } else {
-          // Its day came while it was open: it can only be read now.
-          show(body.letter);
-          setProblem(body.error ?? "This letter can't be changed any more.");
-        }
-      } else {
-        handleError(e);
-      }
+      handleError(e);
     } finally {
       setSaving(false);
     }
   }
 
-  async function remove(letter: { id: string; status: Status }) {
-    const question =
-      letter.status === "sent"
-        ? "Delete your copy of this letter? The email you received stays in your inbox."
-        : letter.status === "sending"
-          ? "Cancel this letter? Its day has come, so it may already be on its way."
-          : "Cancel this letter? It won't be sent, and can't be brought back.";
-    if (!confirm(question)) return;
+  /** Deletes the copy of a sent letter. A sealed one can't be cancelled. */
+  async function removeCopy(letter: SentLetter) {
+    if (!confirm("Delete your copy of this letter? The email you received stays in your inbox.")) return;
     try {
       await apiFetch(`${API}/${letter.id}`, { method: "DELETE" });
       setLetters((prev) => prev.filter((l) => l.id !== letter.id));
-      if (draft?.id === letter.id || reading?.id === letter.id) {
-        setReading(null);
+      if (open?.id === letter.id) {
+        setOpen(null);
         setDraft(rules ? newDraft(rules) : null);
       }
-      setConflict(null);
       setProblem("");
     } catch (e) {
       handleError(e);
     }
   }
 
-  async function revert() {
-    if (!draft || !rules) return;
-    if (!confirm(draft.id ? "Go back to the saved letter?" : "Throw away this letter?")) return;
-    if (!draft.id) return setDraft(newDraft(rules));
-    const id = draft.id;
-    try {
-      const letter = await apiFetch<Letter>(`${API}/${id}`);
-      if (letter) {
-        listSaved(letter);
-        show(letter);
-      }
-      setConflict(null);
-      setProblem("");
-    } catch (e) {
-      handleError(e);
-    }
+  function discard() {
+    if (!rules || !confirm("Throw away this letter?")) return;
+    setDraft(newDraft(rules));
   }
 
   if (!me || !rules) {
@@ -325,9 +282,9 @@ export default function Hermod() {
     );
   }
 
-  const waiting = letters.filter((l) => l.status !== "sent").sort(byDate);
-  const sent = letters.filter((l) => l.status === "sent").sort(bySentDesc);
-  const selectedId = draft?.id ?? reading?.id ?? null;
+  const waiting = letters.filter((l): l is SealedLetter => l.sealed).sort(byDate);
+  const sent = letters.filter((l): l is SentSummary => !l.sealed).sort(bySentDesc);
+  const selectedId = open?.id ?? null;
   const logo = "📯 Hermod";
 
   return (
@@ -400,7 +357,7 @@ export default function Hermod() {
             sent.map((l) => (
               <LetterItem key={l.id} letter={l} selected={l.id === selectedId} onOpen={openLetter}>
                 <Send className="h-3 w-3 shrink-0" />
-                <span className="truncate">Sent {fmt(l.sentAt!)}</span>
+                <span className="truncate">Sent {fmt(l.sentAt)}</span>
               </LetterItem>
             ))
           )}
@@ -432,34 +389,16 @@ export default function Hermod() {
             (opens a new tab), then come back here and save.
           </div>
         )}
-        {conflict && (
-          <div role="alert" className="border-b border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 md:px-10">
-            This letter was changed in another tab or on another device after you opened it.{" "}
-            <button
-              type="button"
-              onClick={() => {
-                show(conflict);
-                setConflict(null);
-              }}
-              className="font-medium underline"
-            >
-              Load that version
-            </button>{" "}
-            (drops your changes) or{" "}
-            <button type="button" onClick={() => void save(true)} className="font-medium underline">
-              keep yours
-            </button>{" "}
-            (replaces it).
-          </div>
-        )}
         {problem && (
           <div role="alert" className="border-b border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 md:px-10">
             {problem}
           </div>
         )}
 
-        {reading ? (
-          <ReadLetter letter={reading} onRemove={() => void remove(reading)} />
+        {open?.sealed ? (
+          <SealedView key={open.id} letter={open} rules={rules} onError={handleError} />
+        ) : open ? (
+          <ReadLetter letter={open} onRemove={() => void removeCopy(open)} />
         ) : draft ? (
           <Editor
             draft={draft}
@@ -467,9 +406,8 @@ export default function Hermod() {
             accountUrl={me.accountUrl}
             saving={saving}
             onPatch={patch}
-            onSave={() => void save()}
-            onRevert={() => void revert()}
-            onRemove={() => draft.id && void remove({ id: draft.id, status: "scheduled" })}
+            onSchedule={() => void schedule()}
+            onDiscard={discard}
           />
         ) : null}
       </div>
@@ -500,8 +438,19 @@ function LetterItem({
         selected ? "border-l-2 border-l-teal-600 bg-teal-50" : "hover:bg-gray-50"
       }`}
     >
-      <span className="block truncate text-sm font-medium text-gray-800">{letter.subject.trim() || "Untitled"}</span>
-      <span className="mb-1 block truncate text-xs text-gray-400">{letter.preview || "No text"}</span>
+      {letter.sealed ? (
+        <span className="mb-1 flex items-center gap-1.5 text-sm font-medium text-gray-500">
+          <Lock className="h-3.5 w-3.5 shrink-0" />
+          Sealed letter
+        </span>
+      ) : (
+        <>
+          <span className="block truncate text-sm font-medium text-gray-800">
+            {letter.subject.trim() || "Untitled"}
+          </span>
+          <span className="mb-1 block truncate text-xs text-gray-400">{letter.preview || "No text"}</span>
+        </>
+      )}
       <span className="flex items-center gap-1 text-xs text-gray-400 tabular-nums">{children}</span>
     </button>
   );
@@ -513,22 +462,19 @@ interface EditorProps {
   accountUrl: string;
   saving: boolean;
   onPatch: (fields: Partial<Pick<Draft, "subject" | "body" | "deliverOn">>) => void;
-  onSave: () => void;
-  onRevert: () => void;
-  onRemove: () => void;
+  onSchedule: () => void;
+  onDiscard: () => void;
 }
 
-function Editor({ draft, rules, accountUrl, saving, onPatch, onSave, onRevert, onRemove }: EditorProps) {
-  // The date it already has may stay; a new one must be within today's window.
-  const keepsDate = draft.savedDeliverOn !== null && draft.deliverOn === draft.savedDeliverOn;
-  const dateProblem =
-    !isDate(draft.deliverOn) || keepsDate
-      ? null
-      : draft.deliverOn < rules.earliest
-        ? `The earliest delivery date is ${rules.earliest}, a month from today.`
-        : draft.deliverOn > rules.latest
-          ? `The latest delivery date is ${rules.latest}, ten years from today.`
-          : null;
+/** Writes a new letter. Once scheduled it is sealed, so this is the only time it can be changed. */
+function Editor({ draft, rules, accountUrl, saving, onPatch, onSchedule, onDiscard }: EditorProps) {
+  const dateProblem = !isDate(draft.deliverOn)
+    ? null
+    : draft.deliverOn < rules.earliest
+      ? `The earliest delivery date is ${rules.earliest}, a month from today.`
+      : draft.deliverOn > rules.latest
+        ? `The latest delivery date is ${rules.latest}, ten years from today.`
+        : null;
   const empty = !draft.subject.trim() && !draft.body.trim();
   const tooLong = draft.body.length > rules.limits.bodyChars;
 
@@ -607,37 +553,23 @@ function Editor({ draft, rules, accountUrl, saving, onPatch, onSave, onRevert, o
         <span className={`text-xs ${tooLong ? "text-red-600" : "text-gray-400"}`}>
           {tooLong
             ? `Too long: at most ${rules.limits.bodyChars.toLocaleString("en-US")} characters.`
-            : draft.dirty
-              ? draft.id
-                ? "Unsaved changes"
-                : "Not scheduled yet"
-              : draft.id
-                ? `Waiting. Saved ${fmt(draft.updatedAt!)}`
-                : "New letter"}
+            : "Once scheduled, the letter is sealed until it arrives: no reading, changing or cancelling."}
         </span>
         <div className="flex items-center gap-2">
-          {draft.id && !draft.dirty && (
-            <button type="button" onClick={onRemove} className={dangerButton}>
-              <Trash2 className="h-4 w-4" />
-              Cancel letter
-            </button>
-          )}
           {draft.dirty && (
-            <button type="button" onClick={onRevert} className={secondaryButton}>
+            <button type="button" onClick={onDiscard} className={secondaryButton}>
               <RotateCcw className="h-4 w-4" />
-              {draft.id ? "Revert" : "Discard"}
+              Discard
             </button>
           )}
           <button
             type="button"
-            onClick={onSave}
-            disabled={
-              saving || empty || tooLong || !!dateProblem || !isDate(draft.deliverOn) || (!draft.dirty && !!draft.id)
-            }
+            onClick={onSchedule}
+            disabled={saving || empty || tooLong || !!dateProblem || !isDate(draft.deliverOn)}
             className={primaryButton}
           >
-            <Send className="h-4 w-4" />
-            {draft.id ? "Save changes" : "Schedule letter"}
+            <Lock className="h-4 w-4" />
+            Seal and schedule
           </button>
         </div>
       </div>
@@ -645,8 +577,70 @@ function Editor({ draft, rules, accountUrl, saving, onPatch, onSave, onRevert, o
   );
 }
 
-/** A letter whose day has come: sent, or on its way. Read-only. */
-function ReadLetter({ letter, onRemove }: { letter: Letter; onRemove: () => void }) {
+/**
+ * A letter that hasn't been sent: only its dates. Its subject can be asked for, after a warning,
+ * and shows until another letter is opened (the view is keyed by letter).
+ */
+function SealedView({ letter, rules, onError }: { letter: SealedLetter; rules: Rules; onError: (e: unknown) => void }) {
+  const [subject, setSubject] = useState<string | null>(null);
+  const [peeking, setPeeking] = useState(false);
+
+  async function peek() {
+    if (!confirm("Peek at the subject? The letter itself stays sealed.")) return;
+    setPeeking(true);
+    try {
+      const answer = await apiFetch<{ subject: string }>(`${API}/${letter.id}/subject`);
+      if (answer) setSubject(answer.subject);
+    } catch (e) {
+      onError(e);
+    } finally {
+      setPeeking(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto bg-white px-4 py-10 text-center">
+      <Lock className="h-12 w-12 text-teal-700" strokeWidth={1.5} />
+      <h2 className="mt-4 text-2xl font-bold text-gray-800 tabular-nums">Sealed until {dayLabel(letter.deliverOn)}</h2>
+      <p className="mt-2 text-sm text-gray-500 tabular-nums">
+        Written {fmt(letter.createdAt)}.{" "}
+        {letter.status === "scheduled" &&
+          `Hermod emails it at ${rules.sendTime} (${rules.timeZone}), ${fromToday(rules.today, letter.deliverOn)}.`}
+      </p>
+      {letter.status === "sending" &&
+        (letter.retryAt ? (
+          <p className="mt-2 flex items-center gap-1.5 text-sm text-amber-700 tabular-nums">
+            <TriangleAlert className="h-4 w-4" />
+            It couldn&apos;t be sent yet. Hermod tries again at {fmt(letter.retryAt)}, and keeps trying.
+          </p>
+        ) : (
+          <p className="mt-2 flex items-center gap-1.5 text-sm text-teal-700">
+            <Send className="h-4 w-4" />
+            Its day has come: it is being sent.
+          </p>
+        ))}
+      <p className="mt-6 max-w-md text-sm text-gray-400">
+        It can&apos;t be read, changed or cancelled before it arrives in your inbox. Then your copy opens here, under
+        Sent.
+      </p>
+      <div className="mt-6">
+        {subject === null ? (
+          <button type="button" onClick={() => void peek()} disabled={peeking} className={secondaryButton}>
+            <Eye className="h-4 w-4" />
+            Show subject
+          </button>
+        ) : (
+          <p className="max-w-md text-lg break-words text-gray-700">
+            {subject.trim() ? subject : <span className="text-gray-400">No subject</span>}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** A sent letter: your copy. Read-only; it can be deleted. */
+function ReadLetter({ letter, onRemove }: { letter: SentLetter; onRemove: () => void }) {
   return (
     <>
       <div className="border-b border-gray-200 bg-white px-4 pt-6 pb-4 md:px-10">
@@ -654,22 +648,10 @@ function ReadLetter({ letter, onRemove }: { letter: Letter; onRemove: () => void
         <p className="mt-3 text-sm text-gray-500 tabular-nums">
           Written {fmt(letter.createdAt)} for {dayLabel(letter.deliverOn)}.
         </p>
-        {letter.status === "sent" ? (
-          <p className="mt-1 flex items-center gap-1.5 text-sm text-teal-700 tabular-nums">
-            <Send className="h-4 w-4" />
-            Sent {fmt(letter.sentAt!)}. This is your copy.
-          </p>
-        ) : letter.retryAt ? (
-          <p className="mt-1 flex items-center gap-1.5 text-sm text-amber-700 tabular-nums">
-            <TriangleAlert className="h-4 w-4" />
-            It couldn&apos;t be sent yet. Hermod tries again at {fmt(letter.retryAt)}, and keeps trying.
-          </p>
-        ) : (
-          <p className="mt-1 flex items-center gap-1.5 text-sm text-teal-700">
-            <Send className="h-4 w-4" />
-            Its day has come: it is being sent.
-          </p>
-        )}
+        <p className="mt-1 flex items-center gap-1.5 text-sm text-teal-700 tabular-nums">
+          <Send className="h-4 w-4" />
+          Sent {fmt(letter.sentAt)}. This is your copy.
+        </p>
       </div>
       <div className="flex-1 overflow-y-auto bg-white px-4 py-6 md:px-10">
         <p className="text-base leading-relaxed whitespace-pre-wrap text-gray-700">{letter.body}</p>
@@ -677,7 +659,7 @@ function ReadLetter({ letter, onRemove }: { letter: Letter; onRemove: () => void
       <div className="flex justify-end border-t border-gray-200 bg-white px-4 py-3 md:px-6">
         <button type="button" onClick={onRemove} className={dangerButton}>
           <Trash2 className="h-4 w-4" />
-          {letter.status === "sent" ? "Delete this copy" : "Cancel letter"}
+          Delete this copy
         </button>
       </div>
     </>

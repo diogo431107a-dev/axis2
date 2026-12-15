@@ -1,6 +1,6 @@
 # Hermod
 
-Letters to your future self. Write a letter, pick the day, and Hermod emails it to you then, from `hermod@gansoazul.com.br`. It is in **Tier 2** and up.
+Letters to your future self. Write a letter, pick the day, and Hermod emails it to you then, from `hermod@gansoazul.com.br`. Until then it is sealed, like a message in a bottle: not even you can read it. It is in **Tier 2** and up.
 
 Hermóðr rode nine nights to carry a message; Hermod waits from a month to ten years.
 
@@ -43,15 +43,13 @@ The email is plain text, `To: <name> <address>`, with your subject (or "A letter
 
 **Retries.** When Heimdall can't be reached or sending fails, the letter waits 5 minutes, then 15, an hour, three hours, then every six hours, for as long as it takes. The page shows it as **Retrying** with the time of the next attempt. A letter is marked sent only after the mail server took it; shutting down waits for a letter being sent. Without a mailbox password Hermod sends nothing and letters wait: unlike Heimdall it never writes letters to the log on a server, since that would count as delivered.
 
-**Changing and cancelling.** Until 09:00 on its day, a letter can be changed and cancelled. It may keep its date even once that is less than a month away, but a new date must be within today's window. From then on it can only be read: **Sending** (or **Retrying**), then **Sent**, as your copy. Cancelling a letter that is being sent may come too late. A sent letter's copy can be deleted; the email stays in your inbox.
+**Sealed.** Hermod is for the moment you are about to give up, or might forget: a letter read early loses that. So once scheduled (after a confirmation), a letter is sealed until it has been sent. Nobody can read, change, re-date or cancel it, and the server enforces this: the list, `GET /api/letters/:id` and the answer to scheduling carry only its id, dates and status. Its subject can be peeked at, after a warning on the page, through its own endpoint; the body never leaves the server before the email does. The letter stays sealed while it is **Sending** (or **Retrying**), and opens under **Sent**, as your copy, once the mail server took it. A sent copy can be deleted; the email stays in your inbox. Only deleting the account in Heimdall removes a sealed letter.
 
 **Plans.** A letter is sent even if its owner's plan no longer includes Hermod by then: it was written while it did. Opening Hermod to read the copies still needs Tier 2.
 
 **Owners.** A letter belongs to Heimdall's **id** for its user, never the username or email. Every query is limited to the signed-in user's own letters; someone else's answers `404`, the same as one that doesn't exist.
 
 **Deleted users.** When a user is deleted in Heimdall, Hermod hears of it within the hour (and at start-up) and deletes their letters for good, waiting or sent. A letter due in between isn't sent: Heimdall no longer knows the account.
-
-**Two tabs.** Each save names the version it was edited from (`baseUpdatedAt`). If the letter was saved elsewhere since, the page offers to load that version or keep its own.
 
 ## Development
 
@@ -68,22 +66,22 @@ Hermod needs Heimdall running to sign in, and Heimdall learns of it from `heimda
 
 Every endpoint requires a Heimdall session on a plan that includes Hermod (`401 { error, loginUrl }` otherwise). Writes must be `application/json` and come from Hermod's own origin (`403` otherwise).
 
-| Method | Path             | Description                                                                         |
-| ------ | ---------------- | ----------------------------------------------------------------------------------- |
-| GET    | /api/me          | `{ id, username, name, tier, tierLabel, accountUrl }`                               |
-| GET    | /api/rules       | `{ today, earliest, suggested, latest, sendTime, timeZone, limits }`, by the server |
-| GET    | /api/letters     | Your letters, by delivery date, each with a preview                                 |
-| GET    | /api/letters/:id | Read a whole letter                                                                 |
-| POST   | /api/letters     | Schedule a letter: `{ subject, body, deliverOn }`                                   |
-| PUT    | /api/letters/:id | Change a waiting letter: `{ subject, body, deliverOn, baseUpdatedAt? }`             |
-| DELETE | /api/letters/:id | Cancel a letter, or delete the copy of a sent one                                   |
-| GET    | /api/data        | Your data: every letter as one JSON file                                            |
-| PUT    | /api/data        | Replace your letters with such a file (`?preview=1`: only count)                    |
-| GET    | /healthz         | `ok` while the service runs                                                         |
+| Method | Path                     | Description                                                                           |
+| ------ | ------------------------ | ------------------------------------------------------------------------------------- |
+| GET    | /api/me                  | `{ id, username, name, tier, tierLabel, accountUrl }`                                 |
+| GET    | /api/rules               | `{ today, earliest, suggested, latest, sendTime, timeZone, limits }`, by the server   |
+| GET    | /api/letters             | Your letters, by delivery date: sealed ones without content, sent ones with a preview |
+| GET    | /api/letters/:id         | A sealed letter's dates, or a whole sent letter                                       |
+| GET    | /api/letters/:id/subject | `{ subject }`: only the subject, for peeking at a sealed letter                       |
+| POST   | /api/letters             | Schedule (and seal) a letter: `{ subject, body, deliverOn }`                          |
+| DELETE | /api/letters/:id         | Delete the copy of a sent letter (`409` for a sealed one)                             |
+| GET    | /api/data                | Your data: every letter as one JSON file                                              |
+| PUT    | /api/data                | Replace your letters with such a file (`?preview=1`: only count)                      |
+| GET    | /healthz                 | `ok` while the service runs                                                           |
 
-A letter is `{ id, subject, body, preview, deliverOn, createdAt, updatedAt, sentAt, status, retryAt }`; `status` is `scheduled`, `sending` or `sent`, and `retryAt` is set after a failed attempt. A change to a letter that is no longer `scheduled`, or saved since `baseUpdatedAt`, answers `409 { error, letter }`.
+A sealed letter is `{ id, sealed: true, deliverOn, createdAt, status, retryAt }`, with `status` `scheduled` or `sending`, and `retryAt` set after a failed attempt. A sent letter is `{ id, sealed: false, subject, body, preview, deliverOn, createdAt, updatedAt, sentAt, status: "sent", retryAt: null }` (the list leaves out `body`).
 
-`/api/data` follows the contract of [`@axis2/data-exchange`](../packages/data-exchange/README.md). The file is `{ "format": "hermod", "version": 2, "exportedAt", "letters": [{ id, subject, body, deliverOn, createdAt, updatedAt, sentAt }] }`. On import a waiting letter can be changed, a letter without an `id` is added, and letters the file leaves out are deleted. A sent letter (or one being sent) can only be kept as it is or left out. `sentAt`, `createdAt` and `updatedAt` are only there to read, so an old file never sends a letter twice: a sent letter that was deleted comes back as a new one, and its past date is refused.
+`/api/data` follows the contract of [`@axis2/data-exchange`](../packages/data-exchange/README.md). The file is `{ "format": "hermod", "version": 2, "exportedAt", "letters": [{ id, subject, body, deliverOn, createdAt, updatedAt, sentAt }] }`. The file holds sealed letters in full, so it is a whole backup, and opening it breaks their seal. On import a letter without an `id` is added (and sealed); a sealed letter can't be changed, and stays even when the file leaves it out; a sent copy can only be kept as it is or left out (deleted). `sentAt`, `createdAt` and `updatedAt` are only there to read, so an old file never sends a letter twice: a sent letter that was deleted comes back as a new one, and its past date is refused.
 
 ## Configuration
 

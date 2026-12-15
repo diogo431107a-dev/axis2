@@ -1,5 +1,11 @@
 # Hermod changelog
 
+## Unreleased
+
+- **Letters are sealed.** Once you schedule a letter, it can't be read, changed, moved to another day or cancelled until it arrives in your inbox. The list shows only its date. Hermod asks before sealing it. Letters already waiting are sealed too.
+- **Show subject** on a sealed letter lets you peek at its subject, after a warning, and nothing more. It is hidden again when you open another letter.
+- Sent copies are as before: read them, or delete them. **Your data…** still exports sealed letters in full, as a backup. An import can't change or cancel them.
+
 ## 0.0.2 — 2026-12-15
 
 - **Hermod is new.** Write a letter to your future self, pick the day, and Hermod emails it to you then, at 09:00 (São Paulo time), from hermod@gansoazul.com.br. The day is 6 months away unless you choose another, at least a month and at most ten years ahead. It goes to your account's email address as it is on that day. Until then you can change or cancel it; afterwards you keep a copy under **Sent**. Tier 2 and up.

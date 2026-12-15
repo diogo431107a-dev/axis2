@@ -103,8 +103,10 @@ function YourDataDialog({ onClose }: { onClose: () => void }) {
           <h3 className="font-medium text-gray-800">{WORDS.jsonHeading}</h3>
           <p className="mt-1 text-gray-500">{WORDS.jsonText("Hermod")}</p>
           <p className="mt-1 text-gray-500">
-            Letters already sent, or whose day has come, can be kept or left out (deleted), not changed. A new or moved
-            delivery date must be at least a month away, so an old file never sends a letter twice.
+            The file holds every letter in full, sealed ones too: opening it breaks their seal. On import, a sealed
+            letter can&apos;t be changed, and stays even if the file leaves it out. Sent copies can be kept or left out
+            (deleted), not changed. A new letter must be at least a month away, so an old file never sends a letter
+            twice.
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
             <button
