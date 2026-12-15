@@ -25,6 +25,7 @@
     "dev:server": "node --env-file=dev.env --conditions=development --watch server/index.ts"
   },
   "dependencies": {
+    "@axis2/data-exchange": "workspace:*",
     "@axis2/heimdall2-client": "workspace:*",
     "express": "^5.1.0"
   },

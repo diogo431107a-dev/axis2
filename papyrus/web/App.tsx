@@ -28,7 +28,7 @@ import { resolveWeekStart } from "./calendar/calendar.ts";
 import { MonthView } from "./calendar/MonthView.tsx";
 import { YearView } from "./calendar/YearView.tsx";
 import { DayView } from "./day/DayView.tsx";
-import { BackupDialog } from "./dialogs/BackupDialog.tsx";
+import { YourDataDialog } from "./dialogs/YourDataDialog.tsx";
 import { JournalDialog } from "./dialogs/JournalDialog.tsx";
 import { SettingsDialog } from "./dialogs/SettingsDialog.tsx";
 import { TemplatesDialog } from "./dialogs/TemplatesDialog.tsx";
@@ -49,7 +49,7 @@ const pageApi: PageApi = {
 };
 
 type DialogState =
-  { kind: "journal"; journal?: Journal } | { kind: "templates" } | { kind: "settings" } | { kind: "backup" };
+  { kind: "journal"; journal?: Journal } | { kind: "templates" } | { kind: "settings" } | { kind: "data" };
 
 interface Notice {
   text: string;
@@ -318,21 +318,6 @@ export default function App() {
     return saved !== null;
   }
 
-  async function afterImport() {
-    const [j, t, s] = await Promise.all([
-      api<Journal[]>("/api/journals"),
-      api<Template[]>("/api/templates"),
-      api<Settings>("/api/settings"),
-    ]).catch((err: unknown) => {
-      handleError(err);
-      return [null, null, null] as const;
-    });
-    if (j) setJournals(j);
-    if (t) setTemplates(t);
-    if (s) setSettings(s);
-    setRevision((r) => r + 1);
-  }
-
   // ── Page ─────────────────────────────────────────────────────────────────────────────────────
 
   if (loadError) return <p className="p-8 text-sm text-red-600">{loadError}</p>;
@@ -503,9 +488,7 @@ export default function App() {
       {dialog?.kind === "settings" && (
         <SettingsDialog settings={settings} onSave={saveSettings} onClose={() => setDialog(null)} />
       )}
-      {dialog?.kind === "backup" && (
-        <BackupDialog onImported={() => void afterImport()} onError={handleError} onClose={() => setDialog(null)} />
-      )}
+      {dialog?.kind === "data" && <YourDataDialog onError={handleError} onClose={() => setDialog(null)} />}
     </div>
   );
 }

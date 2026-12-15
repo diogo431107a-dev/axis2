@@ -76,7 +76,7 @@ Words match inside longer words (`walk` finds "walking"). At most 200 results ar
 | Esc    | Leave the text (so the keys above work) |
 | Ctrl+S | Save now                                |
 
-**Export and import** (sidebar). The JSON backup holds every journal (not the recycle bin), its pages, your templates and settings, and can be imported again, here or by another user. An import adds to what is there: journals with the same name are filled, a page already there (or already contained in the day's page) is skipped, a page that contains the day's page replaces it, and anything else is added after it. Importing the same file twice changes nothing. The Markdown export is for reading and printing: one heading per journal and per day, with the mood.
+**Your data…** (sidebar) is the one place to get your journals in and out. **Everything, as JSON** downloads every journal (not the recycle bin) with its pages, your templates and settings as `{ "format": "papyrus", "version": 2, "exportedAt", "settings", "templates": [ … ], "journals": [ … ] }`, described by [`@axis2/data-exchange`](../packages/data-exchange/README.md). Each template has its `id`, `name` and `text`; each journal its `id`, `name`, `color`, `template` (a template's id or name, or null) and `pages`; a page is its `date`, `text` and `mood` (1 to 5, or null), and its date is what identifies it in its journal. Importing such a file makes your journals exactly what it says: journals and templates with one of your ids are overwritten, those without an `id` are added, a journal's pages become the file's (matched by date; an empty page is no page), templates the file leaves out are deleted, and journals it leaves out go to the recycle bin with their pages (one there whose id is in the file comes back). Journal names must differ, ignoring case, and pages can't be for days that haven't come yet. **Markdown** writes every journal as one file to read or print; it can't be imported back.
 
 ## Local development
 
@@ -116,8 +116,8 @@ Every endpoint but `/healthz` requires a Heimdall 2 session on Tier 1 or above (
 | DELETE | /api/templates/:id             | Delete a template (journals that offered it first no longer do)                                                   |
 | GET    | /api/settings                  | `{ prompts, weekStart }` (`null`: the built-in prompts; the browser's custom)                                     |
 | PUT    | /api/settings                  | The same                                                                                                          |
-| GET    | /api/export                    | Every journal, template and setting as an export file                                                             |
-| POST   | /api/import                    | An export file → `{ journals, templates, pages, merged, skipped }`                                                |
+| GET    | /api/data                      | Your data: every journal, page, template and setting as one JSON file                                             |
+| PUT    | /api/data                      | Replace them with such a file (`?preview=1`: only count)                                                          |
 | GET    | /healthz                       | `ok` while the service runs (not served through Caddy)                                                            |
 
 `rev` in a `PUT` is the revision the page was written on, `0` for a day without a page. Revisions come from one counter for the whole database, so a page that was emptied (deleted) and written again never has an old one. A `PUT` of exactly what is stored always succeeds, so a save whose answer got lost can simply be sent again. The page sends `X-Papyrus-User: <user id>` with every request; the API answers `409 other-user` if someone else is signed in. The types are in [`shared/protocol.ts`](shared/protocol.ts).
@@ -139,6 +139,6 @@ sudo install -m 600 -o "$USER" /var/lib/axis2-papyrus/papyrus.db ~/papyrus-backu
 sudo systemctl start axis2-papyrus
 ```
 
-Each user can also export their own journals (sidebar → Export and import).
+Each user can also export their own journals (sidebar → Your data…) and import them back.
 
 Journals belong to a Heimdall 2 user **id**, so a user can change their username or email and keep them. When a user is deleted in Heimdall 2, Papyrus deletes their journals, templates and settings (recycle bin included) within the hour (it asks Heimdall 2 at start-up and then every hour).

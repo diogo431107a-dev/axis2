@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   ArchiveRestore,
   CalendarDays,
-  Download,
+  Database,
   FileText,
   Flame,
   Grid3x3,
@@ -22,7 +22,7 @@ import { AboutButton } from "./ui/About.tsx";
 import { iconButton } from "./ui/buttons.ts";
 import { Link } from "./ui/Link.tsx";
 
-export type SidebarDialog = "journal" | "templates" | "settings" | "backup";
+export type SidebarDialog = "journal" | "templates" | "settings" | "data";
 
 interface SidebarProps {
   me: Me;
@@ -216,8 +216,8 @@ export function Sidebar(props: SidebarProps) {
           </button>
         </li>
         <li>
-          <button type="button" className={navItem(false)} onClick={() => onDialog("backup")}>
-            <Download className="h-4 w-4" aria-hidden /> Export and import
+          <button type="button" className={navItem(false)} onClick={() => onDialog("data")}>
+            <Database className="h-4 w-4" aria-hidden /> Your data…
           </button>
         </li>
         <li>

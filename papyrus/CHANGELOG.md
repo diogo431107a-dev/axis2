@@ -2,6 +2,11 @@
 
 What changed in Papyrus, newest first. Each version is tagged in git as `papyrus-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
+## Unreleased
+
+- **Your data replaces Export and import.** The sidebar's **Export and import** is now **Your data…**, the one place to get your journals in and out. **Download** saves every journal with its pages, your templates and settings as one JSON file, in which journals and templates have their ids and pages their dates. You can change that file with any tool and **import** it back: you first see how many journals, pages and templates would be added, changed and deleted, then **Replace my data** makes your journals exactly what the file says. Journals the file leaves out go to the recycle bin. The Markdown export is next to it.
+- **Gone:** importing an old backup (a JSON file saved by the old Export and import, here or in Axis 1). **By hand:** if you still have such a backup to bring in, import it **before** installing this update.
+
 ## 0.0.2 — 2026-12-14
 
 - **Papyrus joins Axis 2.** It is Papyrus from Axis 1 (0.0.9), the same journal. Users sign in with their Heimdall 2 account, and it is in the **Tier 1** plan. It starts with no journals; a file exported from Papyrus in Axis 1 (sidebar → Export) can be imported. Papyrus in Axis 1 is switched off when this one is installed, so export your journals there first.

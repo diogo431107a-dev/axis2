@@ -166,41 +166,34 @@ export interface ApiError {
   page?: Page;
 }
 
-/** GET /api/export, POST /api/import: every journal (recycle bin left out), templates and settings. */
-export interface ExportFile {
-  format: "papyrus";
-  version: 1;
+/** GET /api/data (Your data): every journal (recycle bin left out), the templates and settings. */
+export interface DataFile {
+  format: string;
+  version: number;
   exportedAt: string;
-  journals: ExportJournal[];
-  templates: TemplateFields[];
   settings: Settings;
+  templates: DataTemplate[];
+  journals: DataJournal[];
 }
 
-export interface ExportJournal {
+export interface DataTemplate extends TemplateFields {
+  id: string;
+}
+
+export interface DataJournal {
+  id: string;
   name: string;
   color: Color;
-  /** name of its default template, or null */
+  /** id of its default template (a script may give its name), or null */
   template: string | null;
-  pages: ExportPage[];
+  pages: DataPage[];
 }
 
-export interface ExportPage {
+/** A day's page: the date is what identifies it in its journal. */
+export interface DataPage {
   date: string;
   text: string;
   mood: Mood | null;
   createdAt: string;
   updatedAt: string;
-}
-
-/** POST /api/import answers what it did. */
-export interface ImportResult {
-  /** journals made (the others were matched by name) */
-  journals: number;
-  templates: number;
-  /** pages for days that had none */
-  pages: number;
-  /** pages added to one already there */
-  merged: number;
-  /** pages already there (the same text, or a part of it) */
-  skipped: number;
 }

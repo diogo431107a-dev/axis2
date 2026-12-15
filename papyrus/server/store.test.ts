@@ -2,7 +2,8 @@ import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
 import { addDays } from "../shared/dates.ts";
 import { parseQuery } from "../shared/query.ts";
-import type { ExportFile, Journal } from "../shared/protocol.ts";
+import type { DataJournal, Journal } from "../shared/protocol.ts";
+import { createDataExchange } from "./data.ts";
 import { openDatabase } from "./db.ts";
 import { StoreError, createStore, snippetOf, type Store } from "./store.ts";
 
@@ -340,7 +341,12 @@ describe("deleted users", () => {
   });
 });
 
-describe("export and import", () => {
+describe("your data", () => {
+  const data = () => createDataExchange(db);
+  const exported = (owner = "alice") => structuredClone(data().exportData(owner));
+  const apply = (file: unknown, owner = "alice", preview = false) => data().importData(owner, file, preview).summary;
+  const pageText = (journalId: string, day: string) => store.getPage("alice", journalId, day).text;
+
   beforeEach(() => {
     const t = store.createTemplate("alice", { name: "Evening", text: "Best part of today:" });
     store.updateJournal("alice", diary.id, { templateId: t.id });
@@ -353,51 +359,76 @@ describe("export and import", () => {
     store.putSettings("alice", { prompts: ["What surprised you?"], weekStart: 1 });
   });
 
-  it("round-trips into another user's empty account", () => {
-    const file = store.exportAll("alice");
+  it("exports journals (not the recycle bin), pages, templates and settings, and the same file changes nothing", () => {
+    const file = exported();
+    expect(file).toMatchObject({ format: "papyrus", version: 2, settings: { weekStart: 1 } });
     expect(file.journals.map((j) => j.name)).toEqual(["Diary", "Dreams"]);
-    expect(store.importAll("bob", file)).toEqual({ journals: 2, templates: 1, pages: 3, merged: 0, skipped: 0 });
-    const again = store.exportAll("bob");
-    expect({ ...again, exportedAt: "" }).toEqual({ ...file, exportedAt: "" });
-  });
-
-  it("changes nothing the second time", () => {
-    const file = store.exportAll("alice");
-    expect(store.importAll("alice", file)).toEqual({ journals: 0, templates: 0, pages: 0, merged: 0, skipped: 3 });
-    expect(store.exportAll("alice").journals).toEqual(file.journals);
-  });
-
-  it("merges into pages that are already there", () => {
-    const file = store.exportAll("alice");
-    const diaryPages = file.journals[0]!.pages;
-    diaryPages[0] = { ...diaryPages[0]!, text: "Saturday. #weekend Then a film." }; // holds the page: replaces it
-    diaryPages[1] = { ...diaryPages[1]!, text: "Also: a phone call.", mood: 3 }; // different: added after it
-    diaryPages.push({ ...diaryPages[1]!, date: "2026-10-01", text: "New day." });
-    expect(store.importAll("alice", file)).toEqual({ journals: 0, templates: 0, pages: 1, merged: 2, skipped: 1 });
-    expect(store.getPage("alice", diary.id, "2026-10-11")).toMatchObject({
-      text: "Saturday. #weekend Then a film.",
-      mood: 4,
+    expect(file.journals[0]).toMatchObject({ id: diary.id, template: file.templates[0]!.id });
+    expect(file.journals[0]!.pages.map((p) => [p.date, p.mood])).toEqual([
+      ["2026-10-11", 4],
+      ["2026-10-12", null],
+    ]);
+    expect(apply(file)).toEqual({
+      journals: { added: 0, changed: 0, deleted: 0, unchanged: 2 },
+      pages: { added: 0, changed: 0, deleted: 0, unchanged: 3 },
+      templates: { added: 0, changed: 0, deleted: 0, unchanged: 1 },
+      settings: { added: 0, changed: 0, deleted: 0, unchanged: 1 },
     });
-    expect(store.getPage("alice", diary.id, "2026-10-12")).toMatchObject({
-      text: "Sunday.\n\nAlso: a phone call.",
-      mood: 3,
-    });
-    expect(store.importAll("alice", file)).toMatchObject({ pages: 0, merged: 0 });
   });
 
-  it("writes nothing from a bad file", () => {
-    const file = store.exportAll("alice") as ExportFile & { journals: unknown[] };
-    file.journals.push({ name: "Broken", color: "amber", template: null, pages: [{ date: "2026-02-30", text: "x" }] });
-    const err = refusal(() => store.importAll("bob", file));
-    expect(err.message).toMatch(/Journal 3: Page 1: The date/);
+  it("rewrites pages by date, adds, and sends journals it leaves out to the recycle bin", () => {
+    const file = exported();
+    const [d, dreams] = file.journals as [DataJournal, DataJournal];
+    d.pages[0]!.text = "Saturday, rewritten. #rest";
+    d.pages = [d.pages[0]!, { date: "2026-10-13", text: "Monday." } as never]; // the 12th goes
+    file.journals = [d, { name: "Travel", color: "teal", template: "Evening", pages: [] } as never];
+    file.templates[0]!.text = "What went well?";
+
+    const before = store.days("alice", { from: "2026-10-01", to: "2026-10-31" });
+    expect(apply(file, "alice", true)).toEqual({
+      journals: { added: 1, changed: 0, deleted: 1, unchanged: 1 },
+      pages: { added: 1, changed: 1, deleted: 2, unchanged: 0 },
+      templates: { added: 0, changed: 1, deleted: 0, unchanged: 0 },
+      settings: { added: 0, changed: 0, deleted: 0, unchanged: 1 },
+    });
+    expect(store.days("alice", { from: "2026-10-01", to: "2026-10-31" })).toEqual(before);
+
+    apply(file);
+    expect(
+      store
+        .journals("alice")
+        .filter((j) => !j.deletedAt)
+        .map((j) => j.name),
+    ).toEqual(["Diary", "Travel"]);
+    expect(pageText(diary.id, "2026-10-11")).toBe("Saturday, rewritten. #rest");
+    expect(pageText(diary.id, "2026-10-12")).toBe("");
+    expect(store.tags("alice").map((t) => t.tag)).toEqual(["rest"]);
+
+    // The first file brings Dreams back from the recycle bin, with its page.
+    const back = exported();
+    back.journals.push(dreams);
+    expect(apply(back).journals!.added).toBe(1);
+    expect(pageText(dreams.id, "2026-10-12")).toBe("Flying again.");
+  });
+
+  it("refuses a bad file whole, saying where, and someone else's ids", () => {
+    let file = exported();
+    file.journals[0]!.pages[1]!.date = "2026-10-11";
+    expect(() => apply(file)).toThrow(
+      /^journals\[0\]\.pages\[1\]\.date: journals\[0\]\.pages\[0\] is for the same day/,
+    );
+    file = exported();
+    file.journals[0]!.pages[0]!.date = addDays(new Date().toISOString().slice(0, 10), 5);
+    expect(() => apply(file)).toThrow(/haven't come yet/);
+    file = exported();
+    file.journals[1]!.name = "diary";
+    expect(() => apply(file)).toThrow(/^journals\[1\]\.name: journals\[0\] is also called diary/);
+    file = exported();
+    file.journals[0]!.template = "Morning";
+    expect(() => apply(file)).toThrow(/^journals\[0\]\.template: isn't the id or name/);
+    expect(() => apply(exported(), "bob")).toThrow(/belongs to someone else/);
+    expect(() => apply({ format: "papyrus", version: 1, journals: [] })).toThrow(/old backup/);
+    expect(pageText(diary.id, "2026-10-12")).toBe("Sunday.");
     expect(store.journals("bob")).toEqual([]);
-    expect(store.templates("bob")).toEqual([]);
-    expect(refusal(() => store.importAll("bob", { format: "janus", version: 1 })).code).toBe("invalid");
-  });
-
-  it("keeps the user's own settings", () => {
-    store.putSettings("bob", { prompts: ["Mine"], weekStart: null });
-    store.importAll("bob", store.exportAll("alice"));
-    expect(store.settings("bob")).toEqual({ prompts: ["Mine"], weekStart: 1 });
   });
 });

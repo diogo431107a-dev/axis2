@@ -8,10 +8,6 @@ import {
   type Color,
   type DaySummary,
   type ErrorCode,
-  type ExportFile,
-  type ExportJournal,
-  type ExportPage,
-  type ImportResult,
   type Journal,
   type Mood,
   type Page,
@@ -90,7 +86,7 @@ interface SummaryRow {
   tags: string;
 }
 
-const DEFAULT_SETTINGS: Settings = { prompts: null, weekStart: null };
+export const DEFAULT_SETTINGS: Settings = { prompts: null, weekStart: null };
 const EMPTY_SAVED: PageSaved = { rev: 0, words: 0, tags: [], updatedAt: null };
 const PREVIEW_CHARS = 160;
 const MEMORY_CHARS = 300;
@@ -110,46 +106,43 @@ function objectBody(input: unknown): Record<string, unknown> {
   return input as Record<string, unknown>;
 }
 
-function text(value: unknown, name: string, max: number): string {
+export function text(value: unknown, name: string, max: number): string {
   if (typeof value !== "string") invalid(`${name} must be text`);
   if (value.length > max) invalid(`${name} is longer than ${max} characters`);
   return value;
 }
 
-function nameText(value: unknown, what: string, max: number): string {
+export function nameText(value: unknown, what: string, max: number): string {
   const name = text(value, `The ${what} name`, max).trim();
   if (!name) invalid(`The ${what} name is empty`);
   return name;
 }
 
-const journalName = (value: unknown) => nameText(value, "journal", LIMITS.journalNameChars);
-const templateName = (value: unknown) => nameText(value, "template", LIMITS.templateNameChars);
+export const journalName = (value: unknown) => nameText(value, "journal", LIMITS.journalNameChars);
+export const templateName = (value: unknown) => nameText(value, "template", LIMITS.templateNameChars);
 
 /** Names compare without case: "Work" and "work" are the same journal. */
-const sameName = (a: string, b: string) => a.normalize("NFC").toLowerCase() === b.normalize("NFC").toLowerCase();
+export const sameName = (a: string, b: string) => a.normalize("NFC").toLowerCase() === b.normalize("NFC").toLowerCase();
 
-function color(value: unknown): Color {
+export function color(value: unknown): Color {
   if (!COLORS.includes(value as Color)) invalid(`The colour must be one of ${COLORS.join(", ")}`);
   return value as Color;
 }
 
-function mood(value: unknown): Mood | null {
+export function mood(value: unknown): Mood | null {
   if (value === null || value === undefined) return null;
   if (value !== 1 && value !== 2 && value !== 3 && value !== 4 && value !== 5) invalid("mood must be 1 to 5, or null");
   return value;
 }
 
-function date(value: unknown, name = "The date"): string {
+export function date(value: unknown, name = "The date"): string {
   if (!isDate(value)) invalid(`${name} must be a day as YYYY-MM-DD`);
   return value;
 }
 
 const isEmpty = (pageText: string, pageMood: Mood | null) => pageText.trim() === "" && pageMood === null;
 
-const isoOr = (value: unknown, fallback: string) =>
-  typeof value === "string" && !Number.isNaN(Date.parse(value)) ? new Date(value).toISOString() : fallback;
-
-function settingsValue(input: unknown): Settings {
+export function settingsValue(input: unknown): Settings {
   const b = objectBody(input);
   let prompts: string[] | null = null;
   if (b.prompts !== null && b.prompts !== undefined) {
@@ -231,7 +224,6 @@ export function createStore(db: DatabaseSync) {
   const purgeBin = db.prepare("DELETE FROM journals WHERE deleted_at IS NOT NULL AND deleted_at < ?");
 
   const selectPage = db.prepare("SELECT * FROM pages WHERE journal_id = ? AND date = ? AND owner = ?");
-  const selectPages = db.prepare("SELECT * FROM pages WHERE journal_id = ? AND owner = ? ORDER BY date");
   const insertPage = db.prepare(
     `INSERT INTO pages (owner, journal_id, date, text, search, mood, words, rev, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
@@ -738,148 +730,6 @@ export function createStore(db: DatabaseSync) {
         for (const stmt of deleteDeleted) stmt.run({ $ids });
         setDeletedSeq.run(seq);
         return removed;
-      });
-    },
-
-    /** Every journal (recycle bin left out) with its pages, the templates and the settings. */
-    exportAll(owner: string): ExportFile {
-      const templates = (selectTemplates.all(owner) as unknown as TemplateRow[]).map(toTemplate);
-      const templateName = new Map(templates.map((t) => [t.id, t.name]));
-      const journals: ExportJournal[] = journalRows(owner)
-        .filter((j) => !j.deleted_at)
-        .map((j) => ({
-          name: j.name,
-          color: j.color,
-          template: (j.template_id && templateName.get(j.template_id)) ?? null,
-          pages: (selectPages.all(j.id, owner) as unknown as PageRow[]).map((p): ExportPage => ({
-            date: p.date,
-            text: p.text,
-            mood: p.mood,
-            createdAt: p.created_at,
-            updatedAt: p.updated_at,
-          })),
-        }));
-      return {
-        format: "papyrus",
-        version: 1,
-        exportedAt: new Date().toISOString(),
-        journals,
-        templates: templates.map(({ name, text: body }) => ({ name, text: body })),
-        settings: getSettings(owner),
-      };
-    },
-
-    /**
-     * Adds an export file to the owner's journals. Journals are matched by name, templates by name
-     * and text. A day that already has a page keeps it: the same text (or text it already holds)
-     * is skipped, text that holds the page's replaces it, and anything else is added after it. So
-     * importing the same file twice changes nothing. Everything is checked before anything is
-     * written: a bad file changes nothing.
-     */
-    importAll(owner: string, input: unknown): ImportResult {
-      const b = objectBody(input);
-      if (b.format !== "papyrus" || b.version !== 1) {
-        invalid("This is not a Papyrus export file (format papyrus, version 1)");
-      }
-      if (!Array.isArray(b.journals)) invalid("The file must have a journals list");
-      const now = new Date().toISOString();
-      let pageCount = 0;
-      const within = <T>(where: string, fn: () => T): T => {
-        try {
-          return fn();
-        } catch (err) {
-          if (err instanceof StoreError) invalid(`${where}: ${err.message}`);
-          throw err;
-        }
-      };
-      const journals = b.journals.map((value, i) =>
-        within(`Journal ${i + 1}`, () => {
-          const j = objectBody(value);
-          if (!Array.isArray(j.pages)) invalid("pages must be a list");
-          pageCount += j.pages.length;
-          if (pageCount > LIMITS.importPages) invalid(`At most ${LIMITS.importPages} pages can be imported at once`);
-          return {
-            name: journalName(j.name),
-            color: COLORS.includes(j.color as Color) ? (j.color as Color) : COLORS[0],
-            template: typeof j.template === "string" ? j.template : null,
-            pages: j.pages.map((pv, k) =>
-              within(`Page ${k + 1}`, () => {
-                const p = objectBody(pv);
-                return {
-                  date: date(p.date),
-                  text: text(p.text ?? "", "text", LIMITS.pageChars),
-                  mood: mood(p.mood),
-                  times: { createdAt: isoOr(p.createdAt, now), updatedAt: isoOr(p.updatedAt, now) },
-                };
-              }),
-            ),
-          };
-        }),
-      );
-      const templates = (Array.isArray(b.templates) ? b.templates : []).map((value, i) =>
-        within(`Template ${i + 1}`, () => {
-          const t = objectBody(value);
-          return { name: templateName(t.name), text: text(t.text ?? "", "The template", LIMITS.templateChars) };
-        }),
-      );
-      const settings = b.settings === undefined ? null : within("Settings", () => settingsValue(b.settings));
-
-      return transaction(() => {
-        const result: ImportResult = { journals: 0, templates: 0, pages: 0, merged: 0, skipped: 0 };
-
-        const existing = selectTemplates.all(owner) as unknown as TemplateRow[];
-        for (const t of templates) {
-          if (existing.some((e) => e.name === t.name && e.text === t.text)) continue;
-          if (existing.length >= LIMITS.templates) {
-            throw new StoreError(409, `At most ${LIMITS.templates} templates`, "too-many");
-          }
-          existing.push(insertTemplate.get(randomUUID(), owner, t.name, t.text, now, now) as unknown as TemplateRow);
-          result.templates++;
-        }
-        const templateId = (name: string | null) => (name && existing.find((e) => e.name === name)?.id) ?? null;
-
-        for (const j of journals) {
-          let id = journalRows(owner).find((row) => !row.deleted_at && sameName(row.name, j.name))?.id;
-          if (!id) {
-            id = addJournal(owner, j.name, j.color, templateId(j.template));
-            result.journals++;
-          }
-          for (const p of j.pages) {
-            if (isEmpty(p.text, p.mood)) continue;
-            const row = pageRow(owner, id, p.date);
-            if (!row) {
-              storePage(owner, id, p.date, p.text, p.mood, undefined, p.times);
-              result.pages++;
-              continue;
-            }
-            let merged = row.text;
-            if (row.text.includes(p.text)) merged = row.text;
-            else if (p.text.includes(row.text)) merged = p.text;
-            else merged = `${row.text}\n\n${p.text}`;
-            if (merged.length > LIMITS.pageChars) {
-              invalid(`${j.name} ${p.date}: the page would be longer than ${LIMITS.pageChars} characters`);
-            }
-            const mergedMood = row.mood ?? p.mood;
-            if (merged === row.text && mergedMood === row.mood) {
-              result.skipped++;
-              continue;
-            }
-            storePage(owner, id, p.date, merged, mergedMood, row, { createdAt: row.created_at, updatedAt: now });
-            result.merged++;
-          }
-        }
-
-        if (settings) {
-          const current = getSettings(owner);
-          const next: Settings = {
-            prompts: current.prompts ?? settings.prompts,
-            weekStart: current.weekStart ?? settings.weekStart,
-          };
-          if (next.prompts !== current.prompts || next.weekStart !== current.weekStart) {
-            upsertSettings.run(owner, JSON.stringify(next));
-          }
-        }
-        return result;
       });
     },
   };

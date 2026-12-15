@@ -1,7 +1,9 @@
 import express, { type ErrorRequestHandler } from "express";
 import { heimdall2Auth, watchDeletedUsers } from "@axis2/heimdall2-client/server";
+import { dataRoutes } from "@axis2/data-exchange/server";
 import { USER_HEADER, type ApiError } from "../shared/protocol.ts";
 import { DB_FILE, openDatabase } from "./db.ts";
+import { createDataExchange } from "./data.ts";
 import { StoreError, createStore } from "./store.ts";
 
 const HOST = process.env.HOST ?? "127.0.0.1";
@@ -10,6 +12,7 @@ const PORT = Number(process.env.PORT ?? 4008);
 const db = openDatabase(DB_FILE);
 console.log(`Journal database: ${DB_FILE}`);
 const store = createStore(db);
+const data = createDataExchange(db);
 
 // What belongs to users deleted from Heimdall 2 goes for good: checked now and every hour. The
 // last deletion seen is saved with the data, so each one is handled once. VACUUM gives the
@@ -54,7 +57,7 @@ app.use("/api", auth.sameOriginWrites, auth.requireUser, (req, res, next) => {
 });
 // Bodies are read only once the user is known. An import sends every journal at once; anything
 // else is at most one page (200,000 characters, up to 4 bytes each in JSON).
-app.use("/api/import", express.json({ limit: "64mb" }));
+app.use("/api/data", express.json({ limit: "64mb" }));
 app.use(express.json({ limit: "2mb" }));
 
 const owner = (req: express.Request) => auth.user(req).id;
@@ -131,13 +134,16 @@ app.put("/api/settings", (req, res) => {
   res.json(store.putSettings(owner(req), req.body));
 });
 
-app.get("/api/export", (req, res) => {
-  const file = store.exportAll(owner(req));
-  res.attachment(`papyrus-${file.exportedAt.slice(0, 10)}.json`).json(file);
-});
-app.post("/api/import", (req, res) => {
-  res.json(store.importAll(owner(req), req.body));
-});
+// Your data: every journal with its pages, the templates and the settings as one JSON file, and
+// that file imported back in their place.
+app.use(
+  dataRoutes({
+    module: "papyrus",
+    owner: (req) => auth.user(req).id,
+    exportData: (id) => data.exportData(id),
+    importData: (id, file, preview) => data.importData(id, file, preview),
+  }),
+);
 
 app.use("/api", (_req, res) => {
   res.status(404).json({ error: "No such API" } satisfies ApiError);

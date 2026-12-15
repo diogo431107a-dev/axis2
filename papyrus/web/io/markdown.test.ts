@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ExportFile } from "../../shared/protocol.ts";
+import type { DataFile } from "../../shared/protocol.ts";
 import { markdownText, toMarkdown } from "./markdown.ts";
 
 describe("markdownText", () => {
@@ -15,12 +15,10 @@ describe("markdownText", () => {
 
 describe("toMarkdown", () => {
   it("writes each journal, day and mood", () => {
-    const file: ExportFile = {
-      format: "papyrus",
-      version: 1,
-      exportedAt: "2026-10-12T10:00:00.000Z",
+    const file: Pick<DataFile, "journals"> = {
       journals: [
         {
+          id: "j",
           name: "Diary",
           color: "amber",
           template: null,
@@ -30,8 +28,6 @@ describe("toMarkdown", () => {
           ],
         },
       ],
-      templates: [],
-      settings: { prompts: null, weekStart: null },
     };
     expect(toMarkdown(file)).toBe(
       "# Diary\n\n## 2026-10-12, Monday\n\n*Mood: Good*\n\nA good day.\n\n## 2026-10-13, Tuesday\n\n*Mood: Bad*\n",
