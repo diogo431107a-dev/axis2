@@ -429,6 +429,19 @@ importers:
         specifier: ^4.1.11
         version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(happy-dom@20.14.6)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
 
+  packages/data-exchange:
+    dependencies:
+      '@axis2/heimdall2-client':
+        specifier: workspace:*
+        version: link:../heimdall2-client
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.4
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
   packages/heimdall2-client:
     devDependencies:
       '@types/node':
