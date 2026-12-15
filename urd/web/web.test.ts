@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Periods, Session, Task } from "../shared/protocol.ts";
 import { clockSkew, elapsed, livePeriods } from "./clock.ts";
-import { clock, fromLocalInput, hours, localInput, sessionName } from "./format.ts";
+import { clock, dayTitle, fromLocalInput, hours, localInput, sessionName } from "./format.ts";
 import { tagsFor } from "./tasks.ts";
 
 const running: Session = {
@@ -58,6 +58,13 @@ describe("formats", () => {
   it("shows clocks and totals in whole seconds and minutes", () => {
     expect([clock(0), clock(5415.9), clock(312 * 3600 + 5 * 60 + 41)]).toEqual(["0:00:00", "1:30:15", "312:05:41"]);
     expect([hours(30), hours(900), hours(7200), hours(5415)]).toEqual(["0m", "15m", "2h", "1h 30m"]);
+  });
+
+  it("writes days with their ISO week and day of the week", () => {
+    expect(dayTitle("2026-10-15")).toBe("2026-10-15 W42-4 Thu");
+    expect(dayTitle("2026-12-15")).toBe("2026-12-15 W51-2 Tue");
+    expect(dayTitle("2027-01-01")).toBe("2027-01-01 2026-W53-5 Fri");
+    expect(dayTitle("2024-12-30")).toBe("2024-12-30 2025-W01-1 Mon");
   });
 
   it("reads the start and end fields back, with or without seconds", () => {
