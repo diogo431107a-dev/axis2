@@ -23,6 +23,18 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
       d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0")
     );
   };
+  // A typed date, the suite's way: "2026-10-13" (also "20261013", "2026-1-3") → "2026-10-13"; null if
+  // it isn't a real day. The fields are plain text, since the browser's date field follows its language.
+  const isoDay = (text) => {
+    const m = /^(\d{4})-?(\d{1,2})-?(\d{1,2})$/.exec(String(text).trim());
+    if (!m) return null;
+    const day = m[1] + "-" + m[2].padStart(2, "0") + "-" + m[3].padStart(2, "0");
+    const d = new Date(day + "T00:00:00Z");
+    return !isNaN(d) && d.toISOString().slice(0, 10) === day ? day : null;
+  };
+  const dateField = (attrs) =>
+    `<input ${attrs} value="${addDays(7)}" placeholder="YYYY-MM-DD" inputmode="numeric" autocomplete="off" class="date-in" aria-label="Date (YYYY-MM-DD)">`;
+  const badDate = () => toast("Write the date as YYYY-MM-DD, for example " + addDays(7) + ".", false);
   const LISTS = [
     ["inbox", "Inbox"],
     ["next", "Next actions"],
@@ -916,7 +928,7 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
    <div class="clopt"><h3>Takes less than two minutes</h3><p>Do it now, then mark it done.</p>${KB("now", "Done it", "D")}</div>
    <div class="clopt"><h3>Someone else should do it</h3><input id="clWho" placeholder="Delegate to" aria-label="Delegate to">${KB("deleg", "Track in Waiting for", "", "ghost")}</div>
    <div class="clopt"><h3>I’ll do it, as soon as I can</h3><input type="hidden" id="clCtx" value="${esc(S.filter[S.active] || "")}"><div class="cxs" role="group" aria-label="Context">${["", ...W().ctx].map((c) => `<button type="button" class="cxc${c === (S.filter[S.active] || "") ? " on" : ""}" data-act="clcx" data-v="${esc(c)}" aria-pressed="${c === (S.filter[S.active] || "")}">${c ? esc(c) : "None"}</button>`).join("")}</div><input id="clCtxNew" placeholder="Or type a new context" aria-label="New context" autocomplete="off">${KB("next", "Add to Next actions", "Enter")}</div>
-   <div class="clopt"><h3>Not before a certain day</h3><input type="date" id="clDate" value="${addDays(7)}" aria-label="Date">${KB("sched", "Schedule it", "", "ghost")}</div>
+   <div class="clopt"><h3>Not before a certain day</h3>${dateField('id="clDate"')}${KB("sched", "Schedule it", "", "ghost")}</div>
    ${
      mine(S.agendas).length
        ? `<div class="clopt"><h3>Bring it up with someone</h3><select id="clAg" aria-label="Agenda">${mine(S.agendas)
@@ -1007,17 +1019,21 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
         addCx();
         Object.assign(i, { title: t, proj: p, list: "next", ctx: cx });
       });
-    if (v === "sched")
-      return finish("Scheduled for " + (val("clDate") || addDays(1)), () => {
+    if (v === "sched") {
+      const typed = val("clDate").trim();
+      const day = typed ? isoDay(typed) : addDays(1);
+      if (!day) return badDate();
+      return finish("Scheduled for " + day, () => {
         addCx();
         Object.assign(i, {
           title: t,
           proj: p,
           list: "scheduled",
           ctx: cx,
-          date: val("clDate") || addDays(1),
+          date: day,
         });
       });
+    }
     if (v === "agenda") {
       const g = S.agendas.find((x) => x.id === val("clAg"));
       if (g)
@@ -1093,7 +1109,7 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
           .filter((i) => i.list === "scheduled")
           .sort((a, b) => (a.date < b.date ? -1 : 1)),
         (i) => (i.date <= today() ? '<button class="btn ghost" data-act="activate">Move to Next</button>' : ""),
-      ) + addForm("scheduled", `<input type="date" name="date" value="${addDays(7)}" aria-label="Date">`),
+      ) + addForm("scheduled", dateField('name="date"')),
     someday: () => list(mine(S.items).filter((i) => i.list === "someday")) + addForm("someday"),
     projects: () => {
       const ps = mine(S.projects);
@@ -1817,6 +1833,11 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
       d = Object.fromEntries(new FormData(f)),
       t = (d.t || "").trim();
     if (!t && f.dataset.add !== "cl-ref" && f.dataset.add !== "cl-exist") return;
+    if (typeof d.date === "string" && d.date.trim()) {
+      const day = isoDay(d.date);
+      if (!day) return badDate();
+      d.date = day;
+    }
     if (f.id === "cap") {
       const note = (d.note || "").trim();
       $("#capIn").value = "";
