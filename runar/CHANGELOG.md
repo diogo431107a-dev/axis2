@@ -1,6 +1,6 @@
 # Runar changelog
 
-## Unreleased
+## 0.0.2 — 2026-12-16
 
 - **Runar, Ganso Azul's wiki**, at `https://www.gansoazul.com.br/wiki/`. Anyone can read it without an account; Heimdall users on Tier 2, Tier 3 and admins write. Pages are Markdown, with tables and lists, and `[[Page name]]` links one page to another: a link to a page nobody has written yet shows in vermilion and opens the editor for it. Each page lists the pages that link to it. The sidebar has every page from A to Z and the latest changes; search finds words in titles and text.
 - **Every version is kept**, and the history is public: who saved each version and when, what they said changed, the version itself, and its changes line by line. Anyone who can edit can restore an old version, which becomes a new one. Names in the history are the display name you had at your first edit; your username never appears.

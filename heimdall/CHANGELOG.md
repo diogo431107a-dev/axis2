@@ -1,6 +1,6 @@
 # Heimdall 2 changelog
 
-## Unreleased
+## 0.0.58 — 2026-12-16
 
 - The development server lists Runar (Tier 2), the wiki, too, so it can be tried with `pnpm dev`. Nothing changes on a server: the installer tells Heimdall about each module.
 
