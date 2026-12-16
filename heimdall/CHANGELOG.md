@@ -1,5 +1,9 @@
 # Heimdall 2 changelog
 
+## Unreleased
+
+- **Modules can share again.** A module can now ask Heimdall for the one account with exactly the username or email address someone typed, and for the current names of the people something is shared with. There is still no list or search of accounts, so nobody can find out who else has one. Only modules on the server itself can ask, and they keep ids, never names or addresses.
+
 ## 0.0.52 — 2026-12-16
 
 - The development server lists Valgrind (Tier 2) too, so it can be tried with `pnpm dev`.

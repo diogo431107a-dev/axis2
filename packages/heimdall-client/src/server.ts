@@ -188,6 +188,100 @@ export async function userByEmail(
   return { id: body.id, allowed: body.allowed };
 }
 
+export interface FoundUser {
+  /** Heimdall's id for the account: store this, never the username or address. */
+  id: string;
+  /** Username and display name as they are now, to show back to the user who typed them. */
+  username: string;
+  name: string;
+  /** Whether the account's plan includes the module that asked. */
+  allowed: boolean;
+}
+
+/**
+ * The confirmed account with exactly this username (case ignored), or this email address when
+ * `q` has an "@", and whether its plan includes `module`: for sharing with the person a user
+ * typed. Never a search. null when there is no such account. Throws when Heimdall can't be reached
+ * or answers anything else. Only works from a server on Heimdall's machine.
+ */
+export async function findUser(
+  q: string,
+  module: string,
+  options: { internalUrl?: string; timeoutMs?: number } = {},
+): Promise<FoundUser | null> {
+  const url = new URL("/internal/user-lookup", options.internalUrl ?? defaultUrl(process.env.HEIMDALL_INTERNAL_URL));
+  url.searchParams.set("q", q);
+  url.searchParams.set("module", module);
+  const r = await fetch(url, { signal: AbortSignal.timeout(options.timeoutMs ?? 10_000) });
+  const body = (await r.json().catch(() => null)) as Partial<Record<keyof FoundUser | "gone", unknown>> | null;
+  if (r.status === 404 && body?.gone === true) return null;
+  if (
+    !r.ok ||
+    typeof body?.id !== "string" ||
+    typeof body.username !== "string" ||
+    typeof body.name !== "string" ||
+    typeof body.allowed !== "boolean"
+  )
+    throw new Error(`Heimdall /internal/user-lookup answered ${r.status}`);
+  return { id: body.id, username: body.username, name: body.name, allowed: body.allowed };
+}
+
+export interface UserName {
+  username: string;
+  name: string;
+}
+
+const NAMES_TTL_MS = 5 * 60_000;
+const NAMES_BATCH = 200;
+const namesCache = new Map<string, { value: UserName | null; at: number }>();
+
+/**
+ * The current username and name of each id, for showing who something is shared with or by. An id
+ * whose account is gone is missing from the map. Answers are kept for five minutes, so a renamed
+ * user may show their old name for that long. Throws when Heimdall can't be reached or answers
+ * anything else. Only works from a server on Heimdall's machine.
+ */
+export async function userNames(
+  ids: Iterable<string>,
+  options: { internalUrl?: string; timeoutMs?: number; now?: () => number } = {},
+): Promise<Map<string, UserName>> {
+  const now = (options.now ?? Date.now)();
+  const wanted = [...new Set(ids)];
+  const missing = wanted.filter((id) => {
+    const hit = namesCache.get(id);
+    return !hit || now - hit.at >= NAMES_TTL_MS;
+  });
+  if (missing.length > 0 && namesCache.size > 10_000) {
+    for (const [id, hit] of namesCache) if (now - hit.at >= NAMES_TTL_MS) namesCache.delete(id);
+  }
+  const internalUrl = options.internalUrl ?? defaultUrl(process.env.HEIMDALL_INTERNAL_URL);
+  for (let i = 0; i < missing.length; i += NAMES_BATCH) {
+    const batch = missing.slice(i, i + NAMES_BATCH);
+    const url = new URL("/internal/names", internalUrl);
+    url.searchParams.set("ids", batch.join(","));
+    const r = await fetch(url, { signal: AbortSignal.timeout(options.timeoutMs ?? 10_000) });
+    const body = (await r.json().catch(() => null)) as { users?: unknown } | null;
+    if (!r.ok || !Array.isArray(body?.users)) throw new Error(`Heimdall /internal/names answered ${r.status}`);
+    const found = new Map<string, UserName>();
+    for (const u of body.users as { id?: unknown; username?: unknown; name?: unknown }[]) {
+      if (typeof u.id === "string" && typeof u.username === "string" && typeof u.name === "string")
+        found.set(u.id, { username: u.username, name: u.name });
+    }
+    for (const id of batch) namesCache.set(id, { value: found.get(id) ?? null, at: now });
+  }
+  const out = new Map<string, UserName>();
+  for (const id of wanted) {
+    const value = namesCache.get(id)?.value;
+    if (value) out.set(id, value);
+  }
+  return out;
+}
+
+/** Forgets every name userNames() has kept, e.g. between tests. */
+export function forgetUserNames(): void {
+  namesCache.clear();
+}
+
 export interface DeletedUsersOptions {
   /** Where this server reaches Heimdall. Default: $HEIMDALL_INTERNAL_URL, else http://127.0.0.1:4000. */
   internalUrl?: string;

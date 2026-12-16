@@ -86,6 +86,9 @@ const DONE_NOTICES: Readonly<Record<string, string>> = {
 /** Pages inside Heimdall that ?next= may name. */
 const LOCAL_NEXT = new Set(["/", "/bifrost", "/upgrade", "/draupnir", "/account", "/admin"]);
 
+/** How many ids /internal/names takes at once. */
+const MAX_NAMES = 200;
+
 interface Current {
   session: Session;
   user: User;
@@ -1390,6 +1393,46 @@ export function createApp(cfg: AppConfig) {
     sendJson(ctx.res, 200, { id: user.id, allowed: canOpen(user.tier, module.tier) });
   }
 
+  /**
+   * The confirmed account with exactly this username (case ignored), or this email address when
+   * ?q= has an "@", and whether its plan includes ?module=, for a module that shares something with
+   * the person its user typed. Never a search: one exact answer or 404 { gone: true }. Only for the
+   * modules' servers on this machine, like /internal/email.
+   */
+  function getUserLookup(ctx: Ctx): void {
+    if (!fromThisMachine(ctx)) return notFound(ctx);
+    const q = (ctx.url.searchParams.get("q") ?? "").trim();
+    const key = ctx.url.searchParams.get("module") ?? "";
+    if (!q || !key) return sendJson(ctx.res, 400, { error: "q and module are needed" });
+    const module = cfg.modules.get(key);
+    if (!module) return sendJson(ctx.res, 400, { error: "No such module" });
+    const user = users.byLogin(q);
+    if (!user || user.emailConfirmedAt === null) return sendJson(ctx.res, 404, { error: "No such user", gone: true });
+    sendJson(ctx.res, 200, {
+      id: user.id,
+      username: user.username,
+      name: user.name,
+      allowed: canOpen(user.tier, module.tier),
+    });
+  }
+
+  /**
+   * The current username and name of each of ?ids= (comma-separated, up to 200), for a module that
+   * shows who something is shared with or by. Accounts that don't exist, or aren't confirmed, are
+   * left out. Only for the modules' servers on this machine, like /internal/email.
+   */
+  function getNames(ctx: Ctx): void {
+    if (!fromThisMachine(ctx)) return notFound(ctx);
+    const ids = [...new Set((ctx.url.searchParams.get("ids") ?? "").split(",").filter(Boolean))];
+    if (ids.length > MAX_NAMES) return sendJson(ctx.res, 400, { error: `At most ${MAX_NAMES} ids at a time` });
+    const found = [];
+    for (const id of ids) {
+      const user = users.byId(id);
+      if (user && user.emailConfirmedAt !== null) found.push({ id: user.id, username: user.username, name: user.name });
+    }
+    sendJson(ctx.res, 200, { users: found });
+  }
+
   /** A request from a module's server here: loopback, and not through Caddy (it adds X-Forwarded-For). */
   function fromThisMachine(ctx: Ctx): boolean {
     const remote = ctx.req.socket.remoteAddress ?? "";
@@ -1422,6 +1465,8 @@ export function createApp(cfg: AppConfig) {
     "/internal/deleted": getDeleted,
     "/internal/email": getEmail,
     "/internal/user-by-email": getUserByEmail,
+    "/internal/user-lookup": getUserLookup,
+    "/internal/names": getNames,
     "/healthz": (ctx) => sendText(ctx.res, 200, "ok"),
   };
   const POST: Record<string, Route> = {

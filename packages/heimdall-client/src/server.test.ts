@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
-import { heimdallAuth, userEmail, watchDeletedUsers } from "./server.ts";
+import { findUser, forgetUserNames, heimdallAuth, userEmail, userNames, watchDeletedUsers } from "./server.ts";
 
 let fake: Server;
 let fakeUrl: string;
@@ -13,6 +13,7 @@ const deleted = [
   { seq: 3, id: "u-3", deletedAt: 3 },
 ];
 let whoamiModule: string | null = null;
+const namesAsked: string[][] = [];
 
 before(async () => {
   fake = createServer((req, res) => {
@@ -44,6 +45,26 @@ before(async () => {
       // An older Heimdall, without this endpoint, answers a plain 404.
       if (id === "u-old") return json(404, {});
       return json(404, { error: "No such user", gone: true });
+    }
+    if (url.pathname === "/internal/user-lookup") {
+      const q = url.searchParams.get("q")?.toLowerCase();
+      const allowed = url.searchParams.get("module") !== "studio";
+      if (q === "ana" || q === "ana@example.com")
+        return json(200, { id: "u-9", username: "ana", name: "Ana", allowed });
+      if (q === "broken") return json(500, { error: "Oops" });
+      // An older Heimdall, without this endpoint, answers a plain 404.
+      if (q === "old") return json(404, {});
+      return json(404, { error: "No such user", gone: true });
+    }
+    if (url.pathname === "/internal/names") {
+      const ids = (url.searchParams.get("ids") ?? "").split(",");
+      namesAsked.push(ids);
+      if (ids.includes("u-broken")) return json(500, { error: "Oops" });
+      const known: Record<string, { username: string; name: string }> = {
+        "u-9": { username: "ana", name: "Ana" },
+        "u-8": { username: "bo", name: "Bo" },
+      };
+      return json(200, { users: ids.filter((id) => known[id]).map((id) => ({ id, ...known[id] })) });
     }
     json(404, {});
   });
@@ -147,4 +168,41 @@ test("userEmail gives the current address, null for a gone account, and throws o
   await assert.rejects(userEmail("u-broken", { internalUrl: fakeUrl }), /answered 500/);
   await assert.rejects(userEmail("u-old", { internalUrl: fakeUrl }), /answered 404/);
   await assert.rejects(userEmail("u-9", { internalUrl: "http://127.0.0.1:1", timeoutMs: 500 }));
+});
+
+test("findUser finds one account by exact username or email, null when there is none, and throws otherwise", async () => {
+  const o = { internalUrl: fakeUrl };
+  assert.deepEqual(await findUser("Ana", "notes", o), { id: "u-9", username: "ana", name: "Ana", allowed: true });
+  assert.deepEqual(await findUser("ana@example.com", "studio", o), {
+    id: "u-9",
+    username: "ana",
+    name: "Ana",
+    allowed: false,
+  });
+  assert.equal(await findUser("nobody", "notes", o), null);
+  await assert.rejects(findUser("broken", "notes", o), /answered 500/);
+  await assert.rejects(findUser("old", "notes", o), /answered 404/);
+  await assert.rejects(findUser("ana", "notes", { internalUrl: "http://127.0.0.1:1", timeoutMs: 500 }));
+});
+
+test("userNames gives current names, leaves gone accounts out, and asks again only after five minutes", async () => {
+  forgetUserNames();
+  namesAsked.length = 0;
+  let now = 1_000_000;
+  const o = { internalUrl: fakeUrl, now: () => now };
+  const first = await userNames(["u-9", "u-gone", "u-9"], o);
+  assert.deepEqual([...first], [["u-9", { username: "ana", name: "Ana" }]]);
+  assert.deepEqual(namesAsked, [["u-9", "u-gone"]]);
+  // Known and gone ones are both kept: only the new id is asked for.
+  assert.deepEqual([...(await userNames(["u-gone", "u-8", "u-9"], o)).keys()], ["u-8", "u-9"]);
+  assert.deepEqual(namesAsked[1], ["u-8"]);
+  await userNames(["u-9"], o);
+  assert.equal(namesAsked.length, 2);
+  now += 5 * 60_000;
+  await userNames(["u-9"], o);
+  assert.deepEqual(namesAsked[2], ["u-9"]);
+  assert.deepEqual(await userNames([], o), new Map());
+  assert.equal(namesAsked.length, 3);
+  await assert.rejects(userNames(["u-broken"], o), /answered 500/);
+  forgetUserNames();
 });
