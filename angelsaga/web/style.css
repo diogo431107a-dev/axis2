@@ -2015,7 +2015,9 @@ kbd {
 /* the Angels page */
 .angel-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  /* As many cards a row as fit at 440px each, sharing the whole width: two side by side on a wide
+     screen, one a row below that. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
   gap: 14px;
   align-items: start;
 }
@@ -2038,8 +2040,13 @@ kbd {
   min-width: 0;
   flex: 1;
 }
+.angel-card-body p {
+  margin: 0;
+}
 .angel-card .angel-name {
-  color: var(--c);
+  margin: 0;
+  /* Her colour, darkened on a light page and lightened on a dark one so it reads on either. */
+  color: color-mix(in oklab, var(--c) 60%, var(--fg));
 }
 .angel-meta {
   margin-top: 4px;
@@ -2053,19 +2060,26 @@ kbd {
 }
 .angel-fx th,
 .angel-fx td {
-  padding: 3px 6px 3px 0;
+  padding: 3px 0 3px 12px;
   text-align: left;
   font-weight: normal;
+  vertical-align: baseline;
+}
+/* The labels take what the numbers leave. */
+.angel-fx tr > :first-child {
+  width: 100%;
+  padding-left: 0;
 }
 .angel-fx thead th {
   color: var(--muted);
   border-bottom: 1px solid var(--edge-dim);
 }
+.angel-fx thead th:not(:first-child),
 .angel-fx td {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.angel-fx td:last-child {
+.angel-fx td:nth-child(3) {
   color: var(--accent);
 }
 .angel-favour th,
@@ -2075,14 +2089,17 @@ kbd {
 }
 .angel-acts {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 8px;
 }
+.angel-acts > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
 @media (max-width: 480px) {
-  .angel-cards {
-    grid-template-columns: 1fr;
-  }
   .angel-card {
     flex-direction: column;
   }
