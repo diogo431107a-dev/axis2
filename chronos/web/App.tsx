@@ -32,6 +32,7 @@ import { ImportDialog } from "./dialogs/ImportDialog.tsx";
 import { SettingsDialog } from "./dialogs/SettingsDialog.tsx";
 import { download, fileName } from "./download.ts";
 import { EventDialog } from "./event/EventDialog.tsx";
+import type { Busy } from "./event/conflicts.ts";
 import { EventEditor, type SaveOutcome } from "./event/EventEditor.tsx";
 import { useToday } from "./hooks.ts";
 import { MonthView } from "./month/MonthView.tsx";
@@ -257,6 +258,15 @@ export default function App() {
     }
   }
 
+  /** The events of shown calendars on some days, with their calendar's name, for the editor's conflict check. */
+  async function busy(from: string, to: string): Promise<Busy[]> {
+    const events = await api<CalEvent[]>(`/api/events${query({ from, to })}`);
+    return events.flatMap((e) => {
+      const c = calendarById.get(e.calendarId);
+      return c?.visible ? [{ ...e, calendar: c.name }] : [];
+    });
+  }
+
   async function deleteEvent(event: CalEvent): Promise<boolean> {
     const done = await attempt(() => api(`/api/events/${event.id}`, { method: "DELETE" }));
     if (done === null) return false;
@@ -405,6 +415,7 @@ export default function App() {
           zone={zone}
           today={today}
           onSave={(fields, rev) => saveEvent(event.id, fields, rev)}
+          findBusy={busy}
           onClose={() => closeOpen({ kind: "event", id: open.id })}
         />
       );
@@ -421,6 +432,7 @@ export default function App() {
         zone={zone}
         today={today}
         onSave={(fields, rev) => saveEvent(null, fields, rev)}
+        findBusy={busy}
         onClose={() => closeOpen()}
       />
     );

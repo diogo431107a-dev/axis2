@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, CalendarClock } from "lucide-react";
 import { addDays, daysBetween } from "../../shared/dates.ts";
 import { LIMITS, type CalEvent, type Calendar, type EventFields } from "../../shared/protocol.ts";
 import { instantOf, toInstantMs, toWall } from "../../shared/zones.ts";
 import { DateField } from "../inputs/DateField.tsx";
 import { TimeField } from "../inputs/TimeField.tsx";
 import { setLeaveGuard } from "../nav.ts";
+import { whenText } from "../format.ts";
 import { Dialog } from "../ui/Dialog.tsx";
 import { closeDialog } from "../ui/closeDialog.ts";
 import { label, primaryButton, secondaryButton, textInput } from "../ui/buttons.ts";
+import { FREE_SEARCH_DAYS, nextFree, overlapping, type Busy } from "./conflicts.ts";
 
 export type SaveOutcome =
   { kind: "saved" } | { kind: "conflict"; theirs: CalEvent } | { kind: "error"; message: string };
@@ -25,7 +27,16 @@ interface EventEditorProps {
   zone: string;
   today: string;
   onSave: (fields: EventFields, rev: number) => Promise<SaveOutcome>;
+  /** the events of shown calendars on the days `from` up to, not including, `to`, to check for conflicts */
+  findBusy: (from: string, to: string) => Promise<Busy[]>;
   onClose: () => void;
+}
+
+/** What the time typed clashes with, and the next free time of the same length (ms), or null. */
+interface Clash {
+  key: string;
+  with: Busy[];
+  free: number | null;
 }
 
 /** The form as typed: dates and times on the home zone's clock; an all-day event's end is its last day. */
@@ -112,7 +123,7 @@ const common = (f: Form) => ({
 
 /** Makes or changes an event. Saves on Save or Ctrl+S; leaving with unsaved changes asks first. */
 export function EventEditor(props: EventEditorProps) {
-  const { event, calendars, zone, today, onSave, onClose } = props;
+  const { event, calendars, zone, today, onSave, findBusy, onClose } = props;
   const fallbackCalendar =
     calendars.find((c) => c.id === props.defaultCalendarId)?.id ??
     calendars.find((c) => c.visible)?.id ??
@@ -149,6 +160,48 @@ export function EventEditor(props: EventEditorProps) {
       window.removeEventListener("beforeunload", onUnload);
     };
   }, []);
+
+  // A new event, or a changed time, is checked against the events of every shown calendar.
+  const [clash, setClash] = useState<Clash | null>(null);
+  const timeChanged =
+    !event ||
+    form.allDay !== initial.allDay ||
+    form.startDate !== initial.startDate ||
+    form.startTime !== initial.startTime ||
+    form.endDate !== initial.endDate ||
+    form.endTime !== initial.endTime;
+  const checkKey =
+    timeChanged && !form.allDay ? `${form.startDate}T${form.startTime}/${form.endDate}T${form.endTime}` : null;
+  const busyRef = useRef(findBusy);
+  busyRef.current = findBusy;
+  useEffect(() => {
+    if (!checkKey) return setClash(null);
+    const start = toInstantMs(`${form.startDate}T${form.startTime}`, zone);
+    const end = toInstantMs(`${form.endDate}T${form.endTime}`, zone);
+    if (!(end > start)) return setClash(null);
+    let stale = false;
+    const timer = setTimeout(() => {
+      const from = addDays(toWall(start, zone).date, -1);
+      busyRef.current(from, addDays(from, FREE_SEARCH_DAYS + 3)).then(
+        (events) => {
+          if (stale) return;
+          const hits = overlapping(events, start, end, event?.id ?? null);
+          setClash(
+            hits.length
+              ? { key: checkKey, with: hits, free: nextFree(events, start, end - start, event?.id ?? null) }
+              : null,
+          );
+        },
+        // The check only advises: if it can't be made, the event saves as before.
+        () => !stale && setClash(null),
+      );
+    }, 300);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [checkKey, zone, event?.id]);
+  const shownClash = clash && clash.key === checkKey ? clash : null;
 
   const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((f) => ({ ...f, [key]: value }));
 
@@ -341,6 +394,54 @@ export function EventEditor(props: EventEditorProps) {
             className={`${textInput} resize-y`}
           />
         </div>
+
+        {shownClash && (
+          <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+            <p className="flex items-center gap-2 font-medium">
+              <CalendarClock className="h-4 w-4" aria-hidden />
+              {shownClash.with.length === 1 ? "This overlaps another event:" : "This overlaps other events:"}
+            </p>
+            <ul className="mt-1 space-y-0.5">
+              {shownClash.with.slice(0, 5).map((b) => (
+                <li key={b.id}>
+                  {whenText(b, zone)} · {b.title} <span className="text-amber-700">({b.calendar})</span>
+                </li>
+              ))}
+              {shownClash.with.length > 5 && <li>and {shownClash.with.length - 5} more</li>}
+            </ul>
+            {shownClash.free === null ? (
+              <p className="mt-2">Nothing of this length is free in the next {FREE_SEARCH_DAYS} days.</p>
+            ) : (
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <span>
+                  Next free:{" "}
+                  {whenText(
+                    {
+                      allDay: false,
+                      start: instantOf(shownClash.free),
+                      end: instantOf(
+                        shownClash.free +
+                          toInstantMs(`${form.endDate}T${form.endTime}`, zone) -
+                          toInstantMs(`${form.startDate}T${form.startTime}`, zone),
+                      ),
+                    },
+                    zone,
+                  )}
+                </span>
+                <button
+                  type="button"
+                  className={secondaryButton}
+                  onClick={() => {
+                    const w = toWall(shownClash.free!, zone);
+                    moveStart(w.date, w.time);
+                  }}
+                >
+                  Move it there
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         {error && (
           <p role="alert" className="text-sm text-red-700">
