@@ -1,0 +1,13 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    // The output keeps the folder name: dist/server/index.js, where the service unit expects it.
+    "rootDir": ".",
+    "outDir": "dist",
+    "tsBuildInfoFile": "dist/tsconfig.server.tsbuildinfo"
+  },
+  "include": ["server"],
+  // Tests are type-checked by tsconfig.vite.json, never built.
+  "exclude": ["**/*.test.ts"],
+  "references": [{ "path": "../packages/heimdall-client/tsconfig.server.json" }]
+}

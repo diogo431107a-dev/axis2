@@ -1,0 +1,11 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    // The engine's tests read shared/engine.js, which is plain JavaScript: allowed, not checked.
+    "allowJs": true,
+    "checkJs": false,
+    "noEmit": true,
+    "tsBuildInfoFile": "node_modules/.tmp/tsconfig.vite.tsbuildinfo"
+  },
+  "include": ["vite.config.ts", "server/**/*.test.ts", "shared/**/*.test.ts"]
+}

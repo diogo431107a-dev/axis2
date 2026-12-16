@@ -1,5 +1,9 @@
 # Heimdall 2 changelog
 
+## 0.0.52 — 2026-12-16
+
+- The development server lists Valgrind (Tier 2) too, so it can be tried with `pnpm dev`.
+
 ## 0.0.50 — 2026-12-15
 
 - **Bifrost by plan.** Bifrost now shows the modules under a heading for each plan: Free, Tier 1, Tier 2 and Tier 3 (and Admin, for admins), the ones you open most first under each. Your favorites (★) get a row of their own at the top. **Not in your plan** is split by plan the same way, so you can see which plan opens what.

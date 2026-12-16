@@ -1,0 +1,8 @@
+{
+  "key": "valgrind",
+  "name": "Valgrind",
+  "what": "Turn-based 3D RPG",
+  "about": "Valgrind's dev server (pnpm dev): the game on port 5192, its API on 4019.",
+  "url": "http://127.0.0.1:5192",
+  "tier": "2"
+}

@@ -1,0 +1,13 @@
+# Valgrind starts on demand: systemd listens on its port from boot, starts axis2-valgrind.service
+# at the first request and hands it this socket. The request waits while it starts. The service
+# stops itself once idle (IDLE_MINUTES), and this goes on listening. deploy/install.sh writes it
+# to /etc/systemd/system and enables it instead of the service.
+[Unit]
+Description=Valgrind's port, which starts it at the first request
+
+[Socket]
+# Filled in by deploy/install.sh from deploy/modules.conf. Only Caddy, on this machine, connects.
+ListenStream=127.0.0.1:@PORT@
+
+[Install]
+WantedBy=sockets.target

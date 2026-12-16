@@ -1,0 +1,37 @@
+{
+  "name": "valgrind",
+  "version": "0.0.2",
+  "private": true,
+  "description": "Valgrind — a turn-based 3D RPG",
+  "type": "module",
+  "engines": {
+    "node": ">=24.11"
+  },
+  "axis2": {
+    "name": "Valgrind",
+    "what": "Turn-based 3D RPG",
+    "about": "Four heroes walk the ring road to the gate and the Ashen Wyrm behind it, in strict turns. Every run can be replayed from its seed. Starts when you open it."
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b && vite build",
+    "typecheck": "tsc -b",
+    "test": "node --conditions=development --test \"server/**/*.test.ts\" \"shared/**/*.test.ts\"",
+    "start": "node dist/server/index.js",
+    "dev": "concurrently -k -n web,server -c blue,green \"pnpm dev:web\" \"pnpm dev:server\"",
+    "dev:web": "vite",
+    "dev:server": "node --env-file=dev.env --conditions=development --watch server/index.ts"
+  },
+  "dependencies": {
+    "@axis2/heimdall-client": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "concurrently": "^9.1.2",
+    "three": "0.160.0",
+    "typescript": "catalog:",
+    "vite": "^8.1.0"
+  }
+}
