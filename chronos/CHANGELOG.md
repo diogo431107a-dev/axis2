@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Warns about overlapping events.** While you make an event, or change an event's time, Chronos checks it against the events of every calendar you have shown. If it overlaps any, a yellow note under the form lists them and offers the **next free** time of the same length within two weeks, with **Move it there** to take it. It is only advice: you can still save the event where it is. All-day events, and events with no length, don't count as busy.
 - **A daily email of your day.** In **Settings**, turn on **Daily email** and pick a time (07:00 unless you choose another). On every day with at least one event, Chronos then emails you that day's events at that time in your home zone: times, titles, calendars and places, from the calendars you have shown (your own and those shared with you). Days without events send nothing. It goes to your account's email address, from chronos@gansoazul.com.br. It is off until you turn it on. On WSL the email is written to the journal instead.
 - **By hand**, once, before it can be sent from the VPS: make the mailbox chronos@ on the mail server, the same way as hermod@ (a Linux user `chronos` with a password), and put its password in `/etc/axis2/chronos-smtp.password` (see "Daily email" in the README). Until then no daily emails go out.
 

@@ -3,6 +3,7 @@ import { monthWeeks } from "../shared/dates.ts";
 import type { CalEvent } from "../shared/protocol.ts";
 import { dayHeading, sourceText, whenText } from "./format.ts";
 import { parseDateInput, parseTimeInput } from "./inputs/parse.ts";
+import { nextFree, overlapping, type Busy } from "./event/conflicts.ts";
 import { layoutWeek } from "./month/layout.ts";
 import { parseRoute, pathOf } from "./nav.ts";
 
@@ -106,5 +107,48 @@ describe("routes", () => {
       expect(pathOf(parseRoute({ pathname: pathname!, search: search ? `?${search}` : "" }))).toBe(path);
     }
     expect(parseRoute({ pathname: "/month/2026-13", search: "" }).view).toEqual({ kind: "month", month: null });
+  });
+});
+
+describe("scheduling conflicts", () => {
+  const b = (id: string, start: string, end: string, allDay = false): Busy => ({
+    id,
+    title: id,
+    calendar: "C",
+    allDay,
+    start,
+    end,
+  });
+  const ms = (t: string) => Date.parse(`2026-12-16T${t}:00Z`);
+  const at = (t: string) => `2026-12-16T${t}:00Z`;
+  const day = [
+    b("a", at("10:00"), at("11:00")),
+    b("b", at("11:00"), at("12:30")),
+    b("c", at("13:00"), at("14:00")),
+    b("all", "2026-12-16", "2026-12-17", true),
+    b("point", at("15:00"), at("15:00")),
+  ];
+
+  it("finds the events a time overlaps, across calendars, ignoring all-day and zero-length ones", () => {
+    expect(overlapping(day, ms("10:30"), ms("11:30"), null).map((e) => e.id)).toEqual(["a", "b"]);
+    expect(overlapping(day, ms("12:30"), ms("13:00"), null)).toEqual([]);
+    expect(overlapping(day, ms("14:30"), ms("15:30"), null)).toEqual([]);
+    expect(overlapping(day, ms("10:30"), ms("10:30"), null)).toEqual([]);
+  });
+
+  it("leaves out the event being edited", () => {
+    expect(overlapping(day, ms("10:00"), ms("11:00"), "a")).toEqual([]);
+  });
+
+  it("suggests the next free time of the same length", () => {
+    expect(nextFree(day, ms("10:30"), 3_600_000, null)).toBe(ms("14:00"));
+    expect(nextFree(day, ms("10:30"), 30 * 60_000, null)).toBe(ms("12:30"));
+    expect(nextFree(day, ms("10:00"), 90 * 60_000, "a")).toBe(ms("14:00"));
+  });
+
+  it("rounds a free time up to a whole minute, and gives up after the search window", () => {
+    expect(nextFree([b("s", at("09:00"), "2026-12-16T09:59:30Z")], ms("09:00"), 60_000, null)).toBe(ms("10:00"));
+    const long = [b("x", at("00:00"), "2027-02-01T00:00:00Z")];
+    expect(nextFree(long, ms("09:00"), 60_000, null)).toBeNull();
   });
 });
