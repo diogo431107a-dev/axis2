@@ -1,5 +1,9 @@
 # Angel Saga changelog
 
+## Unreleased
+
+- **Companions have faces.** Each of the eight classes now has its own character, painted for the game: a Brawler, a Herbalist, a Scholar, a Bard, a Mystic, a maid for the Warden, a Knight and an Envoy. Their paintings stand on the roster cards, and pixel versions of them fight in battle and stand in the camp's party. All companions of one class now look alike; the random skin tone is gone with the old figures. The party also stands more spread out in battle, so the taller figures don't hide each other.
+
 ## 0.0.12 — 2026-12-16
 
 - **A tidier Angels page.** The two Angel cards now share the whole width of the page instead of leaving an empty space beside them, so their tables no longer squeeze each line into a column of single words or spill past the card's edge. At her highest level an Angel's table drops the empty next-level column, Lunaria's name can be read on the light theme, and each button sits on its own line with its note beside it.

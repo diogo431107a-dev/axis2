@@ -4,9 +4,11 @@ import "@fontsource/pixelify-sans/600.css";
 import "./style.css";
 import "./input.js";
 import { boot } from "./net.js";
+import { loadArt } from "./sprites.js";
 
 /* =====================================================================
    BOOT
    ===================================================================== */
 if (document.fonts && document.fonts.load) document.fonts.load('9px "Press Start 2P"').catch(() => {});
-boot();
+// The companions' art first, so no screen draws the old figures and then swaps them.
+loadArt().then(boot);
