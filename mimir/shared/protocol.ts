@@ -74,6 +74,41 @@ export interface MapSummary {
   name: string;
   /** When a change to its nodes or arrows was last saved. */
   updatedAt: string;
+  /** Heimdall's id for its owner */
+  owner: string;
+  /** what the user may do: everything, change its nodes and arrows, or only look */
+  role: Role;
+  /** one of the user's own maps that is shared with someone */
+  shared: boolean;
+  /** the owner's current names, for a map shared with the user */
+  ownerPerson?: Person | null;
+}
+
+export type Role = "owner" | "editor" | "viewer";
+
+/** What someone a map is shared with may do with it. */
+export type Permission = "read" | "write";
+
+/** Someone's username and display name as Heimdall has them now. */
+export interface Person {
+  username: string;
+  name: string;
+}
+
+/** GET /api/maps/:id/shares: one person the map is shared with. */
+export interface Share {
+  /** Heimdall's id for them */
+  username: string;
+  permission: Permission;
+  /** their current names, added by the server; null when Heimdall doesn't know them */
+  person?: Person | null;
+}
+
+/** What POST /api/maps/:id/shares answers. */
+export interface ShareResult {
+  shares: Share[];
+  /** the person just added or changed, and whether their plan includes Mimir */
+  added: Person & { id: string; allowed: boolean };
 }
 
 /** GET /api/maps/:id, POST /api/maps: the map with every live node, and its arrows. */
@@ -187,6 +222,8 @@ export interface AddedMaps {
 
 export const LIMITS = {
   maps: 200,
+  /** people one map is shared with */
+  sharesPerMap: 50,
   /** node rows in one map, deleted ones included until they are purged */
   mapNodes: 5_000,
   /** arrow rows in one map, deleted ones included until they are purged */
@@ -206,7 +243,7 @@ export const LIMITS = {
 /** Deleted nodes and arrows are kept this long, so undo keeps working, then purged for good. */
 export const PURGE_AFTER_DAYS = 30;
 
-export type ErrorCode = "invalid" | "not-found" | "too-many" | "other-user";
+export type ErrorCode = "invalid" | "not-found" | "too-many" | "other-user" | "forbidden";
 
 /** Every error answer: a sentence for people and, for the ones a page reacts to, a code. */
 export interface ApiError {

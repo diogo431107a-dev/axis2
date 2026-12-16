@@ -431,3 +431,79 @@ describe("removed users", () => {
     expect(maps.list("odin")).toHaveLength(1);
   });
 });
+
+describe("sharing a map", () => {
+  const share = (person: string, permission: "read" | "write") => maps.putShare("odin", map.map.id, person, permission);
+
+  it("shows a shared map to those it is shared with, after their own", () => {
+    const own = maps.create("freya", { text: "Mine" });
+    share("freya", "read");
+    expect(maps.list("freya").map((m) => [m.name, m.role, m.owner])).toEqual([
+      ["Mine", "owner", "freya"],
+      ["Plans", "viewer", "odin"],
+    ]);
+    expect(maps.list("odin")[0]).toMatchObject({ role: "owner", shared: true });
+    expect(maps.load("freya", map.map.id).map).toMatchObject({ role: "viewer", shared: false });
+    expect(refusal(() => maps.load("thor", map.map.id)).status).toBe(404);
+    expect(maps.list("thor")).toEqual([]);
+    void own;
+  });
+
+  it("lets a reader look and catch up, and nothing else", () => {
+    share("freya", "read");
+    const [op] = create(root, "Work", "right");
+    apply([op]);
+    expect(outline("freya")).toBe("Plans\n  [right] Work");
+    expect(maps.changes("freya", map.map.id, 0)).toMatchObject({ rev: 1 });
+    expect(refusal(() => apply([create(root, "Mine", "left")[0]], "freya")).code).toBe("forbidden");
+    expect(refusal(() => maps.remove("freya", map.map.id)).status).toBe(403);
+    expect(refusal(() => maps.move("freya", map.map.id, { afterId: null })).status).toBe(404);
+  });
+
+  it("lets a writer change nodes and arrows, counted against the owner; the map itself stays the owner's", () => {
+    share("freya", "write");
+    const [a, aId] = create(root, "Work", "right");
+    const [b, bId] = create(root, "Home", "left");
+    expect(apply([a, b], "freya").rejected).toEqual([]);
+    expect(apply([{ op: "createArrow", id: randomUUID(), fromId: aId, toId: bId }], "freya").rejected).toEqual([]);
+    expect(outline("odin")).toBe("Plans\n  [right] Work\n  [left] Home");
+    expect(maps.load("odin", map.map.id).arrows).toHaveLength(1);
+    expect(maps.list("freya")).toHaveLength(1);
+    expect(refusal(() => maps.remove("freya", map.map.id)).status).toBe(403);
+    expect(refusal(() => maps.shares("freya", map.map.id)).status).toBe(403);
+    expect(refusal(() => maps.putShare("freya", map.map.id, "thor", "read")).status).toBe(403);
+    // What she added is in the owner's file, not hers.
+    const data = createDataExchange(db);
+    expect(data.exportData("freya").maps).toEqual([]);
+    expect(JSON.stringify(data.exportData("odin"))).toContain("Home");
+  });
+
+  it("checks each share, changes what someone may do, and stops at 50", () => {
+    expect(refusal(() => share("odin", "read")).code).toBe("invalid");
+    expect(refusal(() => maps.putShare("odin", map.map.id, "freya", "all")).code).toBe("invalid");
+    share("freya", "read");
+    expect(share("freya", "write")).toEqual([{ username: "freya", permission: "write" }]);
+    for (let i = 1; i < LIMITS.sharesPerMap; i++) share(`user-${i}`, "read");
+    expect(refusal(() => share("one-more", "read")).code).toBe("invalid");
+  });
+
+  it("lets someone take a shared map off their list, and the owner stop sharing", () => {
+    share("freya", "read");
+    share("thor", "read");
+    maps.removeShare("freya", map.map.id, "freya");
+    expect(maps.list("freya")).toEqual([]);
+    expect(refusal(() => maps.removeShare("freya", map.map.id, "freya")).status).toBe(404);
+    expect(refusal(() => maps.removeShare("thor", map.map.id, "odin")).status).toBe(403);
+    maps.removeShare("odin", map.map.id, "thor");
+    expect(maps.list("odin")[0]!.shared).toBe(false);
+  });
+
+  it("ends shares with deleted maps and deleted users", () => {
+    share("freya", "read");
+    maps.forgetOwners(["freya"], 1);
+    expect(maps.shares("odin", map.map.id)).toEqual([]);
+    share("thor", "read");
+    maps.remove("odin", map.map.id);
+    expect(db.prepare("SELECT count(*) AS n FROM map_shares").get()).toEqual({ n: 0 });
+  });
+});

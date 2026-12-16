@@ -2,6 +2,10 @@
 
 What changed in Mimir, newest first. Each version is tagged in git as `mimir-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
+## Unreleased
+
+- **Share a map.** The map menu (⋯) → **Share…** shares a map with other people, each **Read only** or **Read & write**. Type their exact username or email address: Mimir can't list who has an account, so a part of a name finds nobody. The map shows up in their sidebar under **Shared with me** right away, with nothing to accept. If their plan doesn't include Mimir yet, the dialog says so, and they see it once it does. Someone who can write adds, changes and deletes nodes and arrows; only you delete, share or reorder your maps. You see each other's changes when you come back to the window. ⋯ → **Remove from my list** takes a shared map off the other person's list.
+
 ## 0.0.5 — 2026-12-15
 
 - **Heimdall 2 is now called Heimdall.** Links to your account and to sign in go to `heimdall.gansoazul.com.br`.
