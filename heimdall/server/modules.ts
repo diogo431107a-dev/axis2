@@ -15,7 +15,10 @@ export interface ModuleEntry {
   what: string;
   /** A sentence or two more. */
   about: string;
-  /** Its address, e.g. https://calendar.example.com. */
+  /**
+   * Its address, e.g. https://calendar.example.com, or with a path for a module in a folder of a
+   * shared site, e.g. https://www.example.com/blog (no trailing slash).
+   */
   url: string;
   /** The lowest tier that may open it. */
   tier: Tier;
@@ -62,7 +65,12 @@ export function parseModule(value: unknown): ModuleEntry | null {
     name: str(v.name) || key.charAt(0).toUpperCase() + key.slice(1),
     what: str(v.what),
     about: str(v.about),
-    url: new URL(url).origin,
+    url: moduleUrl(new URL(url)),
     tier: v.tier,
   };
+}
+
+/** Origin and path, without a trailing slash, query or fragment: https://www.example.com/blog. */
+function moduleUrl(url: URL): string {
+  return url.origin + url.pathname.replace(/\/+$/, "");
 }

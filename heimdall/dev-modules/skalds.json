@@ -1,0 +1,8 @@
+{
+  "key": "skalds",
+  "name": "Skalds",
+  "what": "Blog",
+  "about": "Skalds's dev server (pnpm dev): the blog at http://127.0.0.1:4020/blog.",
+  "url": "http://127.0.0.1:4020/blog",
+  "tier": "2"
+}

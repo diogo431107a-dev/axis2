@@ -4,7 +4,7 @@ import { after, before, describe, test } from "node:test";
 import { LONG_MAX_MS, SHORT_IDLE_MS, SUDO_MS } from "./sessions.ts";
 import { UNCONFIRMED_KEEP_MS } from "./users.ts";
 import { VERSIONS } from "./versions.ts";
-import { linkIn, startApp, type TestApp } from "./test-helpers.ts";
+import { MODULES, linkIn, startApp, type TestApp } from "./test-helpers.ts";
 
 const PASSWORD = "a long test password";
 const HOUR = 60 * 60_000;
@@ -646,6 +646,35 @@ describe("Bifrost and plans", () => {
     assert.equal(r.location, "/upgrade?module=studio");
     assert.equal((await b.get("/?next=http://editor.test/page")).location, "http://editor.test/page");
     assert.equal((await b.get("/?next=http://evil.test/")).status, 200, "an unknown address is ignored");
+  });
+
+  test("modules in folders of one site: each address leads to its own module", async () => {
+    const local = await startApp([
+      ...MODULES,
+      { key: "wiki", name: "Wiki", what: "", about: "", url: "http://site.test/wiki", tier: "free" },
+      { key: "blog", name: "Blog", what: "", about: "", url: "http://site.test/blog", tier: "2" },
+    ]);
+    try {
+      await local.makeUser("fay", PASSWORD, "free");
+      const free = local.browser();
+      const r = await free.post("/login", { login: "fay", password: PASSWORD, next: "http://site.test/blog/a-post" });
+      assert.equal(r.location, "/upgrade?module=blog", "the blog needs Tier 2");
+      assert.equal((await free.get("/?next=http://site.test/wiki/Page")).location, "http://site.test/wiki/Page");
+      assert.equal(
+        (await free.get("/?next=http://site.test/blogroll")).location,
+        "http://site.test/blogroll",
+        "/blogroll isn't the blog: the site's other pages are open to all",
+      );
+      assert.equal((await free.get("/bifrost/go/wiki")).location, "http://site.test/wiki");
+
+      await local.makeUser("gus", PASSWORD, "2");
+      const two = local.browser();
+      await two.signIn("gus", PASSWORD);
+      assert.equal((await two.get("/?next=http://site.test/blog/a-post")).location, "http://site.test/blog/a-post");
+      assert.equal((await two.get("/bifrost/go/blog")).location, "http://site.test/blog", "the card opens the folder");
+    } finally {
+      await local.close();
+    }
   });
 });
 
