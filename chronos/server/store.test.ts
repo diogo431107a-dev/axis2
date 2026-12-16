@@ -130,7 +130,20 @@ describe("events", () => {
 
 describe("settings", () => {
   it("checks the zone and the default calendar", () => {
-    expect(store.settings("odin")).toEqual({ homeZone: "", defaultCalendarId: null, defaultDuration: 60 });
+    expect(store.settings("odin")).toEqual({
+      homeZone: "",
+      defaultCalendarId: null,
+      defaultDuration: 60,
+      dailyEmail: false,
+      dailyEmailTime: "07:00",
+    });
+    expect(store.putSettings("odin", { dailyEmail: true, dailyEmailTime: "06:30" })).toMatchObject({
+      dailyEmail: true,
+      dailyEmailTime: "06:30",
+    });
+    expect(refusal(() => store.putSettings("odin", { dailyEmailTime: "7:00" })).code).toBe("invalid");
+    expect(refusal(() => store.putSettings("odin", { dailyEmailTime: "24:00" })).code).toBe("invalid");
+    expect(refusal(() => store.putSettings("odin", { dailyEmail: "yes" })).code).toBe("invalid");
     expect(store.putSettings("odin", { homeZone: "america/sao_paulo" }).homeZone).toBe("America/Sao_Paulo");
     expect(refusal(() => store.putSettings("odin", { homeZone: "Mars/Base" })).code).toBe("invalid");
     expect(refusal(() => store.putSettings("odin", { homeZone: "UTC+03:00" })).code).toBe("invalid");

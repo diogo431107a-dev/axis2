@@ -195,10 +195,18 @@ export function settingsValue(input: unknown): Settings {
   if (!Number.isInteger(defaultDuration) || (defaultDuration as number) < 5 || (defaultDuration as number) > 24 * 60) {
     invalid("The default duration must be 5 to 1440 minutes");
   }
+  const dailyEmail = b.dailyEmail ?? DEFAULT_SETTINGS.dailyEmail;
+  if (typeof dailyEmail !== "boolean") invalid("dailyEmail must be true or false");
+  const dailyEmailTime = b.dailyEmailTime ?? DEFAULT_SETTINGS.dailyEmailTime;
+  if (typeof dailyEmailTime !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(dailyEmailTime)) {
+    invalid("The daily email's time must be HH:MM, 00:00 to 23:59");
+  }
   return {
     homeZone: homeZone === "" ? "" : zoneName(homeZone as string)!,
     defaultCalendarId,
     defaultDuration: defaultDuration as number,
+    dailyEmail,
+    dailyEmailTime,
   };
 }
 
@@ -295,7 +303,9 @@ export function createStore(db: DatabaseSync) {
     ) GROUP BY owner ORDER BY owner`);
   // Calendars take their events and shares with them; then nothing stays shared with those users.
   const deleteDeleted = [
-    ...["calendars", "settings"].map((table) => db.prepare(`DELETE FROM ${table} WHERE ${DELETED_OWNER}`)),
+    ...["calendars", "settings", "daily_emails"].map((table) =>
+      db.prepare(`DELETE FROM ${table} WHERE ${DELETED_OWNER}`),
+    ),
     db.prepare("DELETE FROM calendar_shares WHERE username IN (SELECT value FROM json_each($ids))"),
   ];
   const selectDeletedSeq = db.prepare("SELECT value FROM meta WHERE key = 'deleted_seq'");

@@ -79,6 +79,19 @@ const migrations: ((db: DatabaseSync) => void)[] = [
       CREATE INDEX events_calendar_start_date ON events (calendar_id, start_date);
     `);
   },
+  // v3: the daily email (settings dailyEmail and dailyEmailTime): the last day each user's was
+  // handled (sent, or there was nothing to send), and a failed attempt's retry.
+  (db) => {
+    db.exec(`
+      CREATE TABLE daily_emails (
+        owner       TEXT PRIMARY KEY,                 -- Heimdall's id for the user
+        last_day    TEXT,                             -- YYYY-MM-DD in their home zone: done for that day
+        failed_day  TEXT,                             -- the day of the attempts below
+        attempts    INTEGER NOT NULL DEFAULT 0,
+        retry_at    TEXT                              -- not before this instant
+      );
+    `);
+  },
 ];
 
 /** Opens (creating if needed) the database at `file`, or ":memory:", at the latest schema. */
