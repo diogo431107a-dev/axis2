@@ -41,6 +41,8 @@ export interface PayPal {
   createOrder(o: OrderRequest): Promise<{ id: string; approveUrl: string }>;
   /** Captures an approved order. Asking again, for one already captured, gives the same answer. */
   capture(orderId: string, paymentId: string): Promise<CaptureResult>;
+  /** Where an order stands, without capturing it. */
+  order(orderId: string): Promise<CaptureResult>;
 }
 
 export class PayPalError extends Error {}
@@ -196,6 +198,13 @@ export function payPalClient(settings: PayPalSettings, fetchImpl: typeof fetch =
       }
       if (status === 404 || status === 422) return { state: "failed", reason: why || String(status) };
       throw new PayPalError(`PayPal didn't capture (${status} ${why})`);
+    },
+
+    async order(orderId) {
+      const { status, json } = await request("GET", `/v2/checkout/orders/${encodeURIComponent(orderId)}`);
+      if (status === 200) return readOrder(json);
+      if (status === 404) return { state: "failed", reason: issue(json) || "404" };
+      throw new PayPalError(`PayPal didn't show the order (${status})`);
     },
   };
 }

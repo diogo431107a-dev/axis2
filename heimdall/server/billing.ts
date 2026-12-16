@@ -5,7 +5,8 @@
 // days to pay the next one; after that the user is on their own (admin-given) plan again, Free for
 // most, and nothing of theirs is deleted. A payment always costs the full month, and one made after
 // the 20th covers the next month too. Moving up costs the difference for every month already paid.
-// Nothing is charged automatically and nothing is refunded.
+// Nothing is charged automatically and nothing is refunded. A payment whose months were paid meanwhile
+// (two tabs) is never taken, so nobody pays twice for the same month.
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { transaction } from "./db.ts";
@@ -241,6 +242,22 @@ export class Billing {
       lines.push({ month: m, from, cents: prices[tier] - (from ? prices[from] : 0) });
     }
     return { tier, currency, lines, cents: lines.reduce((sum, l) => sum + l.cents, 0) };
+  }
+
+  /**
+   * What the payment's months still need, at its tier and in its currency, now. It differs from the
+   * payment's amount once another payment for those months went through (a second tab, say): then
+   * taking this one would charge twice.
+   */
+  stillOwed(payment: Payment): number {
+    if (!isPaidTier(payment.tier) || !isCurrency(payment.currency)) return -1;
+    const prices = PRICES[payment.currency];
+    let cents = 0;
+    for (const m of payment.months) {
+      const from = this.tierFor(payment.userId, m);
+      if (rank(from) < rank(payment.tier)) cents += prices[payment.tier] - (from ? prices[from] : 0);
+    }
+    return cents;
   }
 
   /** Records a payment about to be made, before PayPal hears of it. */
