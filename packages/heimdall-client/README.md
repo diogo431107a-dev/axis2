@@ -31,6 +31,8 @@ watchDeletedUsers({
 | `watchDeletedUsers(options)` | Asks Heimdall for users deleted since `lastSeq()`, at start and every hour, and calls `onDeleted(ids, seq)`. The only reason a module ever deletes a user's data.                                                                                                             |
 | `userEmail(id)`              | The user's current `{ email, name }`, or `null` when the account is gone. For a module that mails its user on its own (Hermod), right before sending: use it, never store it. Throws when Heimdall can't be reached, so try again later.                                      |
 | `userByEmail(email, module)` | `{ id, allowed }` for the confirmed account with that address (case ignored), `allowed` saying whether its plan includes `module`; `null` when there is none. For a module that takes mail from its users (Atman). Throws when Heimdall can't be reached, so try again later. |
+| `findUser(q, module)`        | `{ id, username, name, allowed }` for the confirmed account with exactly that username, or that email address when `q` has an `@`; `null` when there is none. For sharing with the person a user typed: store the `id`. Throws when Heimdall can't be reached.                |
+| `userNames(ids)`             | A `Map` from id to the current `{ username, name }`, for showing who something is shared with or by; gone accounts are missing. Kept for five minutes. Throws when Heimdall can't be reached.                                                                                 |
 
 The middleware takes Node's own request and response, so it works with Express, Connect or plain `node:http`.
 

@@ -905,6 +905,78 @@ describe("for the modules", () => {
     }
   });
 
+  test("/internal/user-lookup finds one confirmed account by exact username or email, never by part of one", async () => {
+    const local = await startApp();
+    try {
+      const id = await local.makeUser("jona", PASSWORD, "free", "Jona@Example.com");
+      const user = local.app.users.byId(id)!;
+      const b = local.browser();
+      const ask = (q: string, module: string, headers: Record<string, string> = {}) =>
+        b.get(`/internal/user-lookup?q=${encodeURIComponent(q)}&module=${module}`, headers);
+      const byName = await ask("JONA", "studio");
+      assert.equal(byName.status, 200);
+      assert.deepEqual(JSON.parse(byName.text), { id, username: "jona", name: user.name, allowed: false });
+      assert.deepEqual(JSON.parse((await ask(" jona@example.COM ", "editor")).text), {
+        id,
+        username: "jona",
+        name: user.name,
+        allowed: true,
+      });
+      local.app.users.setTier(id, "2");
+      assert.equal(JSON.parse((await ask("jona", "studio")).text).allowed, true);
+      for (const part of ["jon", "jona%", "example.com", "@example.com"]) {
+        const miss = await ask(part, "studio");
+        assert.equal(miss.status, 404, part);
+        assert.deepEqual(JSON.parse(miss.text), { error: "No such user", gone: true });
+      }
+      assert.equal((await ask("jona", "studio", { "x-forwarded-for": "203.0.113.9" })).status, 404);
+      assert.equal((await ask("jona", "nosuch")).status, 400);
+      assert.equal((await b.get("/internal/user-lookup?module=studio")).status, 400);
+      local.app.users.create({
+        username: "kai",
+        name: "Kai",
+        email: "kai@example.com",
+        passwordHash: "x",
+        tier: "2",
+        confirmed: false,
+        country: "BR",
+        currency: "BRL",
+      });
+      assert.equal((await ask("kai", "studio")).status, 404);
+      assert.equal((await ask("kai@example.com", "studio")).status, 404);
+    } finally {
+      await local.close();
+    }
+  });
+
+  test("/internal/names gives the current username and name of the confirmed accounts asked for", async () => {
+    const local = await startApp();
+    try {
+      const a = await local.makeUser("lea", PASSWORD);
+      const c = await local.makeUser("max", PASSWORD);
+      const b = local.browser();
+      const ask = (ids: string[], headers: Record<string, string> = {}) =>
+        b.get(`/internal/names?ids=${ids.map(encodeURIComponent).join(",")}`, headers);
+      const both = JSON.parse((await ask([a, "nobody", c, a])).text) as { users: { id: string; username: string }[] };
+      assert.deepEqual(
+        both.users.map((u) => [u.id, u.username]),
+        [
+          [a, "lea"],
+          [c, "max"],
+        ],
+      );
+      assert.deepEqual(both.users[0], { id: a, username: "lea", name: local.app.users.byId(a)!.name });
+      local.app.users.delete(c);
+      assert.deepEqual(JSON.parse((await ask([c])).text), { users: [] });
+      assert.deepEqual(JSON.parse((await b.get("/internal/names")).text), { users: [] });
+      assert.equal((await ask([a], { "x-forwarded-for": "203.0.113.9" })).status, 404);
+      const many = Array.from({ length: 201 }, (_, i) => `id-${i}`);
+      assert.equal((await ask(many)).status, 400);
+    } finally {
+      await local.close();
+    }
+  });
+
   test("/healthz answers ok", async () => {
     assert.equal((await t.browser().get("/healthz")).text, "ok");
   });
