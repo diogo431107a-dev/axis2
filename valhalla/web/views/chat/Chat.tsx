@@ -424,7 +424,9 @@ export function Chat({ id, greet }: { id: string; greet: boolean }) {
         open={showSettings}
         onClose={() => setShowSettings(false)}
         chat={chat}
-        memory={companion.memory}
+        companion={companion}
+        path={page.path}
+        pictures={page.pictures}
         onSaved={(changed) => setPage((at) => (at ? { ...at, chat: changed } : at))}
         onCompanion={() => open({ kind: "companion", id: companion.id })}
       />

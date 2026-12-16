@@ -67,6 +67,8 @@ default. See [Chats](docs/chats.md#what-valhalla-2-adds-to-a-request).
   [Scenes, pictures and reading aloud](docs/scenes-pictures-speech.md).
 - **When the API declines a turn**, the refusal is kept and shown, and another model can answer
   instead. See [Chats](docs/chats.md#when-the-api-declines-a-turn).
+- **Export a chat.** **Download as HTML** in a chat's **Chat** dialog saves it as one page to
+  keep, day by day, with its pictures inside the file. See [Chats](docs/chats.md#exporting-a-chat).
 
 ## Your data
 

@@ -1,24 +1,37 @@
 import { useState } from "react";
-import { CHAT_MODES, LIMITS, type Chat as ChatRow, type ChatMode } from "../../../shared/protocol.ts";
+import {
+  CHAT_MODES,
+  LIMITS,
+  type Chat as ChatRow,
+  type ChatMode,
+  type Companion,
+  type PathEntry,
+  type Picture,
+} from "../../../shared/protocol.ts";
 import { api } from "../../api.ts";
 import { usePage } from "../../page.ts";
 import { Button, Dialog, inputStyle, Notice } from "../../ui/bits.tsx";
 import { MODE_LABELS } from "../../ui/modes.ts";
 import { useSave } from "../../ui/useSave.ts";
+import { ExportSection } from "./ExportSection.tsx";
 
 export function ChatDialog({
   open,
   onClose,
   chat,
-  memory,
+  companion,
+  path,
+  pictures,
   onSaved,
   onCompanion,
 }: {
   open: boolean;
   onClose: () => void;
   chat: ChatRow;
-  /** Whether the companion has memory: canon or one-shot only matters to memory. */
-  memory: boolean;
+  companion: Companion;
+  /** The selected path and its pictures, for Export. */
+  path: PathEntry[];
+  pictures: Picture[];
   onSaved: (chat: ChatRow) => void;
   onCompanion: () => void;
 }) {
@@ -27,6 +40,8 @@ export function ChatDialog({
   const [title, setTitle] = useState(chat.title);
   const [mode, setMode] = useState<ChatMode>(chat.mode);
   const [confirming, setConfirming] = useState(false);
+  // Canon or one-shot only matters to memory.
+  const memory = companion.memory;
 
   const save = () =>
     run(async () => {
@@ -75,6 +90,8 @@ export function ChatDialog({
             Change them there.
           </button>
         </p>
+
+        <ExportSection title={chat.title} companion={companion} path={path} pictures={pictures} />
 
         <Notice>{error}</Notice>
 
