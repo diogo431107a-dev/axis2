@@ -11,20 +11,41 @@ Getting Things Done, for **Tier 2** and above. It started as the Atman GTD artif
 
 The page (`public/`) is the artifact's own HTML, CSS and JavaScript. Its data no longer lives in the browser: the server keeps **one JSON document per user** in `atman.db` and the page saves the whole system 400 ms after each change, with the revision it last saw. A save from an outdated tab is refused (`409`) and that tab shows the newer copy instead. Coming back to a tab fetches the latest copy.
 
-| Route            | What it is                                                                                         |
-| ---------------- | -------------------------------------------------------------------------------------------------- |
-| `GET /`          | The page, its `app.js`, `app.css`, the Archivo font (`/fonts/…`) and Heimdall's client             |
-| `GET /api/me`    | The signed-in user                                                                                 |
-| `GET /api/state` | `{ rev, data }`: the user's system, `data: null` before their first save                           |
-| `PUT /api/state` | `{ rev, data }` → `{ rev }`, or `409 { rev, data }` if `rev` is not the stored one. 5 MB max.      |
-| `GET /api/mail`  | `{ mail: [{ id, title, note, receivedAt }] }`: mail sent to `gtd@` that waits for the page (below) |
-| `GET /api/data`  | Your data: the system as one JSON file                                                             |
-| `PUT /api/data`  | Put such a file's system in place of the stored one (`?preview=1`: only count)                     |
-| `GET /healthz`   | `ok`, for the installer                                                                            |
+| Route             | What it is                                                                                         |
+| ----------------- | -------------------------------------------------------------------------------------------------- |
+| `GET /`           | The page, its `app.js`, `app.css`, the Archivo font (`/fonts/…`) and Heimdall's client             |
+| `GET /api/me`     | The signed-in user                                                                                 |
+| `GET /api/state`  | `{ rev, data }`: the user's system, `data: null` before their first save                           |
+| `PUT /api/state`  | `{ rev, data, day }` → `{ rev }`, or `409 { rev, data }` if `rev` is not the stored one. 5 MB max. |
+| `GET /api/mail`   | `{ mail: [{ id, title, note, receivedAt }] }`: mail sent to `gtd@` that waits for the page (below) |
+| `GET /api/points` | `{ halfLifeDays, today, days: [{ day, stage, kind, n, pts }] }`: cultivation points (below)        |
+| `GET /api/data`   | Your data: the system as one JSON file                                                             |
+| `PUT /api/data`   | Put such a file's system in place of the stored one (`?preview=1`: only count)                     |
+| `GET /healthz`    | `ok`, for the installer                                                                            |
 
 `/api` needs a Heimdall session whose plan includes Atman (`@axis2/heimdall-client`). The data is stored by the user's id, and deleted only when Heimdall lists that id as deleted.
 
 The page has a strict Content-Security-Policy: no inline scripts or styles, nothing loaded from another site (the font is served by Atman, from `@fontsource/archivo`).
+
+## Cultivation points
+
+**Statistics** (in the side menu) shows how engaged you are with the method over time, not how many tasks you have. The server scores each save by comparing it with the copy it replaces (`server/points.ts`), so every way of changing the system counts the same, and the page knows nothing about points. The page sends its own day (`day`, `YYYY-MM-DD`) with each save; the server takes it when it is within a day of its UTC date.
+
+| Stage    | What earns                                                                                                   | Points                                  | Limit                                     |
+| -------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------- | ----------------------------------------- |
+| Capture  | A new item in an Inbox                                                                                       | 1                                       | 10 a day                                  |
+| Clarify  | An item leaves the Inbox, whatever was decided (Trash, Reference and agendas too)                            | 2                                       | 40 a day                                  |
+| Organize | A context or project given to an action, a move between lists, project planning, reference, agenda, horizons | 1                                       | 20 a day                                  |
+| Reflect  | A weekly review finished                                                                                     | 60                                      | once per workspace per ISO week, 3 a week |
+| Reflect  | Inbox zero: a workspace's Inbox emptied                                                                      | 25                                      | once per workspace per day, 3 a day       |
+| Reflect  | A weekly review step checked                                                                                 | 1                                       | once per step per workspace per week      |
+| Engage   | An action completed                                                                                          | 5 for the day's first 5, then 1         | 10 more a day (35 a day at most)          |
+| Engage   | A project completed, with at least one completed action                                                      | 10 + 5 per completed action, 50 at most | once per project                          |
+
+- **Nothing is taken away:** no streaks, no penalty for a quiet day. Points drain like an hourglass instead: a point counts for 0.5^(days since / 30), half after a month. The balance and the chart are worked out by the page from `GET /api/points`.
+- **Each thing earns once:** every event has a key (`done:<item id>`, `review:<workspace>:2026-W51`, …), so undo and redo, or a restore from Trash, never pays twice. Over a limit an event is still kept, at 0 points, so the statistics count what was done.
+- **What never earns:** the first save, the sample data and clearing it, an import (Your data), and a save refused with `409`.
+- Points are kept in the `points` table of `atman.db`, one row per event. They are **not** part of Your data: importing a file doesn't touch them. They are deleted with the rest when Heimdall lists the user as deleted.
 
 ## Capture by email
 

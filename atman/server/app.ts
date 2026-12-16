@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { heimdallAuth, type HeimdallOptions, type Middleware } from "@axis2/heimdall-client/server";
 import { dataRoutes } from "@axis2/data-exchange/server";
 import { createDataExchange } from "./data.ts";
+import { candidates, HALF_LIFE_DAYS, pickDay } from "./points.ts";
 import type { Store } from "./store.ts";
 import { VERSIONS } from "./versions.ts";
 
@@ -189,6 +190,12 @@ export function createApp(options: AppOptions) {
       return sendJson(res, 200, { mail: store.pendingMail(user.id) });
     }
 
+    // Cultivation points: every day's events by kind, for the Statistics page.
+    if (path === "/api/points" && req.method === "GET") {
+      const today = pickDay(new URL(req.url ?? "/", "http://atman.invalid").searchParams.get("day"), Date.now());
+      return sendJson(res, 200, { halfLifeDays: HALF_LIFE_DAYS, today, days: store.pointsByDay(user.id) });
+    }
+
     if (path === "/api/state" && req.method === "GET") {
       const doc = store.get(user.id);
       return sendJson(res, 200, { rev: doc.rev, data: doc.data === null ? null : JSON.parse(doc.data) });
@@ -202,7 +209,7 @@ export function createApp(options: AppOptions) {
         if (err instanceof BodyTooLarge) return sendJson(res, 413, { error: "Too large to save" });
         throw err;
       }
-      let body: { rev?: unknown; data?: unknown };
+      let body: { rev?: unknown; data?: unknown; day?: unknown };
       try {
         body = JSON.parse(text) as typeof body;
       } catch {
@@ -211,7 +218,12 @@ export function createApp(options: AppOptions) {
       if (!Number.isSafeInteger(body?.rev) || (body.rev as number) < 0 || !isState(body.data)) {
         return sendJson(res, 400, { error: "Expected { rev, data } with a whole GTD system" });
       }
-      const result = store.put(user.id, body.rev as number, JSON.stringify(body.data));
+      // The save is scored against the stored copy, on the user's own day (see points.ts).
+      const day = pickDay(body.day, Date.now());
+      const result = store.put(user.id, body.rev as number, JSON.stringify(body.data), {
+        day,
+        scorer: (prev) => candidates(prev, body.data, day),
+      });
       if (result.ok) {
         // Mail the page has put in the Inbox stops waiting.
         store.ackMail(user.id, itemIds(body.data));

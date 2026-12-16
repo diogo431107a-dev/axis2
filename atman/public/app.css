@@ -1121,3 +1121,197 @@ table.counts thead th {
   width: 9.5em;
   font-variant-numeric: tabular-nums;
 }
+/* Statistics: cultivation points. The stages take the first five slots of a colour-blind-checked
+   categorical order (blue, orange, aqua, yellow, magenta), stepped for each theme. */
+:root {
+  --pt-capture: light-dark(#257de0, #338ced);
+  --pt-clarify: light-dark(#f47230, #e76624);
+  --pt-organize: light-dark(#00b894, #00a888);
+  --pt-reflect: light-dark(#f2a600, #d28e05);
+  --pt-engage: light-dark(#ee7fac, #e24d8b);
+}
+.pt-capture {
+  fill: var(--pt-capture);
+  background: var(--pt-capture);
+}
+.pt-clarify {
+  fill: var(--pt-clarify);
+  background: var(--pt-clarify);
+}
+.pt-organize {
+  fill: var(--pt-organize);
+  background: var(--pt-organize);
+}
+.pt-reflect {
+  fill: var(--pt-reflect);
+  background: var(--pt-reflect);
+}
+.pt-engage {
+  fill: var(--pt-engage);
+  background: var(--pt-engage);
+}
+.pt-hero {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin: 4px 0 16px;
+}
+.pt-hero > b {
+  font-size: clamp(48px, 8vw, 72px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+.pt-hero > span {
+  font-weight: 700;
+}
+.pt-hero .hint2 {
+  font-weight: 400;
+}
+.pt-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 12px 0 4px;
+  font-size: 13px;
+  color: var(--mute);
+}
+.pt-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pt-key {
+  display: inline-block;
+  flex: none;
+}
+.pt-key.box {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+.pt-key.line {
+  width: 16px;
+  height: 2px;
+  background: var(--ink);
+}
+.pt-chart {
+  position: relative;
+  margin: 4px 0 8px;
+  overflow: hidden;
+}
+.pt-chart svg {
+  display: block;
+  font-family: inherit;
+}
+.pt-grid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.pt-ax {
+  fill: var(--mute);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.pt-title {
+  fill: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+.pt-line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.pt-dot {
+  fill: var(--ink);
+  stroke: var(--bg);
+  stroke-width: 2;
+}
+.pt-cross {
+  stroke: var(--mute);
+  stroke-width: 1;
+  visibility: hidden;
+}
+.pt-cross.on {
+  visibility: visible;
+}
+.pt-hit {
+  fill: transparent;
+  outline: none;
+}
+.pt-hit:hover,
+.pt-hit:focus-visible {
+  fill: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+.pt-tip {
+  position: absolute;
+  top: 24px;
+  pointer-events: none;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 13px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.12);
+  white-space: nowrap;
+}
+.pt-tip[hidden] {
+  display: none;
+}
+.pt-tip-h {
+  color: var(--mute);
+  margin-bottom: 4px;
+}
+.pt-tip-r {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.pt-tip-r .pt-key {
+  width: 12px;
+  height: 2px;
+}
+.pt-table summary {
+  cursor: pointer;
+  color: var(--mute);
+  font-size: 14px;
+}
+.pt-table table {
+  font-size: 13px;
+}
+.pt-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 10px;
+}
+.pt-tile {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pt-tile b {
+  font-size: 28px;
+  font-weight: 800;
+}
+.pt-tl {
+  font-size: 13px;
+  font-weight: 700;
+}
+.pt-td {
+  font-size: 13px;
+  color: var(--mute);
+}
+.pt-rules {
+  padding-left: 18px;
+  max-width: 70ch;
+}
+.pt-rules li {
+  margin: 4px 0;
+}

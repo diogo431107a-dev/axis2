@@ -1,5 +1,10 @@
 # Atman changelog
 
+## Unreleased
+
+- **Cultivation points and a Statistics page.** A new **Statistics** page in the side menu shows how you've been working the GTD method lately, not just how many tasks there are. You earn points as you go for each stage: a little for capturing, more for clarifying and organizing (giving actions contexts and projects, planning, filing), the most for finishing your weekly review (60) and reaching Inbox zero (25). Completing actions is capped each day, so a hundred tiny tasks earn no more than a solid day, and finishing a project earns more than its actions added together. Nothing is ever taken away and there are no streaks to break: points just drain slowly, half in 30 days, like an hourglass.
+- The page shows your points now, a chart over the last 4 weeks, 6 months or everything (points earned per day, week or month by stage, under the hourglass line, also as a table), and the last 30 days against the 30 before: actions completed, items captured and clarified, weekly reviews, projects completed. Points start counting from this version on; actions completed goes back to the Done dates you already have. Points aren't part of Your data.
+
 ## 0.0.19 — 2026-12-15
 
 - **Capture by email from @gansoazul.com.br addresses.** Mail to `gtd@` from your own `@gansoazul.com.br` address now counts too, when you send it from Roundcube or a mail app that logs in to this server. Before, it was dropped, because mail that stays on the server isn't signed.
