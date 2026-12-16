@@ -27,12 +27,14 @@
   "dependencies": {
     "@axis2/data-exchange": "workspace:*",
     "@axis2/heimdall-client": "workspace:*",
-    "express": "^5.1.0"
+    "express": "^5.1.0",
+    "nodemailer": "^7.0.10"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.11",
     "@types/express": "^5.0.6",
     "@types/node": "catalog:",
+    "@types/nodemailer": "^7.0.3",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.2",

@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import type { Calendar, Settings } from "../../shared/protocol.ts";
 import { isZone } from "../../shared/zones.ts";
 import { offsetText } from "../format.ts";
+import { TimeField } from "../inputs/TimeField.tsx";
 import { Dialog } from "../ui/Dialog.tsx";
 import { closeDialog } from "../ui/closeDialog.ts";
 import { label, primaryButton, secondaryButton, textInput } from "../ui/buttons.ts";
@@ -16,11 +17,13 @@ interface SettingsDialogProps {
 
 const DURATIONS = [15, 30, 45, 60, 90, 120, 180];
 
-/** The home zone every time is shown in, where new events go, and how long they last. */
+/** The home zone every time is shown in, where new events go, how long they last, and the daily email. */
 export function SettingsDialog({ settings, calendars, onSave, onClose }: SettingsDialogProps) {
   const [zone, setZone] = useState(settings.homeZone);
   const [calendarId, setCalendarId] = useState(settings.defaultCalendarId ?? "");
   const [duration, setDuration] = useState(settings.defaultDuration);
+  const [dailyEmail, setDailyEmail] = useState(settings.dailyEmail);
+  const [dailyEmailTime, setDailyEmailTime] = useState(settings.dailyEmailTime);
   const [busy, setBusy] = useState(false);
   const zones = useMemo(() => Intl.supportedValuesOf("timeZone"), []);
   const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -38,6 +41,8 @@ export function SettingsDialog({ settings, calendars, onSave, onClose }: Setting
             homeZone: zone,
             defaultCalendarId: calendarId || null,
             defaultDuration: duration,
+            dailyEmail,
+            dailyEmailTime,
           });
           setBusy(false);
           if (saved) closeDialog(form);
@@ -115,6 +120,33 @@ export function SettingsDialog({ settings, calendars, onSave, onClose }: Setting
               </option>
             ))}
           </select>
+        </div>
+
+        <div>
+          <span className={label}>Daily email</span>
+          <div className="flex items-center gap-3">
+            <label className="flex items-center gap-2">
+              <input
+                id="settings-daily-email"
+                type="checkbox"
+                checked={dailyEmail}
+                onChange={(e) => setDailyEmail(e.target.checked)}
+              />
+              Email me the day&apos;s events at
+            </label>
+            <div className="w-20">
+              <TimeField
+                id="settings-daily-email-time"
+                value={dailyEmailTime}
+                onChange={setDailyEmailTime}
+                label="Daily email time"
+              />
+            </div>
+          </div>
+          <p className="mt-1 text-xs text-stone-500">
+            Only on days with events, from the calendars you have shown, at this time in the home zone. It goes to your
+            account&apos;s email address. Turned on after today&apos;s time, today&apos;s comes at once.
+          </p>
         </div>
 
         <div className="flex justify-end gap-2 pt-2">

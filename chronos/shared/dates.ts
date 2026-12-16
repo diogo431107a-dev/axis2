@@ -80,6 +80,16 @@ export function isoWeek(date: string): { year: number; week: number } {
   return { year, week: Math.floor(daysBetween(`${pad(year, 4)}-01-01`, thursday) / 7) + 1 };
 }
 
+/**
+ * "2026-10-13 W42-2 Tue": the date, then its ISO week and day of the week (Monday is 1), then the day's
+ * English name. The week has its year when it isn't the date's: "2027-01-01 2026-W53-5 Fri".
+ */
+export function dayHeading(date: string): string {
+  const { year, week } = isoWeek(date);
+  const w = `W${pad(week)}-${weekdayIndex(date) + 1} ${weekdayName(date)}`;
+  return `${date} ${year === Number(date.slice(0, 4)) ? w : `${year}-${w}`}`;
+}
+
 /** "2026-W42". */
 export function weekLabel(date: string): string {
   const { year, week } = isoWeek(date);
