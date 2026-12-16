@@ -1,6 +1,6 @@
 {
   "name": "angelsaga",
-  "version": "0.0.12",
+  "version": "0.0.14",
   "private": true,
   "description": "Angel Saga — a habit tracker played as a fantasy game, with a Hall of Fame of heroes",
   "type": "module",
