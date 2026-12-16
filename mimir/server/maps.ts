@@ -1,7 +1,9 @@
-// The maps of each user: the sidebar's list, loading a map, catching up on changes, adding maps, and
-// the clean-up of deleted nodes and deleted users. Every query names the owner (a Heimdall
-// user id) or a map already checked to be theirs, so nobody reaches another user's maps; a map
-// that belongs to someone else answers exactly like one that doesn't exist.
+// The maps of each user: the sidebar's list, loading a map, catching up on changes, adding maps,
+// sharing, and the clean-up of deleted nodes and deleted users. Every query names the owner (a
+// Heimdall user id) or a map already checked to be theirs or shared with them (access()), so
+// nobody reaches anyone else's maps; such a map answers exactly like one that doesn't exist.
+// A map shared to write lets them change its nodes and arrows; deleting, ordering and sharing it
+// stay its owner's. Whatever they add is the owner's: it counts against the owner's limits.
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import {
@@ -16,14 +18,22 @@ import {
   type MapData,
   type MapSummary,
   type OpsResponse,
+  type Permission,
+  type Role,
+  type Share,
   type Side,
 } from "../shared/protocol.ts";
-import { StoreError, invalid, notFound, objectBody, tooMany, transaction } from "./errors.ts";
+import { StoreError, forbidden, invalid, notFound, objectBody, tooMany, transaction } from "./errors.ts";
 import { ARROW_COLUMNS, NODE_COLUMNS, createOps, toArrow, toNode, type ArrowRow, type NodeRow } from "./ops.ts";
 import { freshRanks, rankAfter, rankAtEnd, type Ranked } from "./ranks.ts";
 
 interface MapRow {
   id: string;
+  owner: string;
+  /** 1 when one of the owner's maps is shared with someone */
+  shared: number;
+  /** what the map's share with the asking user allows, when it isn't theirs */
+  permission?: Permission | null;
   rank: string;
   rev: number;
   purged_rev: number;
@@ -44,10 +54,27 @@ const ROOT_RANK = "a0";
 export function createMaps(db: DatabaseSync) {
   const ops = createOps(db);
 
-  const MAP = `SELECT m.id, m.rank, m.rev, m.purged_rev, m.updated_at, r.text
+  const MAP = `SELECT m.id, m.owner, m.rank, m.rev, m.purged_rev, m.updated_at, r.text,
+      EXISTS (SELECT 1 FROM map_shares x WHERE x.map_id = m.id) AS shared
     FROM maps m JOIN nodes r ON r.map_id = m.id AND r.parent_id IS NULL`;
   const selectMaps = db.prepare(`${MAP} WHERE m.owner = ? ORDER BY m.rank, m.id`);
   const selectMap = db.prepare(`${MAP} WHERE m.owner = ? AND m.id = ?`);
+  // The maps shared with a user, by name, and any map with what its share with them allows.
+  const selectSharedMaps = db.prepare(`
+    SELECT * FROM (${MAP.replace("SELECT m.id,", "SELECT s.permission, m.id,")}
+      JOIN map_shares s ON s.map_id = m.id WHERE s.username = ?)
+    ORDER BY lower(text), id`);
+  const selectAnyMap = db.prepare(`
+    ${MAP.replace("SELECT m.id,", "SELECT (SELECT permission FROM map_shares WHERE map_id = m.id AND username = $user) AS permission, m.id,")}
+    WHERE m.id = $id`);
+  const selectShares = db.prepare(
+    "SELECT username, permission FROM map_shares WHERE map_id = ? ORDER BY created_at, username",
+  );
+  const insertShare = db.prepare(
+    "INSERT INTO map_shares (map_id, username, permission, created_at) VALUES (?, ?, ?, ?)",
+  );
+  const updateShare = db.prepare("UPDATE map_shares SET permission = ? WHERE map_id = ? AND username = ?");
+  const deleteShare = db.prepare("DELETE FROM map_shares WHERE map_id = ? AND username = ?");
   const insertMap = db.prepare(
     "INSERT INTO maps (id, owner, rank, rev, created_at, updated_at) VALUES (?, ?, ?, 0, ?, ?)",
   );
@@ -103,18 +130,48 @@ export function createMaps(db: DatabaseSync) {
   const countDeletedOwners = db.prepare(
     `SELECT owner, count(*) AS maps FROM maps WHERE ${DELETED_OWNER} GROUP BY owner ORDER BY owner`,
   );
-  // Maps take their nodes and arrows with them.
+  // Maps take their nodes, arrows and shares with them; shares with deleted users go too.
   const deleteDeleted = db.prepare(`DELETE FROM maps WHERE ${DELETED_OWNER}`);
+  const deleteDeletedShares = db.prepare(
+    "DELETE FROM map_shares WHERE username IN (SELECT value FROM json_each($ids))",
+  );
 
   const count = (n: unknown) => (n as { n: number }).n;
-  const toSummary = (row: MapRow): MapSummary => ({ id: row.id, name: mapName(row.text), updatedAt: row.updated_at });
+  const roleOf = (row: MapRow): Role => (row.permission ? (row.permission === "write" ? "editor" : "viewer") : "owner");
+  const toSummary = (row: MapRow): MapSummary => ({
+    id: row.id,
+    name: mapName(row.text),
+    updatedAt: row.updated_at,
+    owner: row.owner,
+    role: roleOf(row),
+    shared: row.permission ? false : row.shared === 1,
+  });
   const mapRows = (owner: string) => selectMaps.all(owner) as unknown as MapRow[];
+  /** One of the user's own maps. */
   const mapRow = (owner: string, id: string) => (selectMap.get(owner, id) as MapRow | undefined) ?? notFound("map");
+  /** A map the user owns or that is shared with them, with what they may do with it. */
+  function access(user: string, id: string): MapRow & { role: Role } {
+    const row = selectAnyMap.get({ $user: user, $id: id }) as MapRow | undefined;
+    if (!row || (row.owner !== user && !row.permission)) notFound("map");
+    if (row.owner === user) row.permission = null;
+    return { ...row, role: roleOf(row) };
+  }
+  /** One of the user's own maps; a map shared with them is refused with `message`. */
+  function ownMap(user: string, id: string, message: string): MapRow {
+    if (access(user, id).owner !== user) forbidden(message);
+    return mapRow(user, id);
+  }
   const liveNodes = (mapId: string) => selectLive.all({ $map: mapId }) as unknown as NodeRow[];
   const liveArrows = (mapId: string) => selectArrows.all(mapId) as unknown as ArrowRow[];
 
-  function load(owner: string, id: string): MapData {
-    const row = mapRow(owner, id);
+  /** The user's own maps in their order, then the maps shared with them by name. */
+  function list(owner: string): MapSummary[] {
+    const shared = selectSharedMaps.all(owner) as unknown as MapRow[];
+    return [...mapRows(owner), ...shared].map(toSummary);
+  }
+
+  function load(user: string, id: string): MapData {
+    const row = access(user, id);
     return {
       map: toSummary(row),
       rev: row.rev,
@@ -192,9 +249,7 @@ export function createMaps(db: DatabaseSync) {
   return {
     // ── The sidebar ──────────────────────────────────────────────────────────────────────────
 
-    list(owner: string): MapSummary[] {
-      return mapRows(owner).map(toSummary);
-    },
+    list,
 
     /** A new map at the end of the sidebar: a root holding `text` and nothing else. */
     create(owner: string, input: unknown): MapData {
@@ -226,12 +281,13 @@ export function createMaps(db: DatabaseSync) {
           rank = rankAfter(respread, afterId)!;
         }
         setMapRank.run(rank, id);
-        return mapRows(owner).map(toSummary);
+        return list(owner);
       });
     },
 
     /** Deletes a map and everything in it, for good. */
     remove(owner: string, id: string): void {
+      ownMap(owner, id, "Only its owner can delete this map");
       const { changes } = deleteMapRow.run(id, owner);
       if (changes === 0) notFound("map");
     },
@@ -240,16 +296,18 @@ export function createMaps(db: DatabaseSync) {
 
     load,
 
-    applyOps(owner: string, id: string, input: unknown): OpsResponse {
-      mapRow(owner, id);
-      return ops.applyOps(owner, id, objectBody(input).ops);
+    /** A batch of changes from someone who may change the map: it counts against its owner's limits. */
+    applyOps(user: string, id: string, input: unknown): OpsResponse {
+      const row = access(user, id);
+      if (row.role === "viewer") forbidden("This map is shared with you to read only");
+      return ops.applyOps(row.owner, id, objectBody(input).ops);
     },
 
     /** Every node and arrow changed after revision `since`, deleted ones included. */
-    changes(owner: string, id: string, since: unknown): ChangesResponse {
+    changes(user: string, id: string, since: unknown): ChangesResponse {
       const from = Number(since);
       if (!Number.isSafeInteger(from) || from < 0) invalid("since must be a revision number");
-      const row = mapRow(owner, id);
+      const row = access(user, id);
       if (from < row.purged_rev) return { reset: true };
       return {
         rev: row.rev,
@@ -310,6 +368,42 @@ export function createMaps(db: DatabaseSync) {
       });
     },
 
+    // ── Sharing ──────────────────────────────────────────────────────────────────────────────
+
+    /** Who one of the user's own maps is shared with. */
+    shares(user: string, id: string): Share[] {
+      ownMap(user, id, "Only its owner can share this map");
+      return selectShares.all(id) as unknown as Share[];
+    },
+
+    /**
+     * Shares the user's map with one more person (`person`: their Heimdall id), or changes what
+     * they may do. Returns everyone it is shared with.
+     */
+    putShare(user: string, id: string, person: string, permission: unknown): Share[] {
+      if (permission !== "read" && permission !== "write") invalid("permission must be read or write");
+      if (person === user) invalid("A map can't be shared with its owner");
+      return transaction(db, () => {
+        ownMap(user, id, "Only its owner can share this map");
+        const before = new Map((selectShares.all(id) as unknown as Share[]).map((s) => [s.username, s.permission]));
+        if (!before.has(person)) {
+          if (before.size >= LIMITS.sharesPerMap)
+            invalid(`A map can be shared with at most ${LIMITS.sharesPerMap} people`);
+          insertShare.run(id, person, permission, new Date().toISOString());
+        } else if (before.get(person) !== permission) updateShare.run(permission, id, person);
+        return selectShares.all(id) as unknown as Share[];
+      });
+    },
+
+    /** Stops sharing a map with one person. Its owner can remove anyone; anyone can remove themselves. */
+    removeShare(user: string, id: string, person: string): void {
+      const row = access(user, id);
+      if (row.owner !== user && person !== user) forbidden("Only its owner can change who sees this map");
+      if (Number(deleteShare.run(id, person).changes) === 0) {
+        throw new StoreError(404, "The map isn't shared with them", "not-found");
+      }
+    },
+
     // ── Clean-up ─────────────────────────────────────────────────────────────────────────────
 
     /**
@@ -345,6 +439,7 @@ export function createMaps(db: DatabaseSync) {
       return transaction(db, () => {
         const removed = countDeletedOwners.all({ $ids }) as { owner: string; maps: number }[];
         deleteDeleted.run({ $ids });
+        deleteDeletedShares.run({ $ids });
         setDeletedSeq.run(seq);
         return removed;
       });

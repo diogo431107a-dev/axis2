@@ -53,6 +53,15 @@ deploy/
 
 **Signing out.** If the session ends, a banner asks to sign in again in a new tab; changes wait in the page meanwhile. If a different user signs in (in another tab), the page starts over with that user's maps: every request names the user the page belongs to, and the API refuses it (409) if someone else is signed in.
 
+**Sharing.** A map's owner shares it from the map menu (⋯ → **Share…**) with up to 50 people, each **Read only** or **Read & write**.
+
+- **Who:** you type the person's exact username or email address. Mimir asks Heimdall for that one account (`findUser`); there is no list or search of the people who have accounts, and a part of a name finds nobody. The map keeps their id, and Mimir asks Heimdall for current names when it shows them (`userNames`, kept five minutes).
+- **At once:** the map appears in their sidebar under **Shared with me**, with nothing to accept. Someone whose plan doesn't include Mimir can be added; the dialog says so, and they see it once their plan includes it.
+- **Read only** shows the map, lets them follow arrows and links, copy branches and export, and nothing else. **Read & write** lets them add, change, move and delete nodes and arrows. What they add is the owner's and counts against the owner's limits. Deleting, sharing and ordering the map stay the owner's.
+- **Together:** both see the other's changes when their window gets the focus, as with another tab. Two changes to the same node: the later one is refused and that page loads the map again.
+- **Leaving:** ⋯ → **Remove from my list** on a map shared with you. The owner can share it again.
+- **Your data** holds only your own maps, without the people they are shared with. A deleted map takes its shares with it, and a user deleted in Heimdall drops out of every share within the hour.
+
 ## Using it
 
 **With the keyboard,** Tab into the map (one stop); a node is selected, and these act on it:
@@ -112,20 +121,24 @@ The database is created at `data/mimir.db` on first run. If `STATE_DIRECTORY` is
 
 Every endpoint but `/healthz` requires a Heimdall session on Tier 1 or above (`401 { error, loginUrl }` without one). Writes must be `application/json` and come from Mimir's own origin (`403` otherwise). Responses are never cached. Errors are `{ error, code? }`.
 
-| Method | Path                  | Description                                                                                          |
-| ------ | --------------------- | ---------------------------------------------------------------------------------------------------- |
-| GET    | /api/me               | The signed-in user: `{ id, username, name, tier, tierLabel, accountUrl }`                            |
-| GET    | /api/maps             | The maps, in order: `{ id, name, updatedAt }`                                                        |
-| POST   | /api/maps             | `{ text? }` → a new map holding just its centre: `{ map, rev, nodes, arrows }`                       |
-| GET    | /api/maps/:id         | The map: `{ map, rev, nodes, arrows }`; nodes inside deleted branches are left out                   |
-| DELETE | /api/maps/:id         | Delete a map with everything in it                                                                   |
-| POST   | /api/maps/:id/move    | `{ afterId }` (null: first) → the maps in their new order                                            |
-| POST   | /api/maps/:id/ops     | `{ ops }` (at most 2,000) → `{ rev, rejected: [{ index, reason }] }`                                 |
-| GET    | /api/maps/:id/changes | `?since=<rev>` → the nodes and arrows changed since, deleted ones included; `{ reset: true }` if old |
-| POST   | /api/maps/import      | `{ maps }` (an OPML file's) → `{ maps, nodes, droppedArrows, ids }`: added as new maps               |
-| GET    | /api/data             | Your data: every map as one JSON file                                                                |
-| PUT    | /api/data             | Replace them with such a file (`?preview=1`: only count)                                             |
-| GET    | /healthz              | `ok` while the service runs (not served through Caddy)                                               |
+| Method | Path                         | Description                                                                                                                                                         |
+| ------ | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | /api/me                      | The signed-in user: `{ id, username, name, tier, tierLabel, accountUrl }`                                                                                           |
+| GET    | /api/maps                    | Your maps in order, then those shared with you: `{ id, name, updatedAt, owner, role, shared, ownerPerson? }`                                                        |
+| POST   | /api/maps                    | `{ text? }` → a new map holding just its centre: `{ map, rev, nodes, arrows }`                                                                                      |
+| GET    | /api/maps/:id                | The map: `{ map, rev, nodes, arrows }`; nodes inside deleted branches are left out                                                                                  |
+| DELETE | /api/maps/:id                | Delete a map with everything in it                                                                                                                                  |
+| POST   | /api/maps/:id/move           | `{ afterId }` (null: first) → the maps in their new order                                                                                                           |
+| POST   | /api/maps/:id/ops            | `{ ops }` (at most 2,000) → `{ rev, rejected: [{ index, reason }] }`                                                                                                |
+| GET    | /api/maps/:id/changes        | `?since=<rev>` → the nodes and arrows changed since, deleted ones included; `{ reset: true }` if old                                                                |
+| GET    | /api/maps/:id/shares         | Who the map is shared with: `[{ username: <Heimdall id>, permission, person }]` (owner only)                                                                        |
+| POST   | /api/maps/:id/shares         | `{ q, permission }`: share with the account whose username or email is exactly `q` → `{ shares, added: { id, username, name, allowed } }`; `404` when there is none |
+| PUT    | /api/maps/:id/shares/:person | `{ permission }` for someone it is already shared with                                                                                                              |
+| DELETE | /api/maps/:id/shares/:person | Stop sharing with them (owner); `me` takes it off your own list                                                                                                     |
+| POST   | /api/maps/import             | `{ maps }` (an OPML file's) → `{ maps, nodes, droppedArrows, ids }`: added as new maps                                                                              |
+| GET    | /api/data                    | Your data: every map as one JSON file                                                                                                                               |
+| PUT    | /api/data                    | Replace them with such a file (`?preview=1`: only count)                                                                                                            |
+| GET    | /healthz                     | `ok` while the service runs (not served through Caddy)                                                                                                              |
 
 Node and arrow ids are UUIDs made by the page. A batch of ops is applied in one transaction as one new revision of the map; each op is checked on its own (the centre can't be moved, deleted or folded; only main branches have a side; nothing goes inside itself; both ends of an arrow are in the map), and the refused ones are listed while the rest apply. Revisions count per map. The page sends `X-Mimir-User: <user id>` with every request; the API answers `409 other-user` if someone else is signed in. The types are in [`shared/protocol.ts`](shared/protocol.ts).
 

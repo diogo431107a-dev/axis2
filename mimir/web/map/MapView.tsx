@@ -32,12 +32,15 @@ import {
   Undo2,
   ExternalLink,
   ChevronsDownUp,
+  LogOut,
+  Share2,
+  Users,
 } from "lucide-react";
-import { LIMITS, compareSiblings, mapName, type Arrow, type MapNode } from "../../shared/protocol.ts";
+import { LIMITS, compareSiblings, mapName, type Arrow, type MapNode, type MapSummary } from "../../shared/protocol.ts";
 import { api } from "../api.ts";
 import { ConfirmDialog } from "../dialogs/ConfirmDialog.tsx";
 import { download, fileName } from "../download.ts";
-import { count } from "../format.ts";
+import { count, who } from "../format.ts";
 import { leftOut } from "../io/importer.ts";
 import { OpmlError, looksLikeOpml, parseOpml, toOpml } from "../io/opml.ts";
 import { mapToPng } from "../io/png.ts";
@@ -137,6 +140,10 @@ interface MapViewProps {
   onError: (err: unknown) => void;
   onHelp: () => void;
   onMenu: () => void;
+  /** opens who the map is shared with, for its owner */
+  onShare: (map: MapSummary) => void;
+  /** takes a map shared with the user off their list */
+  onLeave: (map: MapSummary) => void;
   /** the sync reloaded the map: tells MapView to forget its undo history */
   onReloadedRef: { current: (() => void) | null };
 }
@@ -211,6 +218,11 @@ export function MapView(props: MapViewProps) {
   );
 
   const [status, setStatus] = useState<"loading" | "ready" | "missing">("loading");
+  /** the map as loaded: whose it is and what the user may do with it */
+  const [summary, setSummary] = useState<MapSummary | null>(null);
+  const readOnly = summary?.role === "viewer";
+  const readOnlyRef = useRef(readOnly);
+  readOnlyRef.current = readOnly;
   const [sel, setSel] = useState<Focus>(null);
   const [edit, setEdit] = useState<EditState | null>(null);
   const [pick, setPick] = useState<{ from: string; target: string | null } | null>(null);
@@ -250,7 +262,11 @@ export function MapView(props: MapViewProps) {
     const reloaded = latest.current.onReloadedRef;
     sync
       .open(mapId, store)
-      .then(() => !cancelled && setStatus("ready"))
+      .then((data) => {
+        if (cancelled) return;
+        setSummary(data.map);
+        setStatus("ready");
+      })
       .catch((err: unknown) => {
         if (cancelled) return;
         if (err instanceof MapGoneError) {
@@ -452,7 +468,14 @@ export function MapView(props: MapViewProps) {
   }
 
   /** Commits a command as one undo step, then selects what it says. */
+  /** True, after saying so, when the map is shared with the user to read only. */
+  function refused(): boolean {
+    if (readOnlyRef.current) say("This map is shared with you to read only.");
+    return readOnlyRef.current;
+  }
+
   function run(result: Result | null, after?: Focus): boolean {
+    if (result && refused()) return false;
     const ok = model.commit(result, sel, after);
     if (ok) {
       const next = after ?? (result?.select ? { kind: "node" as const, id: result.select } : null);
@@ -474,6 +497,7 @@ export function MapView(props: MapViewProps) {
   // ---- Editing ------------------------------------------------------------------------------
 
   function startEdit(id: string) {
+    if (refused()) return;
     const node = store.get(id);
     if (!node) return;
     setMenu(null);
@@ -483,6 +507,7 @@ export function MapView(props: MapViewProps) {
   }
 
   function startDraft(place: Placement, before: Focus) {
+    if (refused()) return;
     setMenu(null);
     setPick(null);
     setEdit({ id: crypto.randomUUID(), text: "", original: "", draft: place, before });
@@ -628,6 +653,7 @@ export function MapView(props: MapViewProps) {
   }
 
   function startArrow(from: string) {
+    if (refused()) return;
     setMenu(null);
     setPick({ from, target: null });
     say("Pick the node the arrow points to: use the arrow keys or click it, then press Enter. Esc cancels.");
@@ -669,6 +695,7 @@ export function MapView(props: MapViewProps) {
   }
 
   function editLabel(arrowId: string) {
+    if (refused()) return;
     const shown = arrowsRef.current.find((a) => a.arrow.id === arrowId);
     if (!shown) return;
     const { label } = arrowShape(shown.from, shown.to);
@@ -930,7 +957,7 @@ export function MapView(props: MapViewProps) {
   function beginDrag(p: Press) {
     const l = layoutRef.current;
     const box = p.node ? l?.boxes.get(p.node) : undefined;
-    if (!l || !box || box.level === 0) {
+    if (!l || !box || box.level === 0 || readOnlyRef.current) {
       p.mode = "pan";
       return;
     }
@@ -1248,7 +1275,11 @@ export function MapView(props: MapViewProps) {
         onSelect: () => deleteNode(id),
       });
     }
-    return items;
+    if (!readOnly) return items;
+    // Read only: going along arrows and links, copying and exporting.
+    const looks = (item: NodeMenuItem | "-") =>
+      item !== "-" && /^(To |From |Open |Copy the branch|Export )/.test(item.label);
+    return items.filter((item, i) => looks(item) || (item === "-" && i > 0 && looks(items[i - 1]!)));
   }
 
   if (status === "missing") {
@@ -1269,47 +1300,80 @@ export function MapView(props: MapViewProps) {
         <h1 className="min-w-0 flex-1 truncate px-1 font-semibold text-stone-800" title={name}>
           {name}
         </h1>
+        {summary && summary.role !== "owner" && (
+          <span
+            className="hidden shrink-0 items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-xs text-sky-800 sm:flex"
+            title={`${who(summary.ownerPerson)} shared this map with you`}
+          >
+            <Users className="h-3.5 w-3.5" aria-hidden />
+            {summary.ownerPerson?.name || summary.ownerPerson?.username || "someone"}
+            {readOnly ? " · read only" : ""}
+          </span>
+        )}
         <SaveState state={syncState} />
-        <button
-          type="button"
-          className={iconButton}
-          aria-label="Undo"
-          title="Undo (Ctrl+Z)"
-          disabled={!canUndo}
-          onClick={undo}
-        >
-          <Undo2 className="h-4 w-4" />
-        </button>
-        <button
-          type="button"
-          className={iconButton}
-          aria-label="Redo"
-          title="Redo (Ctrl+Shift+Z)"
-          disabled={!canRedo}
-          onClick={redo}
-        >
-          <Redo2 className="h-4 w-4" />
-        </button>
+        {!readOnly && (
+          <>
+            <button
+              type="button"
+              className={iconButton}
+              aria-label="Undo"
+              title="Undo (Ctrl+Z)"
+              disabled={!canUndo}
+              onClick={undo}
+            >
+              <Undo2 className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              className={iconButton}
+              aria-label="Redo"
+              title="Redo (Ctrl+Shift+Z)"
+              disabled={!canRedo}
+              onClick={redo}
+            >
+              <Redo2 className="h-4 w-4" />
+            </button>
+          </>
+        )}
         <Menu
           label="Map menu"
           items={[
+            ...(summary?.role === "owner"
+              ? [
+                  {
+                    label: summary.shared ? "Shared…" : "Share…",
+                    icon: <Share2 className="h-4 w-4" />,
+                    onSelect: () => props.onShare(summary),
+                  },
+                ]
+              : []),
             {
               label: "Export as picture (PNG)",
               icon: <ImageIcon className="h-4 w-4" />,
               onSelect: () => void exportPng(null),
             },
             { label: "Export as OPML", icon: <FileDown className="h-4 w-4" />, onSelect: () => exportOpml(null) },
-            {
-              label: "Import OPML here…",
-              icon: <FileUp className="h-4 w-4" />,
-              onSelect: () => fileInput.current?.click(),
-            },
-            {
-              label: "Delete map…",
-              icon: <Trash2 className="h-4 w-4" />,
-              danger: true,
-              onSelect: () => setConfirmDelete(true),
-            },
+            ...(readOnly
+              ? []
+              : [
+                  {
+                    label: "Import OPML here…",
+                    icon: <FileUp className="h-4 w-4" />,
+                    onSelect: () => fileInput.current?.click(),
+                  },
+                ]),
+            summary && summary.role !== "owner"
+              ? {
+                  label: "Remove from my list",
+                  icon: <LogOut className="h-4 w-4" />,
+                  onSelect: () => props.onLeave(summary),
+                }
+              : {
+                  label: "Delete map…",
+                  icon: <Trash2 className="h-4 w-4" />,
+                  danger: true,
+                  onSelect: () => setConfirmDelete(true),
+                },
           ]}
         />
         <input

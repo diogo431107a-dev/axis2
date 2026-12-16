@@ -66,6 +66,19 @@ const migrations: ((db: DatabaseSync) => void)[] = [
   (db) => {
     db.exec("CREATE TABLE meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL)");
   },
+  // v3: who each map is shared with. username holds their Heimdall id, as owner does.
+  (db) => {
+    db.exec(`
+      CREATE TABLE map_shares (
+        map_id     TEXT NOT NULL REFERENCES maps(id) ON DELETE CASCADE,
+        username   TEXT NOT NULL,
+        permission TEXT NOT NULL CHECK (permission IN ('read', 'write')),
+        created_at TEXT NOT NULL,
+        PRIMARY KEY (map_id, username)
+      );
+      CREATE INDEX map_shares_user ON map_shares (username);
+    `);
+  },
 ];
 
 /** Opens (creating if needed) the database at `file`, or ":memory:", at the latest schema. */

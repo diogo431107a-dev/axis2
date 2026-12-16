@@ -21,6 +21,10 @@ export function notFound(what: string): never {
   throw new StoreError(404, `No such ${what}`, "not-found");
 }
 
+export function forbidden(message: string): never {
+  throw new StoreError(403, message, "forbidden");
+}
+
 export function tooMany(message: string): never {
   throw new StoreError(409, message, "too-many");
 }

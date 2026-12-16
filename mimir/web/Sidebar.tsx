@@ -1,8 +1,9 @@
 import { useRef } from "react";
-import { Database, Keyboard, Plus, User } from "lucide-react";
+import { Database, Keyboard, Plus, Share2, User } from "lucide-react";
 import type { Me } from "@axis2/heimdall-client/browser";
 import type { MapSummary } from "../shared/protocol.ts";
 import { AboutButton } from "./ui/About.tsx";
+import { who } from "./format.ts";
 import { primaryButton } from "./ui/buttons.ts";
 import { Link } from "./ui/Link.tsx";
 import { startSort } from "./ui/sort.ts";
@@ -30,7 +31,9 @@ const navItem = (active: boolean) =>
       : "text-stone-600 hover:bg-stone-200/60 hover:text-stone-900"
   }`;
 
-export function Sidebar({ me, maps, activeId, busy, onNewMap, onMoveMap, onDialog, onNavigate }: SidebarProps) {
+export function Sidebar({ me, maps: all, activeId, busy, onNewMap, onMoveMap, onDialog, onNavigate }: SidebarProps) {
+  const maps = all.filter((m) => m.role === "owner");
+  const withMe = all.filter((m) => m.role !== "owner");
   const list = useRef<HTMLUListElement>(null);
   const rows = () => [...(list.current?.querySelectorAll<HTMLElement>("[data-map-row]") ?? [])];
 
@@ -78,11 +81,38 @@ export function Sidebar({ me, maps, activeId, busy, onNewMap, onMoveMap, onDialo
                 id={`map-link-${m.id}`}
               >
                 <span className="truncate">{m.name}</span>
+                {m.shared && <Share2 className="ml-auto h-3 w-3 shrink-0 text-stone-400" aria-label="Shared" />}
               </Link>
             </li>
           ))}
         </ul>
       </div>
+
+      {withMe.length > 0 && (
+        <div>
+          <h2 className="mb-1 px-4 text-xs font-semibold tracking-wide text-stone-400 uppercase">Shared with me</h2>
+          <ul className="space-y-0.5 px-2">
+            {withMe.map((m) => (
+              <li key={m.id}>
+                <Link
+                  to={{ mapId: m.id, nodeId: null }}
+                  onClick={onNavigate}
+                  className={navItem(m.id === activeId)}
+                  title={`Shared by ${who(m.ownerPerson)}${m.role === "viewer" ? ", to read only" : ""}`}
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate">{m.name}</span>
+                    <span className="block truncate text-xs font-normal text-stone-400">
+                      {m.ownerPerson?.name || m.ownerPerson?.username || "someone"}
+                      {m.role === "viewer" && " · read only"}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <ul className="mt-auto space-y-0.5 px-2">
         <li>

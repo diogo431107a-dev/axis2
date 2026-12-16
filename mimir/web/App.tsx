@@ -13,6 +13,7 @@ import { Sidebar, type SidebarDialog } from "./Sidebar.tsx";
 import { api, describeError, setPageUser } from "./api.ts";
 import { YourDataDialog } from "./dialogs/YourDataDialog.tsx";
 import { KeysDialog } from "./dialogs/KeysDialog.tsx";
+import { ShareDialog } from "./dialogs/ShareDialog.tsx";
 import { leftOut, opmlAsMaps, tooBig } from "./io/importer.ts";
 import { OpmlError, parseOpml } from "./io/opml.ts";
 import { MapView } from "./map/MapView.tsx";
@@ -50,6 +51,8 @@ export default function App() {
   const [loadError, setLoadError] = useState("");
   const [maps, setMaps] = useState<MapSummary[] | null>(null);
   const [dialog, setDialog] = useState<SidebarDialog | null>(null);
+  /** the map whose sharing is open */
+  const [sharing, setSharing] = useState<MapSummary | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   // Set when the session ends mid-use. Holds the sign-in URL.
   const [signedOut, setSignedOut] = useState<string | null>(null);
@@ -191,11 +194,25 @@ export default function App() {
     }
   }
 
+  async function leaveMap(map: MapSummary) {
+    if (!window.confirm(`Take ${map.name} off your list? Its owner can share it again.`)) return;
+    try {
+      await api(`/api/maps/${map.id}/shares/me`, { method: "DELETE" });
+    } catch (err) {
+      return handleError(err);
+    }
+    setMaps((list) => list?.filter((m) => m.id !== map.id) ?? list);
+    if (route.mapId === map.id) go({ mapId: null, nodeId: null }, true);
+    say(`${map.name} is off your list.`);
+  }
+
+  /** `index` counts the user's own maps only: maps shared with them keep their place below. */
   async function moveMap(map: MapSummary, index: number) {
     if (!maps) return;
-    const others = maps.filter((m) => m.id !== map.id);
-    if (maps.indexOf(map) === index) return;
-    setMaps([...others.slice(0, index), map, ...others.slice(index)]);
+    const own = maps.filter((m) => m.role === "owner");
+    const others = own.filter((m) => m.id !== map.id);
+    if (own.indexOf(map) === index) return;
+    setMaps([...others.slice(0, index), map, ...others.slice(index), ...maps.filter((m) => m.role !== "owner")]);
     try {
       const afterId = index === 0 ? null : others[index - 1]!.id;
       setMaps(await api<MapSummary[]>(`/api/maps/${map.id}/move`, { method: "POST", body: { afterId } }));
@@ -273,6 +290,8 @@ export default function App() {
             onNotice={say}
             onError={handleError}
             onHelp={() => setDialog("keys")}
+            onShare={setSharing}
+            onLeave={(m) => void leaveMap(m)}
             onMenu={() => setNavOpen(true)}
             onReloadedRef={onReloaded}
           />
@@ -321,6 +340,7 @@ export default function App() {
         />
       )}
       {dialog === "keys" && <KeysDialog onClose={() => setDialog(null)} />}
+      {sharing && <ShareDialog map={sharing} onChanged={refreshMaps} onClose={() => setSharing(null)} />}
     </div>
   );
 }
