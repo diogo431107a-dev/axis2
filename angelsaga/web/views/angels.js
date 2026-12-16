@@ -38,7 +38,8 @@ function angelCard(s, who) {
     now = angelFx(s, who, lv),
     next = top ? null : angelFx(s, who, lv + 1),
     favour = (l) => "+" + pc(TUNE.angel.upgrade.party * (l - 1)),
-    row = (label, a, b) => `<tr><th scope="row">${label}</th><td>${a}</td><td>${b == null ? "—" : b}</td></tr>`;
+    // At her highest level there is no next level, so the table has no column for it.
+    row = (label, a, b) => `<tr><th scope="row">${label}</th><td>${a}</td>${top ? "" : `<td>${b}</td>`}</tr>`;
   const rows = FX_ROWS[who].map(([k, label, f]) => row(label, f(now[k]), next && f(next[k])));
   rows.push(row("Turns she stays", angelStay(s, who, lv), next && angelStay(s, who, lv + 1)));
   const where = chosen
@@ -60,20 +61,20 @@ function angelCard(s, who) {
       </div>
       <p>${esc(where)}</p>
       <table class="angel-fx">
-        <thead><tr><th scope="col">While she stands with you</th><th scope="col">LV ${lv}</th><th scope="col">${top ? "" : `LV ${lv + 1}`}</th></tr></thead>
+        <thead><tr><th scope="col">While she stands with you</th><th scope="col">LV ${lv}</th>${top ? "" : `<th scope="col">LV ${lv + 1}</th>`}</tr></thead>
         <tbody>${rows.join("")}</tbody>
         <tbody class="angel-favour">${row("Favour while not chosen: attack and max HP", favour(lv), next && favour(lv + 1))}</tbody>
       </table>
       <div class="angel-acts">
         ${
           top
-            ? `<span class="foot-note">Her highest level.</span>`
-            : `<button class="btn small primary" data-action="upgradeAngel" data-who="${who}" ${block ? "disabled" : ""}>Upgrade · ${cost} shards</button>${block === "shards" ? `<span class="foot-note">You have ${s.angel.shards}.</span>` : ""}`
+            ? `<p class="foot-note">Her highest level.</p>`
+            : `<div><button class="btn small primary" data-action="upgradeAngel" data-who="${who}" ${block ? "disabled" : ""}>Upgrade · ${cost} shards</button>${block === "shards" ? `<span class="foot-note">You have ${s.angel.shards}.</span>` : ""}</div>`
         }
         ${
           chosen
             ? ""
-            : `<button class="btn small" data-action="switchAngel" data-who="${who}" ${sw ? "disabled" : ""}>Give her the place</button>${sw ? `<span class="foot-note">${SWITCH_NOTE[sw]}</span>` : ""}`
+            : `<div><button class="btn small" data-action="switchAngel" data-who="${who}" ${sw ? "disabled" : ""}>Give her the place</button>${sw ? `<span class="foot-note">${SWITCH_NOTE[sw]}</span>` : ""}</div>`
         }
       </div>
     </div>
