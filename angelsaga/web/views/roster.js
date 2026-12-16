@@ -46,7 +46,7 @@ export function compCard(h) {
         ${s.ui.renameFor === h.id ? renameForm(h) : `<h3 class="comp-name">${esc(h.name)}</h3>`}
         <div class="comp-meta"><span class="attr-chip">${a.icon} +${pointsOf(h)} ${a.name}</span><span>${a.cls}</span></div>
         <div class="lvline"><span>LV ${l.level}</span>${bar(pct(l.into, l.need), a.color, "thin")}<span>${l.into}/${l.need}</span></div>
-        <div class="lvline"><span>HP</span>${hpBar(h)}<span>${h.hp}/${maxHpOf(h)}</span></div>
+        <div class="lvline"><span>HP</span>${hpBar(h)}<span>${h.hp}/${maxHpOf(h, state)}</span></div>
         <div class="lvline"><span>MP</span>${mpBar(h)}<span>${h.mp}/${maxMpOf(h)}</span></div>
         ${statusChips(h)}
       </div>

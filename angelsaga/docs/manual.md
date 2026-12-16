@@ -130,9 +130,16 @@ Once a battle starts, the only ways out are winning or running.
 
 ### The Angel's place
 
-Beside every hero there is one place no companion can fill. You choose who stands there, once, for this hero's whole road: Lunaria, whose place it is by right, or Alecta, who takes it anyway. Starting over with a new hero gives a new choice.
+Beside every hero there is one place no companion can fill. You choose who stands there right after the story: Lunaria, whose place it is by right, or Alecta, who takes it anyway. Once the hero reaches level 3, the **Angels** page can give the place to the other, at camp, while no one stands in it. The bar keeps what you've put in it.
 
 A gold bar fills slowly as you do your deeds. When it is full, she arrives and stays for a few turns. She never strikes a blow, but the party fights differently while she is there. Lunaria gives strength and shelter. Alecta gives her attention to your enemy. Then the bar starts again from nothing.
+
+**Angel shards.** The boss at the end of each region leaves shards when you beat it on the road ahead, as many as the region's number: 1 in the Cellar Meadows, 8 in the Ember Peaks. A boss you travel back to leaves none. On the **Angels** page, shards raise an Angel's level, up to 5. Lunaria and Alecta are Tier I Angels, and each level costs 30 shards.
+
+- **Upgrading the Angel you chose** makes her effects stronger and lets her stay a turn longer.
+- **Upgrading the other one** doesn't change what your Angel does. Her favour makes every companion hit harder and have more HP instead.
+
+The page shows what each Angel does at her level and at the next. Starting over with a new hero starts the shards and the levels over too.
 
 ### Tasks and the Spellbook
 
@@ -298,6 +305,20 @@ She stays for 6 turns, and they carry over between battles, even when the party 
 
 - **Lunaria:** after any action (attack, spell, item or guard), the companion strikes again at half power. This records nothing, raises no mastery and draws no counter. It can win the battle. The party takes 25% less damage and recovers 10% of max HP and MP at the end of each turn.
 - **Alecta:** the foe takes 30% more damage and deals 20% less. The chance of a critical attack rises from 10% to 40%.
+
+Those are her numbers at level 1. Each level adds a fifth of each one, so level 5 has them × 1.8, and adds a turn to her stay, which takes effect at her next arrival:
+
+| Level | Lunaria: extra blow, shelter, recovery | Alecta: foe takes, foe deals, critical chance | Stays    |
+| ----- | -------------------------------------- | --------------------------------------------- | -------- |
+| 1     | 50%, −25%, 10%                         | +30%, −20%, 40%                               | 6 turns  |
+| 2     | 60%, −30%, 12%                         | +36%, −24%, 48%                               | 7 turns  |
+| 3     | 70%, −35%, 14%                         | +42%, −28%, 56%                               | 8 turns  |
+| 4     | 80%, −40%, 16%                         | +48%, −32%, 64%                               | 9 turns  |
+| 5     | 90%, −45%, 18%                         | +54%, −36%, 72%                               | 10 turns |
+
+The Angel you didn't choose gives every companion 5% more attack power and max HP for each of her levels above 1, up to 20% at level 5. When the place changes hands, the favour moves with it: HP above the new maximum comes down to it.
+
+Shards: a boss on the road ahead leaves as many as its tier, 36 on each trip along the road, including the starred laps after the first. A Tier I Angel's level costs 30 shards. The hero's level, which the place needs before it can change hands, comes from every companion's points: level 3 is 45 points, about three companions at level 5.
 
 ### Chests
 

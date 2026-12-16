@@ -79,8 +79,14 @@ export const TUNE = {
     bar: 100, // a full bar brings her; it fills only on turns with a deed
     fill: { turn: 2, perDeed: 0.5, damage: 1 }, // damage: up to this much, by the share of the foe's HP dealt
     turns: 6, // how long she stays
+    // Her effects at level 1. Each upgrade adds `upgrade.effect` of each one, so level 5 has them × 1.8.
     lunaria: { echo: 0.5, shelter: 0.25, regen: 0.1 }, // extra attack's power, damage shaved, HP and MP back per turn
-    alecta: { exposed: 1.3, unnerved: 0.2, crit: 0.4 }, // foe's damage taken, foe's damage shaved, critical chance
+    alecta: { exposed: 0.3, unnerved: 0.2, crit: 0.4 }, // foe's extra damage taken, foe's damage shaved, critical chance
+    // Upgrades, paid in shards (a boss on the road ahead leaves as many as its tier), cost by the Angel's tier.
+    // An upgrade makes her effects stronger and her stay `turns` longer. Each upgrade of an Angel the hero
+    // didn't choose gives every companion `party` more attack power and max HP.
+    upgrade: { cost: { 1: 30 }, max: 5, effect: 0.2, turns: 1, party: 0.05 },
+    switchLevel: 3, // the hero's level from which the place can be given to another Angel
   },
   crit: 0.1, // chance of a critical attack
   items: {
@@ -255,10 +261,12 @@ export const INN = {
   morning: "The party wakes refreshed.",
 };
 
-// Who may stand in the Angel's place. Lunaria by right, or Alecta usurping it.
+// Who may stand in the Angel's place. Lunaria by right, or Alecta usurping it. Her tier sets the price of
+// her upgrades (TUNE.angel.upgrade.cost).
 export const ANGELS = {
   lunaria: {
     name: "Lunaria",
+    tier: 1,
     claim: "The rightful Angel. She will tell you that you're worth saving, and she means it.",
     gift: "Strength and shelter.",
     arrives: "Lunaria takes her place. For a short time, she stands with you.",
@@ -278,6 +286,7 @@ export const ANGELS = {
   },
   alecta: {
     name: "Alecta",
+    tier: 1,
     claim:
       "She wears the title with no right to it, and loves every moment. She will tell you that you're worth having.",
     gift: "Her attention, on your enemy.",

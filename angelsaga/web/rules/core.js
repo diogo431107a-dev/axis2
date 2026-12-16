@@ -21,18 +21,31 @@ export const spellLvOf = (u) => levelInfo(u.casts, TUNE.curve.spell);
 export const fleeLvOf = (u) => levelInfo(u.escapes, TUNE.curve.flee);
 export const pointsOf = (u) => TUNE.pointsPerLevel * lvOf(u).level;
 export const schoolOf = (u) => ATTR[u.attr].school;
-export const maxHpOf = (u) => {
+// The favour of the Angels the hero didn't choose: each of their upgrades lifts every companion's attack
+// power and max HP. Pass the game (`s`) wherever it is at hand: without it, a number leaves the favour out.
+export function angelFavour(s) {
+  const a = s && s.angel;
+  if (!a || !a.who || !a.levels) return 1;
+  const ups = Object.entries(a.levels).reduce((t, [who, lv]) => t + (who === a.who ? 0 : lv - 1), 0);
+  return 1 + TUNE.angel.upgrade.party * ups;
+}
+export const maxHpOf = (u, s) => {
   const H = TUNE.hp,
     L = lvOf(u).level;
-  return Math.round((H.base + H.perLevel * L) * (1 + (L * L) / H.scale));
+  return Math.round((H.base + H.perLevel * L) * (1 + (L * L) / H.scale) * angelFavour(s));
 };
 export const maxMpOf = (u) => TUNE.mp[0] + TUNE.mp[1] * lvOf(u).level;
 export const spellCost = (u) => TUNE.spell.mpBase + spellLvOf(u).level;
 
-export function attackPower(u) {
+export function attackPower(u, s) {
   const D = TUNE.dmg,
     L = lvOf(u).level;
-  return (D.base + D.perLevel * L) * (1 + (L * L) / D.scale) * Math.pow(1 + D.mastery, masteryOf(u).level - 1);
+  return (
+    (D.base + D.perLevel * L) *
+    (1 + (L * L) / D.scale) *
+    Math.pow(1 + D.mastery, masteryOf(u).level - 1) *
+    angelFavour(s)
+  );
 }
 
 export const findHabit = (s, id) => s.habits.find((h) => h.id === id);
@@ -101,14 +114,14 @@ export function heroInfo(s) {
 /* ---------- XP ---------- */
 
 // Adds XP. A level-up clears the knockout streak and, as in classic RPGs, fully restores HP and MP.
-export function gainXp(u, amount) {
+export function gainXp(u, amount, s) {
   const lv0 = lvOf(u).level;
   u.xp += amount;
   const ups = lvOf(u).level - lv0;
   if (ups > 0) {
     u.koCount = 0;
     if (!isKO(u)) {
-      u.hp = maxHpOf(u);
+      u.hp = maxHpOf(u, s);
       u.mp = maxMpOf(u);
     }
   }

@@ -27,4 +27,13 @@ describe("an older save", () => {
     expect(s.angel).toEqual(freshAngel());
     expect(s.openingSeen).toBe(false);
   });
+
+  it("gives the Angels their levels and no shards", () => {
+    const s = seed({ name: "Rowan" });
+    s.v = 7;
+    s.angel = { who: "alecta", bar: 12, left: 0, arriving: false, deeds: 0, dealt: 0 };
+    upgradeSave(s);
+    expect(s.angel).toEqual({ ...freshAngel(), who: "alecta", bar: 12 });
+    expect(s.angel.levels).toEqual({ lunaria: 1, alecta: 1 });
+  });
 });

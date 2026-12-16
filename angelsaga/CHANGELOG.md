@@ -1,5 +1,10 @@
 # Angel Saga changelog
 
+## Unreleased
+
+- **Angel shards and upgrades.** The boss at the end of each region now leaves angel shards the first time you beat it on the road: 1 in the Cellar Meadows, up to 8 in the Ember Peaks. A new **Angels** page spends them: 30 shards raise Lunaria or Alecta one level, up to 5. Your own Angel gets stronger and stays a turn longer each level; the one you didn't choose makes every companion hit 5% harder and have 5% more HP each level instead.
+- **Your Angel is no longer for life.** From hero level 3, the Angels page can give the place to the other Angel, at camp, while no one stands in it. Games already under way start with no shards and both Angels at level 1.
+
 ## 0.0.8 — 2026-12-15
 
 - **Dates the suite's way.** Dates in the camp log and the check-in and tithe histories read `2026-11-14` (with the day of the week, the ISO way: `2026-11-14 W46-6 Sat`, week 46, day 6, Monday being 1), whatever language your browser is set to.

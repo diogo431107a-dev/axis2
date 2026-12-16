@@ -1,4 +1,4 @@
-import { SCHOOLS, STATUSES, TUNE, sfrac } from "../data.js";
+import { SCHOOLS, STATUSES, sfrac } from "../data.js";
 import {
   addLog,
   attackPower,
@@ -17,7 +17,7 @@ import {
   spellLvOf,
   standing,
 } from "./core.js";
-import { angelEcho, angelHere, credit, defenseOf, gameOver, hitFoe, spendAction } from "./fight.js";
+import { angelEcho, angelFx, angelHere, credit, defenseOf, gameOver, hitFoe, spendAction } from "./fight.js";
 
 // Spells: what each school does, casting one, and the Spellbook's tasks.
 
@@ -54,10 +54,10 @@ export function spellActive(s, sc) {
 }
 // About what a share of an attack lands on the foe, the way hitFoe would land it, without the luck.
 export function spellDamage(s, u, mult) {
-  let dmg = attackPower(u) * mult;
+  let dmg = attackPower(u, s) * mult;
   if (hasStatus(u, "shock")) dmg /= 2;
   dmg = Math.max(1, Math.round(dmg * (1 - defenseOf(enemyDef(s.enemy)))));
-  if (angelHere(s, "alecta")) dmg = Math.round(dmg * TUNE.angel.alecta.exposed);
+  if (angelHere(s, "alecta")) dmg = Math.round(dmg * (1 + angelFx(s, "alecta").exposed));
   if (spellActive(s, "anthem")) dmg += Math.round(dmg * s.anthem.bonus);
   return dmg;
 }
@@ -141,7 +141,7 @@ export function castSpell(s, id, taskId, rng = Math.random, now = Date.now()) {
   const allies = standing(s);
   if (sc === "force" || sc === "finish") {
     const mult = spellMult(s, sc, f);
-    let dmg = attackPower(u) * mult * (0.9 + rng() * 0.2);
+    let dmg = attackPower(u, s) * mult * (0.9 + rng() * 0.2);
     if (hasStatus(u, "shock")) dmg /= 2;
     const target = enemyName(s.enemy);
     Object.assign(
@@ -155,13 +155,13 @@ export function castSpell(s, id, taskId, rng = Math.random, now = Date.now()) {
     const healShare = SPELL_FX[sc](f);
     const healed = [];
     for (const m of allies) {
-      const amt = Math.min(maxHpOf(m) - m.hp, Math.ceil(maxHpOf(m) * healShare));
+      const amt = Math.min(maxHpOf(m, s) - m.hp, Math.ceil(maxHpOf(m, s) * healShare));
       m.hp += amt;
       credit(s, u.id, amt);
       let text = amt ? "+" + amt : "";
       if (cures !== undefined) {
         const n = cureStatus(m, cures);
-        credit(s, u.id, Math.round(maxHpOf(m) * 0.1 * n));
+        credit(s, u.id, Math.round(maxHpOf(m, s) * 0.1 * n));
         if (n) text = "CURED";
       }
       if (text) res.effects.push({ id: m.id, text });

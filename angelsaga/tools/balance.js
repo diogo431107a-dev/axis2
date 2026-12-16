@@ -50,7 +50,7 @@ function mulberry(seed) {
 }
 
 const tierOf = (s) => R.enemyDef(s.enemy).tier;
-const lowest = (s) => R.standing(s).sort((a, b) => a.hp / R.maxHpOf(a) - b.hp / R.maxHpOf(b))[0];
+const lowest = (s) => R.standing(s).sort((a, b) => a.hp / R.maxHpOf(a, s) - b.hp / R.maxHpOf(b, s))[0];
 const deedCasting = R.castSpell.length >= 5 || !!R.DEED; // the rules let a deed become a spell
 
 function camp(s) {
@@ -60,7 +60,7 @@ function camp(s) {
     if (!s.bag.feather && s.hero.gold >= P.feather.price) R.buyItem(s, "feather");
     if (s.bag.feather) R.applyItem(s, "feather", u.id);
   }
-  const hurt = R.partyUnits(s).some((u) => !R.isKO(u) && u.hp < R.maxHpOf(u) * 0.7);
+  const hurt = R.partyUnits(s).some((u) => !R.isKO(u) && u.hp < R.maxHpOf(u, s) * 0.7);
   if (hurt && R.innNeeded(s) && s.hero.gold >= R.innCost(s)) R.restAtInn(s);
   while (s.bag.potion < 3 && s.hero.gold >= P.potion.price + P.feather.price) R.buyItem(s, "potion");
   if (s.bag.feather < 2 && s.hero.gold >= P.feather.price * 2) R.buyItem(s, "feather");
@@ -73,13 +73,13 @@ function playTurn(s, rng, t) {
     const low = lowest(s);
     if (did) {
       t.deeds++;
-      const hurt = R.standing(s).filter((m) => m.hp < R.maxHpOf(m) * 0.5).length >= 2;
+      const hurt = R.standing(s).filter((m) => m.hp < R.maxHpOf(m, s) * 0.5).length >= 2;
       const res =
         deedCasting && u.attr === "vitality" && hurt && u.mp >= R.spellCost(u)
           ? R.castSpell(s, u.id, R.DEED, rng)
           : R.attack(s, u.id, rng);
       if (res && (res.kill || res.gameOver)) return res;
-    } else if (low && low.hp < R.maxHpOf(low) * 0.35 && s.bag.potion) {
+    } else if (low && low.hp < R.maxHpOf(low, s) * 0.35 && s.bag.potion) {
       const res = R.memberItem(s, u.id, "potion", low.id, rng);
       if (res && res.gameOver) return res;
     } else {
