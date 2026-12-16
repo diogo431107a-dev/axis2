@@ -4,6 +4,7 @@ import { upcoming } from "./upcoming.ts";
 
 const contact = (id: string, birthday: string | null, dates: ContactSummary["dates"] = []): ContactSummary => ({
   id,
+  role: "owner",
   firstName: id,
   lastName: "",
   nickname: "",

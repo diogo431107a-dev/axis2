@@ -1,7 +1,7 @@
 import express, { type ErrorRequestHandler } from "express";
-import { heimdallAuth, watchDeletedUsers } from "@axis2/heimdall-client/server";
+import { findUser, heimdallAuth, userNames, watchDeletedUsers } from "@axis2/heimdall-client/server";
 import { dataRoutes } from "@axis2/data-exchange/server";
-import { USER_HEADER, type ApiError } from "../shared/protocol.ts";
+import { USER_HEADER, type ApiError, type Person, type Share, type ShareResult } from "../shared/protocol.ts";
 import { DB_FILE, openDatabase } from "./db.ts";
 import { createDataExchange } from "./data.ts";
 import { StoreError, createStore } from "./store.ts";
@@ -65,14 +65,41 @@ const owner = (req: express.Request) => auth.user(req).id;
 // The signed-in user: name, plan and where to manage their account.
 app.get("/api/me", auth.me);
 
+/**
+ * The current names of these Heimdall ids. When Heimdall can't be asked, nobody's names: the
+ * page then says "someone" rather than failing to show the contacts.
+ */
+async function people(ids: Iterable<string>): Promise<Map<string, Person>> {
+  try {
+    return await userNames(ids);
+  } catch (err) {
+    console.error("Could not ask Heimdall for names:", err instanceof Error ? err.message : err);
+    return new Map();
+  }
+}
+
+/** Groups or a contact with their owner's names, for the ones that are someone else's. */
+async function withOwners<T extends { owner: string }>(user: string, list: T[]): Promise<T[]> {
+  const others = list.filter((x) => x.owner !== user).map((x) => x.owner);
+  if (others.length === 0) return list;
+  const names = await people(others);
+  return list.map((x) => (x.owner === user ? x : { ...x, ownerPerson: names.get(x.owner) ?? null }));
+}
+
+/** Shares with the current names of the people in them. */
+async function named(shares: Share[]): Promise<Share[]> {
+  const names = await people(shares.map((s) => s.username));
+  return shares.map((s) => ({ ...s, person: names.get(s.username) ?? null }));
+}
+
 app.get("/api/contacts", (req, res) => {
   res.json(store.list(owner(req), req.query));
 });
 app.post("/api/contacts", (req, res) => {
   res.status(201).json(store.create(owner(req), req.body));
 });
-app.get("/api/contacts/:id", (req, res) => {
-  res.json(store.get(owner(req), req.params.id));
+app.get("/api/contacts/:id", async (req, res) => {
+  res.json((await withOwners(owner(req), [store.get(owner(req), req.params.id)]))[0]);
 });
 app.put("/api/contacts/:id", (req, res) => {
   res.json(store.put(owner(req), req.params.id, req.body));
@@ -90,8 +117,8 @@ app.post("/api/contacts/:id/restore", (req, res) => {
   res.json(store.restore(owner(req), req.params.id));
 });
 
-app.get("/api/groups", (req, res) => {
-  res.json(store.groups(owner(req)));
+app.get("/api/groups", async (req, res) => {
+  res.json(await withOwners(owner(req), store.groups(owner(req))));
 });
 app.post("/api/groups", (req, res) => {
   res.status(201).json(store.createGroup(owner(req), req.body));
@@ -101,6 +128,52 @@ app.patch("/api/groups/:id", (req, res) => {
 });
 app.delete("/api/groups/:id", (req, res) => {
   store.deleteGroup(owner(req), req.params.id);
+  res.status(204).end();
+});
+
+// Sharing a group, and with it every contact in it. The owner names someone by their exact
+// username or email address; Heimdall says who that is (never a search), and the group keeps
+// their id.
+app.get("/api/groups/:id/shares", async (req, res) => {
+  res.json(await named(store.shares(owner(req), req.params.id)));
+});
+app.post("/api/groups/:id/shares", async (req, res) => {
+  const body = (req.body ?? {}) as { q?: unknown; permission?: unknown };
+  const q = typeof body.q === "string" ? body.q.trim() : "";
+  if (!q || q.length > 320) {
+    return void res
+      .status(400)
+      .json({ error: "Type a username or an email address", code: "invalid" } satisfies ApiError);
+  }
+  store.shares(owner(req), req.params.id); // only the owner gets as far as asking Heimdall
+  let person;
+  try {
+    person = await findUser(q, "vinr");
+  } catch (err) {
+    console.error("Could not ask Heimdall who to share with:", err instanceof Error ? err.message : err);
+    return void res.status(503).json({ error: "Heimdall can't be asked right now. Try again in a moment." });
+  }
+  if (!person) {
+    return void res
+      .status(404)
+      .json({ error: "No user by that name or address.", code: "not-found" } satisfies ApiError);
+  }
+  const shares = store.putShare(owner(req), req.params.id, person.id, body.permission);
+  res.json({ shares: await named(shares), added: person } satisfies ShareResult);
+});
+app.put("/api/groups/:id/shares/:person", async (req, res) => {
+  const { permission } = (req.body ?? {}) as { permission?: unknown };
+  if (!store.shares(owner(req), req.params.id).some((s) => s.username === req.params.person)) {
+    return void res
+      .status(404)
+      .json({ error: "The group isn't shared with them", code: "not-found" } satisfies ApiError);
+  }
+  res.json(await named(store.putShare(owner(req), req.params.id, req.params.person, permission)));
+});
+// "me" takes a group shared with the user, and its contacts, off their list.
+app.delete("/api/groups/:id/shares/:person", (req, res) => {
+  const person = req.params.person === "me" ? owner(req) : req.params.person;
+  store.removeShare(owner(req), req.params.id, person);
   res.status(204).end();
 });
 

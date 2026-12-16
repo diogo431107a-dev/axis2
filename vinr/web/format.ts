@@ -1,6 +1,7 @@
 // Dates and times as the page shows them, the suite's way: YYYY-MM-DD, months as YYYY-MM, HH:MM on a
 // 24-hour clock and English weekdays. Never Intl or toLocaleString: they follow the browser's language.
 import { daysBetween } from "../shared/dates.ts";
+import type { Person } from "../shared/protocol.ts";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -44,3 +45,9 @@ export function savedAt(iso: string): string {
 
 /** "1 contact", "3 contacts" */
 export const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** Someone as Heimdall names them now: "Freya Njord (freya)", or "freya" when the name is the username. */
+export function who(person: Person | null | undefined): string {
+  if (!person) return "someone who no longer has an account";
+  return person.name && person.name !== person.username ? `${person.name} (${person.username})` : person.username;
+}

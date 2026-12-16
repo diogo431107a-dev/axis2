@@ -38,8 +38,10 @@ import { AboutButton } from "./ui/About.tsx";
 import { iconButton } from "./ui/buttons.ts";
 import { upcoming } from "./upcoming/upcoming.ts";
 import { UpcomingView } from "./upcoming/UpcomingView.tsx";
+import { ShareDialog } from "./dialogs/ShareDialog.tsx";
 
-type DialogState = { kind: "group"; group?: Group } | { kind: "settings" } | { kind: "data" };
+type DialogState =
+  { kind: "group"; group?: Group } | { kind: "share"; group: Group } | { kind: "settings" } | { kind: "data" };
 
 interface Notice {
   text: string;
@@ -49,8 +51,12 @@ interface Notice {
 /** The open contact: loading, loaded, or not there (deleted, in the bin, someone else's). */
 type Opened = { id: string; contact: Contact | null; missing: boolean };
 
+// All contacts and Favourites are the user's own; a group shows everyone in it, the contacts of a
+// group shared with the user included.
 const matchesFilter = (c: ContactSummary, filter: Filter) =>
-  filter.kind === "all" || (filter.kind === "favorites" ? c.favorite : c.groupIds.includes(filter.id));
+  filter.kind === "group"
+    ? c.groupIds.includes(filter.id)
+    : c.role === "owner" && (filter.kind === "all" || c.favorite);
 
 export default function App() {
   const [me, setMe] = useState<Me | null>(null);
@@ -172,7 +178,7 @@ export default function App() {
 
   const shown = useMemo(() => {
     if (!filter) return null;
-    if (q) return found;
+    if (q) return found?.filter((c) => matchesFilter(c, filter)) ?? null;
     return all?.filter((c) => matchesFilter(c, filter)) ?? null;
   }, [all, found, filter, q]);
 
@@ -183,14 +189,16 @@ export default function App() {
       : filter?.kind === "group"
         ? (group?.name ?? "No such group")
         : "All contacts";
+  // The user's own contacts: those in groups shared with them are only in those groups.
+  const mine = useMemo(() => all?.filter((c) => c.role === "owner") ?? null, [all]);
   const counts = useMemo(
     () => ({
-      all: all?.length ?? 0,
-      favorites: all?.filter((c) => c.favorite).length ?? 0,
-      soon: all ? upcoming(all, today, 7).length : 0,
+      all: mine?.length ?? 0,
+      favorites: mine?.filter((c) => c.favorite).length ?? 0,
+      soon: mine ? upcoming(mine, today, 7).length : 0,
       bin: binned?.length ?? 0,
     }),
-    [all, binned, today],
+    [mine, binned, today],
   );
 
   useEffect(() => {
@@ -287,6 +295,15 @@ export default function App() {
     return true;
   }
 
+  async function leaveGroup(existing: Group): Promise<boolean> {
+    const done = await attempt(() => api(`/api/groups/${existing.id}/shares/me`, { method: "DELETE" }));
+    if (done === null) return false;
+    if (filter?.kind === "group" && filter.id === existing.id) go(HOME, true);
+    await reload().catch(handleError);
+    setNotice({ text: `${existing.name} is off your list.`, tone: "info" });
+    return true;
+  }
+
   async function deleteGroup(existing: Group): Promise<boolean> {
     const done = await attempt(() => api(`/api/groups/${existing.id}`, { method: "DELETE" }));
     if (done === null) return false;
@@ -323,7 +340,19 @@ export default function App() {
   // ── Page ─────────────────────────────────────────────────────────────────────────────────────
 
   if (loadError) return <p className="p-8 text-sm text-red-600">{loadError}</p>;
-  if (!me || !all) return <p className="p-8 text-sm text-stone-400">Opening your contacts…</p>;
+  if (!me || !all || !mine) return <p className="p-8 text-sm text-stone-400">Opening your contacts…</p>;
+
+  /**
+   * The groups a contact can be put in from the editor: for one of the user's own (or a new one
+   * outside a shared group), their own groups; for someone else's (or a new one made in a group
+   * shared with the user), that person's groups shared with the user to change.
+   */
+  const editorGroups = (contactOwner: string) =>
+    groups.filter((g) =>
+      contactOwner === me.id ? g.role === "owner" : g.owner === contactOwner && g.role === "editor",
+    );
+  // A new contact made while looking at a group starts in it, and is that group's owner's.
+  const newOwner = group && group.role === "editor" ? group.owner : me.id;
 
   const openDialog = (kind: SidebarDialog, g?: Group) => {
     setNavOpen(false);
@@ -334,7 +363,7 @@ export default function App() {
   if (route.kind === "upcoming") {
     main = (
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <UpcomingView contacts={all} today={today} />
+        <UpcomingView contacts={mine} today={today} />
       </div>
     );
   } else if (route.kind === "bin") {
@@ -352,8 +381,8 @@ export default function App() {
         <ContactEditor
           key="new"
           contact={null}
-          groups={groups}
-          startGroups={group ? [group.id] : []}
+          groups={editorGroups(newOwner)}
+          startGroups={group && group.role !== "viewer" ? [group.id] : []}
           here={route}
           onSave={(fields, rev) => saveContact(null, fields, rev)}
           onCancel={back}
@@ -369,12 +398,12 @@ export default function App() {
         );
       } else if (!contact) {
         detail = <p className="p-8 text-sm text-stone-400">Loading…</p>;
-      } else if (open.edit) {
+      } else if (open.edit && contact.role !== "viewer") {
         detail = (
           <ContactEditor
             key={contact.id}
             contact={contact}
-            groups={groups}
+            groups={editorGroups(contact.owner)}
             here={route}
             onSave={(fields, rev) => saveContact(contact.id, fields, rev)}
             onCancel={() => go(withOpen(route, { ...open, edit: false }))}
@@ -388,9 +417,9 @@ export default function App() {
             countryCode={settings.countryCode}
             today={today}
             onBack={back}
-            onEdit={() => go(withOpen(route, { ...open, edit: true }))}
-            onStar={() => void star(contact.id, !contact.favorite)}
-            onDelete={() => void binContact(contact)}
+            onEdit={contact.role === "viewer" ? undefined : () => go(withOpen(route, { ...open, edit: true }))}
+            onStar={contact.role === "owner" ? () => void star(contact.id, !contact.favorite) : undefined}
+            onDelete={contact.role === "owner" ? () => void binContact(contact) : undefined}
             onVcard={() => downloadVcard(contact)}
             onCopy={(text, what) => void copyText(text, what)}
           />
@@ -399,7 +428,7 @@ export default function App() {
     } else {
       detail = (
         <p className="m-auto px-6 text-center text-sm text-stone-400">
-          {all.length === 0
+          {all.length === 0 && groups.length === 0
             ? "No contacts yet. Make one with New contact, or import a vCard file from your phone or Google Contacts (Export and import)."
             : "Pick someone from the list."}
         </p>
@@ -449,6 +478,7 @@ export default function App() {
           groups={groups}
           counts={counts}
           onDialog={openDialog}
+          onLeave={(g) => void leaveGroup(g)}
           onNavigate={() => setNavOpen(false)}
         />
       </aside>
@@ -495,6 +525,14 @@ export default function App() {
           suggestedColor={COLORS.find((c) => !groups.some((g) => g.color === c))}
           onSave={(fields) => saveGroup(dialog.group, fields)}
           onDelete={dialog.group ? () => deleteGroup(dialog.group!) : undefined}
+          onShare={dialog.group ? () => setDialog({ kind: "share", group: dialog.group! }) : undefined}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === "share" && (
+        <ShareDialog
+          group={dialog.group}
+          onChanged={() => void reload().catch(handleError)}
           onClose={() => setDialog(null)}
         />
       )}

@@ -15,12 +15,13 @@ import {
   Star,
   StickyNote,
   Trash2,
+  Users,
 } from "lucide-react";
 import { displayName, whatsappLink } from "../../shared/contact.ts";
 import { ageOn, nextOccurrence } from "../../shared/dates.ts";
 import { LABEL_NAMES, type Contact, type Group } from "../../shared/protocol.ts";
 import { GROUP_COLORS } from "../colors.ts";
-import { rememberedDate, savedAt, whenFrom } from "../format.ts";
+import { rememberedDate, savedAt, whenFrom, who } from "../format.ts";
 import { Avatar } from "../ui/Avatar.tsx";
 import { addressLines, mapsLink } from "./address.ts";
 import { dangerButton, iconButton, secondaryButton } from "../ui/buttons.ts";
@@ -31,9 +32,11 @@ interface ContactViewProps {
   countryCode: string;
   today: string;
   onBack: () => void;
-  onEdit: () => void;
-  onStar: () => void;
-  onDelete: () => void;
+  /** none for a contact shared with the user to read only */
+  onEdit?: () => void;
+  /** none for someone else's contact: starring and deleting are its owner's */
+  onStar?: () => void;
+  onDelete?: () => void;
   onVcard: () => void;
   onCopy: (text: string, what: string) => void;
 }
@@ -109,17 +112,25 @@ export function ContactView(props: ContactViewProps) {
         <div className="min-w-0 flex-1">
           <h1 className="flex items-center gap-2 text-2xl font-semibold break-words text-stone-900">
             {name}
-            <button
-              type="button"
-              onClick={onStar}
-              aria-pressed={c.favorite}
-              aria-label={c.favorite ? "Take out of the favourites" : "Add to the favourites"}
-              title={c.favorite ? "Favourite" : "Add to the favourites"}
-              className={`rounded p-1 ${c.favorite ? "text-amber-500 hover:text-amber-600" : "text-stone-300 hover:text-stone-500"}`}
-            >
-              <Star className="h-5 w-5" fill={c.favorite ? "currentColor" : "none"} />
-            </button>
+            {onStar && (
+              <button
+                type="button"
+                onClick={onStar}
+                aria-pressed={c.favorite}
+                aria-label={c.favorite ? "Take out of the favourites" : "Add to the favourites"}
+                title={c.favorite ? "Favourite" : "Add to the favourites"}
+                className={`rounded p-1 ${c.favorite ? "text-amber-500 hover:text-amber-600" : "text-stone-300 hover:text-stone-500"}`}
+              >
+                <Star className="h-5 w-5" fill={c.favorite ? "currentColor" : "none"} />
+              </button>
+            )}
           </h1>
+          {c.role !== "owner" && (
+            <p className="mt-0.5 flex items-center gap-1 text-xs text-sky-700">
+              <Users className="h-3.5 w-3.5 shrink-0" aria-hidden />
+              {who(c.ownerPerson)}'s contact · {c.role === "viewer" ? "read only" : "you can change it"}
+            </p>
+          )}
           {c.nickname && c.nickname !== name && <p className="text-sm text-stone-500">“{c.nickname}”</p>}
           {work && <p className="text-sm text-stone-600">{work}</p>}
           {inGroups.length > 0 && (
@@ -139,9 +150,11 @@ export function ContactView(props: ContactViewProps) {
       </header>
 
       <div className="mt-4 flex flex-wrap gap-2">
-        <button type="button" className={secondaryButton} onClick={onEdit}>
-          <Pencil className="h-4 w-4" aria-hidden /> Edit
-        </button>
+        {onEdit && (
+          <button type="button" className={secondaryButton} onClick={onEdit}>
+            <Pencil className="h-4 w-4" aria-hidden /> Edit
+          </button>
+        )}
         <button
           type="button"
           className={secondaryButton}
@@ -151,9 +164,11 @@ export function ContactView(props: ContactViewProps) {
           <Download className="h-4 w-4" aria-hidden /> vCard
         </button>
         <span className="flex-1" />
-        <button type="button" className={dangerButton} onClick={onDelete}>
-          <Trash2 className="h-4 w-4" aria-hidden /> Delete
-        </button>
+        {onDelete && (
+          <button type="button" className={dangerButton} onClick={onDelete}>
+            <Trash2 className="h-4 w-4" aria-hidden /> Delete
+          </button>
+        )}
       </div>
 
       {empty ? (

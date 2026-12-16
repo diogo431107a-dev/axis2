@@ -10,10 +10,13 @@ import {
   User,
   UserPlus,
   Users,
+  Share2,
+  X,
 } from "lucide-react";
 import type { Me } from "@axis2/heimdall-client/browser";
 import type { Group } from "../shared/protocol.ts";
 import { GROUP_COLORS } from "./colors.ts";
+import { who } from "./format.ts";
 import { HOME, type Filter, type Route } from "./nav.ts";
 import { AboutButton } from "./ui/About.tsx";
 import { iconButton, primaryButton } from "./ui/buttons.ts";
@@ -28,6 +31,8 @@ interface SidebarProps {
   /** contacts outside the bin, favourites among them, dates in the next week, contacts in the bin */
   counts: { all: number; favorites: number; soon: number; bin: number };
   onDialog: (dialog: SidebarDialog, group?: Group) => void;
+  /** takes a group shared with the user off their list */
+  onLeave: (group: Group) => void;
   /** a link was followed: on a phone, the menu closes */
   onNavigate: () => void;
 }
@@ -39,7 +44,52 @@ const navItem = (active: boolean) =>
 
 const list = (filter: Filter): Route => ({ kind: "contacts", filter, q: "", open: null });
 
-export function Sidebar({ me, route, groups, counts, onDialog, onNavigate }: SidebarProps) {
+export function Sidebar({ me, route, groups, counts, onDialog, onLeave, onNavigate }: SidebarProps) {
+  const own = groups.filter((g) => g.role === "owner");
+  const withMe = groups.filter((g) => g.role !== "owner");
+  const row = (g: Group) => (
+    <li key={g.id} className="group relative">
+      <Link to={list({ kind: "group", id: g.id })} onClick={onNavigate} className={navItem(isFilter("group", g.id))}>
+        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${GROUP_COLORS[g.color].dot}`} aria-hidden />
+        <span className="min-w-0">
+          <span className="block truncate">{g.name}</span>
+          {g.role !== "owner" && (
+            <span className="block truncate text-xs font-normal text-stone-400">
+              {g.ownerPerson?.name || g.ownerPerson?.username || "someone"}
+              {g.role === "viewer" && " · read only"}
+            </span>
+          )}
+        </span>
+        {g.shared && <Share2 className="h-3 w-3 shrink-0 text-stone-400" aria-label="Shared" />}
+        <span className="ml-auto pr-6 text-xs text-stone-400">{g.members || ""}</span>
+      </Link>
+      {g.role === "owner" ? (
+        <button
+          type="button"
+          onClick={() => onDialog("group", g)}
+          aria-label={`Edit ${g.name}`}
+          title="Name, colour, share"
+          className="absolute top-1/2 right-1 -translate-y-1/2 rounded p-1 text-stone-400 opacity-0 group-hover:opacity-100
+            hover:bg-stone-200 hover:text-stone-700 focus:opacity-100"
+        >
+          <Pencil className="h-3.5 w-3.5" />
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => {
+            if (confirm(`Take ${g.name} off your list? ${who(g.ownerPerson)} can share it again.`)) onLeave(g);
+          }}
+          aria-label={`Remove ${g.name} from my list`}
+          title="Remove from my list"
+          className="absolute top-1/2 right-1 -translate-y-1/2 rounded p-1 text-stone-400 opacity-0 group-hover:opacity-100
+            hover:bg-stone-200 hover:text-stone-700 focus:opacity-100"
+        >
+          <X className="h-3.5 w-3.5" />
+        </button>
+      )}
+    </li>
+  );
   const filter = route.kind === "contacts" ? route.filter : null;
   const isFilter = (kind: Filter["kind"], id?: string) =>
     filter?.kind === kind && (kind !== "group" || (filter.kind === "group" && filter.id === id));
@@ -106,33 +156,16 @@ export function Sidebar({ me, route, groups, counts, onDialog, onNavigate }: Sid
             <Plus className="h-4 w-4" />
           </button>
         </div>
-        {groups.length === 0 && <p className="px-4 text-xs text-stone-400">Family, work, clients… make one with +.</p>}
-        <ul className="space-y-0.5 px-2">
-          {groups.map((g) => (
-            <li key={g.id} className="group relative">
-              <Link
-                to={list({ kind: "group", id: g.id })}
-                onClick={onNavigate}
-                className={navItem(isFilter("group", g.id))}
-              >
-                <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${GROUP_COLORS[g.color].dot}`} aria-hidden />
-                <span className="truncate">{g.name}</span>
-                <span className="ml-auto pr-6 text-xs text-stone-400">{g.members || ""}</span>
-              </Link>
-              <button
-                type="button"
-                onClick={() => onDialog("group", g)}
-                aria-label={`Edit ${g.name}`}
-                title="Name, colour"
-                className="absolute top-1/2 right-1 -translate-y-1/2 rounded p-1 text-stone-400 opacity-0 group-hover:opacity-100
-                  hover:bg-stone-200 hover:text-stone-700 focus:opacity-100"
-              >
-                <Pencil className="h-3.5 w-3.5" />
-              </button>
-            </li>
-          ))}
-        </ul>
+        {own.length === 0 && <p className="px-4 text-xs text-stone-400">Family, work, clients… make one with +.</p>}
+        <ul className="space-y-0.5 px-2">{own.map(row)}</ul>
       </div>
+
+      {withMe.length > 0 && (
+        <div>
+          <h2 className="mb-1 px-4 text-xs font-semibold tracking-wide text-stone-400 uppercase">Shared with me</h2>
+          <ul className="space-y-0.5 px-2">{withMe.map(row)}</ul>
+        </div>
+      )}
 
       <ul className="mt-auto space-y-0.5 px-2">
         <li>
