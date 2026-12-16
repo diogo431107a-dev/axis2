@@ -125,11 +125,25 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  async function leaveBoard(board: Board) {
+    if (!window.confirm(`Take ${board.name} off your list? Its owner can share it again.`)) return;
+    try {
+      await api(`/api/boards/${board.id}/shares/me`, { method: "DELETE" });
+    } catch (err) {
+      return handleError(err);
+    }
+    setBoards((list) => list?.filter((b) => b.id !== board.id) ?? list);
+    go({ boardId: null, cardId: null }, true);
+    info(`${board.name} is off your list.`);
+  }
+
+  /** `index` counts the user's own boards only: boards shared with them keep their place below. */
   async function moveBoard(board: Board, index: number) {
     if (!boards) return;
-    const others = boards.filter((b) => b.id !== board.id);
-    if (boards.indexOf(board) === index) return;
-    setBoards([...others.slice(0, index), board, ...others.slice(index)]);
+    const own = boards.filter((b) => b.role === "owner");
+    const others = own.filter((b) => b.id !== board.id);
+    if (own.indexOf(board) === index) return;
+    setBoards([...others.slice(0, index), board, ...others.slice(index), ...boards.filter((b) => b.role !== "owner")]);
     try {
       const afterId = index === 0 ? null : others[index - 1]!.id;
       setBoards(await api<Board[]>(`/api/boards/${board.id}/move`, { method: "POST", body: { afterId } }));
@@ -199,6 +213,7 @@ export default function App() {
             onNotice={info}
             onHelp={() => setDialog("keys")}
             onMenu={() => setNavOpen(true)}
+            onLeave={(b) => void leaveBoard(b)}
           />
         ) : (
           <>

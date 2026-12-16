@@ -10,6 +10,8 @@ export const USER_HEADER = "X-Valkyrie-User";
 
 export const LIMITS = {
   boards: 100,
+  /** people one board is shared with */
+  sharesPerBoard: 50,
   /** lists on one board */
   lists: 50,
   /** cards on one board */
@@ -43,6 +45,41 @@ export interface Board {
   color: Color;
   /** how many cards it has */
   cards: number;
+  /** Heimdall's id for its owner */
+  owner: string;
+  /** what the user may do: everything, work on its lists, cards and labels, or only look */
+  role: Role;
+  /** one of the user's own boards that is shared with someone */
+  shared: boolean;
+  /** the owner's current names, for a board shared with the user */
+  ownerPerson?: Person | null;
+}
+
+export type Role = "owner" | "editor" | "viewer";
+
+/** What someone a board is shared with may do with it. */
+export type Permission = "read" | "write";
+
+/** Someone's username and display name as Heimdall has them now. */
+export interface Person {
+  username: string;
+  name: string;
+}
+
+/** GET /api/boards/:id/shares: one person the board is shared with. */
+export interface Share {
+  /** Heimdall's id for them */
+  username: string;
+  permission: Permission;
+  /** their current names, added by the server; null when Heimdall doesn't know them */
+  person?: Person | null;
+}
+
+/** What POST /api/boards/:id/shares answers. */
+export interface ShareResult {
+  shares: Share[];
+  /** the person just added or changed, and whether their plan includes Valkyrie */
+  added: Person & { id: string; allowed: boolean };
 }
 
 /** POST /api/boards; PATCH takes either field. */
@@ -150,7 +187,7 @@ export interface Move {
   afterId: string | null;
 }
 
-export type ErrorCode = "invalid" | "not-found" | "conflict" | "exists" | "too-many" | "other-user";
+export type ErrorCode = "invalid" | "not-found" | "conflict" | "exists" | "too-many" | "other-user" | "forbidden";
 
 /** Every error answer: a sentence for people and, for the ones a page reacts to, a code. */
 export interface ApiError {

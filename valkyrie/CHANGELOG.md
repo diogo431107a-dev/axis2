@@ -2,6 +2,10 @@
 
 What changed in Valkyrie, newest first. Each version is tagged in git as `valkyrie-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
+## Unreleased
+
+- **Share a board.** **Share** in a board's header shares it with other people, each **Read only** or **Read & write**. Type their exact username or email address: Valkyrie can't list who has an account, so a part of a name finds nobody. The board shows up in their sidebar under **Shared with me** right away, with nothing to accept. If their plan doesn't include Valkyrie yet, the dialog says so, and they see it once it does. Someone who can write works on its lists, cards, checklists and labels; only you rename, delete, reorder or share your boards. A card can't move between your boards and someone else's. You see each other's changes when you come back to the window. The ⇥ button on a shared board takes it off the other person's list.
+
 ## 0.0.7 — 2026-12-15
 
 - **Heimdall 2 is now called Heimdall.** Links to your account and to sign in go to `heimdall.gansoazul.com.br`.

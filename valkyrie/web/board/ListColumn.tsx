@@ -37,6 +37,8 @@ interface ListColumnProps {
   onAdd: (title: string) => Promise<boolean>;
   onMove: (dir: "left" | "right") => void;
   onDelete: () => void;
+  /** a board shared with the user to read only: no renaming, moving, adding or deleting */
+  readOnly: boolean;
 }
 
 /** One list on the board: its name, its cards, and a place to add one. */
@@ -92,11 +94,11 @@ export function ListColumn(props: ListColumnProps) {
             aria-roledescription="list"
             aria-label={`${list.name}, ${shownCount} ${shownCount === 1 ? "card" : "cards"}`}
             tabIndex={sameTarget(tabStop, header) ? 0 : -1}
-            title="Drag to move the list; double-click or Enter to rename"
+            title={props.readOnly ? undefined : "Drag to move the list; double-click or Enter to rename"}
             onFocus={() => props.onFocusTarget(header)}
-            onPointerDown={(e) => props.onHeaderPointerDown(e, column.current!)}
-            onDoubleClick={() => props.onRenaming(true)}
-            onClick={(e) => e.detail === 0 && props.onRenaming(true)}
+            onPointerDown={(e) => !props.readOnly && props.onHeaderPointerDown(e, column.current!)}
+            onDoubleClick={() => !props.readOnly && props.onRenaming(true)}
+            onClick={(e) => e.detail === 0 && !props.readOnly && props.onRenaming(true)}
             className="flex min-w-0 flex-1 cursor-grab items-baseline gap-2 rounded-md px-2 py-1 select-none
               [-webkit-touch-callout:none] focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
           >
@@ -104,32 +106,34 @@ export function ListColumn(props: ListColumnProps) {
             <span className="text-xs text-stone-500 tabular-nums">{shownCount}</span>
           </div>
         )}
-        <Menu
-          label={`${list.name} list actions`}
-          items={[
-            { label: "Rename", icon: <Pencil className="h-4 w-4" />, onSelect: () => props.onRenaming(true) },
-            {
-              label: "Move left",
-              icon: <ArrowLeft className="h-4 w-4" />,
-              onSelect: () => props.onMove("left"),
-              disabled: !props.canMoveLeft,
-            },
-            {
-              label: "Move right",
-              icon: <ArrowRight className="h-4 w-4" />,
-              onSelect: () => props.onMove("right"),
-              disabled: !props.canMoveRight,
-            },
-            { label: "Delete…", icon: <Trash2 className="h-4 w-4" />, onSelect: props.onDelete, danger: true },
-          ]}
-        />
+        {!props.readOnly && (
+          <Menu
+            label={`${list.name} list actions`}
+            items={[
+              { label: "Rename", icon: <Pencil className="h-4 w-4" />, onSelect: () => props.onRenaming(true) },
+              {
+                label: "Move left",
+                icon: <ArrowLeft className="h-4 w-4" />,
+                onSelect: () => props.onMove("left"),
+                disabled: !props.canMoveLeft,
+              },
+              {
+                label: "Move right",
+                icon: <ArrowRight className="h-4 w-4" />,
+                onSelect: () => props.onMove("right"),
+                disabled: !props.canMoveRight,
+              },
+              { label: "Delete…", icon: <Trash2 className="h-4 w-4" />, onSelect: props.onDelete, danger: true },
+            ]}
+          />
+        )}
       </header>
 
       <div data-cards className="flex min-h-1 flex-col gap-2 overflow-y-auto px-2 pt-1 pb-1">
         {tiles}
       </div>
 
-      <div className="p-2">
+      <div className={props.readOnly ? "hidden" : "p-2"}>
         {props.adding ? (
           <AddCard onAdd={props.onAdd} onClose={() => props.onAdding(false)} />
         ) : (
