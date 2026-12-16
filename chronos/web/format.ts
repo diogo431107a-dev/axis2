@@ -2,7 +2,7 @@
 // YYYY-MM-DD, HH:MM on a 24-hour clock, weeks as 2026-W42, days of the week as W42-2 Tue. Never toLocaleString: it follows the
 // browser's language.
 import { addDays, isoWeek, weekdayIndex, weekdayName } from "../shared/dates.ts";
-import type { CalEvent } from "../shared/protocol.ts";
+import type { CalEvent, Person } from "../shared/protocol.ts";
 import { daysTouched, fixedZone, msOf, toWall, zoneOffset } from "../shared/zones.ts";
 
 /**
@@ -57,3 +57,9 @@ export function stamp(iso: string, zone: string): string {
 }
 
 export const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** Someone as Heimdall names them now: "Freya Njord (freya)", or "freya" when the name is the username. */
+export function who(person: Person | null | undefined): string {
+  if (!person) return "someone who no longer has an account";
+  return person.name && person.name !== person.username ? `${person.name} (${person.username})` : person.username;
+}

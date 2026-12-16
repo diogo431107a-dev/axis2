@@ -1,7 +1,14 @@
 import express, { type ErrorRequestHandler } from "express";
-import { heimdallAuth, watchDeletedUsers } from "@axis2/heimdall-client/server";
+import { findUser, heimdallAuth, userNames, watchDeletedUsers } from "@axis2/heimdall-client/server";
 import { dataRoutes } from "@axis2/data-exchange/server";
-import { USER_HEADER, type ApiError } from "../shared/protocol.ts";
+import {
+  USER_HEADER,
+  type ApiError,
+  type Calendar,
+  type Person,
+  type Share,
+  type ShareResult,
+} from "../shared/protocol.ts";
 import { DB_FILE, openDatabase } from "./db.ts";
 import { createDataExchange } from "./data.ts";
 import { StoreError, createStore } from "./store.ts";
@@ -57,8 +64,43 @@ const owner = (req: express.Request) => auth.user(req).id;
 // The signed-in user: name, plan and where to manage their account.
 app.get("/api/me", auth.me);
 
-app.get("/api/calendars", (req, res) => {
-  res.json(store.calendars(owner(req)));
+/**
+ * The current names of these Heimdall ids. When Heimdall can't be asked, nobody's names: the
+ * page then says "someone" rather than failing to show the calendars.
+ */
+async function people(ids: Iterable<string>): Promise<Map<string, Person>> {
+  try {
+    return await userNames(ids);
+  } catch (err) {
+    console.error("Could not ask Heimdall for names:", err instanceof Error ? err.message : err);
+    return new Map();
+  }
+}
+
+/** Shares with the current names of the people in them. */
+async function named(shares: Share[]): Promise<Share[]> {
+  const names = await people(shares.map((s) => s.username));
+  return shares.map((s) => ({ ...s, person: names.get(s.username) ?? null }));
+}
+
+/** Calendars with the names of their owners (when shared with the user) and of the people they're shared with. */
+async function withNames(user: string, calendars: Calendar[]): Promise<Calendar[]> {
+  const ids = new Set<string>();
+  for (const c of calendars) {
+    if (c.owner !== user) ids.add(c.owner);
+    for (const s of c.shares ?? []) ids.add(s.username);
+  }
+  if (ids.size === 0) return calendars;
+  const names = await people(ids);
+  return calendars.map((c) => ({
+    ...c,
+    ...(c.owner !== user && { ownerPerson: names.get(c.owner) ?? null }),
+    ...(c.shares && { shares: c.shares.map((s) => ({ ...s, person: names.get(s.username) ?? null })) }),
+  }));
+}
+
+app.get("/api/calendars", async (req, res) => {
+  res.json(await withNames(owner(req), store.calendars(owner(req))));
 });
 app.post("/api/calendars", (req, res) => {
   res.status(201).json(store.createCalendar(owner(req), req.body));
@@ -73,8 +115,43 @@ app.delete("/api/calendars/:id", (req, res) => {
 app.get("/api/calendars/:id/events", (req, res) => {
   res.json(store.calendarEvents(owner(req), req.params.id));
 });
-// Sharing is off in Axis 2 for now: Heimdall gives modules no list of users to share with. The
-// store still knows how (setShares, removeShare), so calendars are each their owner's alone.
+// Sharing. The owner names someone by their exact username or email address; Heimdall says who
+// that is (never a search), and the calendar keeps their id.
+app.get("/api/calendars/:id/shares", async (req, res) => {
+  res.json(await named(store.shares(owner(req), req.params.id)));
+});
+app.post("/api/calendars/:id/shares", async (req, res) => {
+  const body = (req.body ?? {}) as { q?: unknown; permission?: unknown };
+  const q = typeof body.q === "string" ? body.q.trim() : "";
+  if (!q || q.length > 320) {
+    return void res.status(400).json({ error: "Type a username or an email address", code: "invalid" });
+  }
+  store.shares(owner(req), req.params.id); // only the owner gets as far as asking Heimdall
+  let person;
+  try {
+    person = await findUser(q, "chronos");
+  } catch (err) {
+    console.error("Could not ask Heimdall who to share with:", err instanceof Error ? err.message : err);
+    return void res.status(503).json({ error: "Heimdall can't be asked right now. Try again in a moment." });
+  }
+  if (!person) return void res.status(404).json({ error: "No user by that name or address.", code: "not-found" });
+  const shares = store.putShare(owner(req), req.params.id, person.id, body.permission);
+  res.json({ shares: await named(shares), added: person } satisfies ShareResult);
+});
+app.put("/api/calendars/:id/shares/:person", async (req, res) => {
+  const body = (req.body ?? {}) as { permission?: unknown };
+  const id = req.params.id;
+  if (!store.shares(owner(req), id).some((s) => s.username === req.params.person)) {
+    return void res.status(404).json({ error: "The calendar isn't shared with them", code: "not-found" });
+  }
+  res.json(await named(store.putShare(owner(req), id, req.params.person, body.permission)));
+});
+// "me" takes a calendar shared with the user off their list.
+app.delete("/api/calendars/:id/shares/:person", (req, res) => {
+  const person = req.params.person === "me" ? owner(req) : req.params.person;
+  store.removeShare(owner(req), req.params.id, person);
+  res.status(204).end();
+});
 
 app.get("/api/events", (req, res) => {
   res.json(store.events(owner(req), req.query));

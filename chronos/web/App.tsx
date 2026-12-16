@@ -26,6 +26,7 @@ import { AgendaView } from "./agenda/AgendaView.tsx";
 import { ApiFailure, api, describeError, query, setPageUser } from "./api.ts";
 import { YourDataDialog } from "./dialogs/YourDataDialog.tsx";
 import { CalendarDialog } from "./dialogs/CalendarDialog.tsx";
+import { ShareDialog } from "./dialogs/ShareDialog.tsx";
 import { DayDialog } from "./dialogs/DayDialog.tsx";
 import { ImportDialog } from "./dialogs/ImportDialog.tsx";
 import { SettingsDialog } from "./dialogs/SettingsDialog.tsx";
@@ -40,6 +41,7 @@ import { iconButton } from "./ui/buttons.ts";
 
 type DialogState =
   | { kind: "calendar"; calendar?: Calendar }
+  | { kind: "share"; calendar: Calendar }
   | { kind: "import"; into?: Calendar; /** opened from Your data, which closing it goes back to */ back?: boolean }
   | { kind: "settings" }
   | { kind: "data" }
@@ -293,6 +295,14 @@ export default function App() {
     return true;
   }
 
+  async function leaveCalendar(c: Calendar): Promise<boolean> {
+    const done = await attempt(() => api(`/api/calendars/${c.id}/shares/me`, { method: "DELETE" }));
+    if (done === null) return false;
+    await reloadCalendars().catch(handleError);
+    setNotice({ text: `${c.name} is off your list.`, tone: "info" });
+    return true;
+  }
+
   async function exportCalendar(c: Calendar) {
     const events = await attempt(() => api<CalEvent[]>(`/api/calendars/${c.id}/events`));
     if (!events) return;
@@ -530,6 +540,15 @@ export default function App() {
           onDelete={dialog.calendar ? () => deleteCalendar(dialog.calendar!) : undefined}
           onExport={dialog.calendar ? () => void exportCalendar(dialog.calendar!) : undefined}
           onImport={dialog.calendar ? () => setDialog({ kind: "import", into: dialog.calendar }) : undefined}
+          onShare={dialog.calendar ? () => setDialog({ kind: "share", calendar: dialog.calendar! }) : undefined}
+          onLeave={dialog.calendar ? () => leaveCalendar(dialog.calendar!) : undefined}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === "share" && (
+        <ShareDialog
+          calendar={dialog.calendar}
+          onChanged={() => void reloadCalendars().catch(handleError)}
           onClose={() => setDialog(null)}
         />
       )}

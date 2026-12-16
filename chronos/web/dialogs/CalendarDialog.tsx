@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Download, LogOut, Share2, Trash2, Upload } from "lucide-react";
 import { COLORS, LIMITS, type Calendar, type CalendarFields, type Color } from "../../shared/protocol.ts";
 import { CAL_COLORS } from "../colors.ts";
-import { count, stamp } from "../format.ts";
+import { count, stamp, who } from "../format.ts";
 import { Dialog } from "../ui/Dialog.tsx";
 import { closeDialog } from "../ui/closeDialog.ts";
 import { dangerButton, label, primaryButton, secondaryButton, textInput } from "../ui/buttons.ts";
@@ -68,8 +68,9 @@ export function CalendarDialog(props: CalendarDialogProps) {
           />
           {calendar && !owned && (
             <p className="mt-1 text-xs text-stone-500">
-              Shared by {calendar.owner} · {calendar.role === "editor" ? "you can edit its events" : "read only"}. The
-              colour and whether it's shown are yours.
+              Shared by {who(calendar.ownerPerson)} ·{" "}
+              {calendar.role === "editor" ? "you can edit its events" : "read only"}. The colour and whether it's shown
+              are yours.
             </p>
           )}
         </div>
@@ -112,7 +113,7 @@ export function CalendarDialog(props: CalendarDialogProps) {
                   onClick={onShare}
                   title={
                     calendar.shares?.length
-                      ? `Shared with ${calendar.shares.map((s) => s.username).join(", ")}`
+                      ? `Shared with ${calendar.shares.map((s) => who(s.person)).join(", ")}`
                       : undefined
                   }
                 >
@@ -145,7 +146,7 @@ export function CalendarDialog(props: CalendarDialogProps) {
               type="button"
               className={dangerButton}
               disabled={busy}
-              title={`Stops sharing it with you; ${calendar.owner} can share it again`}
+              title={`Stops sharing it with you; ${who(calendar.ownerPerson)} can share it again`}
               onClick={async (e) => {
                 const button = e.currentTarget;
                 setBusy(true);

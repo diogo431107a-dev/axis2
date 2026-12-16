@@ -2,7 +2,7 @@
 
 A calendar. Each user has any number of calendars (Personal, Harvest, Moon phases, Formula 1…), each with a colour, which can be shown or hidden; events are made here or imported from iCalendar (`.ics`) files. Chronos has no login of its own: it uses the sessions of [Heimdall](../heimdall/README.md), and whoever is signed in there sees their own calendars and nobody else's. It is in the **Free** plan, so everyone who registers has it.
 
-Chronos began in Axis 1 (0.0.9). It came to Axis 2 without its sharing and started with no calendars: Axis 1 and Axis 2 accounts are separate.
+Chronos began in Axis 1 (0.0.9). It came to Axis 2 with no calendars (Axis 1 and Axis 2 accounts are separate) and got its sharing back later.
 
 | Layer    | Technology                                                                        |
 | -------- | --------------------------------------------------------------------------------- |
@@ -20,7 +20,7 @@ shared/
 server/
   index.ts           routes, /healthz, deleted users' calendars, graceful shutdown
   db.ts              SQLite schema and migrations (PRAGMA user_version)
-  store.ts           the only place calendars and events are read and written, and who may; import, sharing (off)
+  store.ts           the only place calendars and events are read and written, and who may; import, sharing
 web/
   month/             the month view and how a week is laid out
   agenda/            the days from today on, with their events
@@ -78,7 +78,14 @@ The sidebar has **New event**, a small month (click a day to go to its month), *
 
 ## Sharing
 
-Sharing is off in Axis 2 for now: every calendar is its owner's alone. In Axis 1 an owner could share a calendar with other users, to read or to edit, and the store still knows how (`setShares` in `server/store.ts`), but no route reaches it: Heimdall gives modules no list of users to choose from.
+A calendar's owner shares it from its pencil → **Share**, with up to 50 people, each **Read only** or **Read & write**. A single event can't be shared on its own.
+
+- **Who:** you type the person's exact username or email address. Chronos asks Heimdall for that one account (`findUser`); there is no list or search of the people who have accounts, and a part of a name finds nobody. Chronos keeps their id, and asks Heimdall for their current name when it shows them (`userNames`, kept five minutes).
+- **At once:** the calendar appears in their sidebar under **Shared with me**, with their own colour and their own choice of whether it is shown. There is nothing to accept.
+- **Plans:** someone whose plan doesn't include Chronos can be added. The dialog says so, and they see the calendar once their plan includes it.
+- **Read & write** lets them add, change and delete the calendar's events, import an `.ics` into it, and move events into and out of it. The events stay the owner's, and an event moved to someone else's calendar becomes theirs. Renaming, deleting and sharing the calendar are the owner's alone.
+- **Leaving:** someone a calendar is shared with can take it off their list (its pencil → **Remove from my list**). The owner can share it again.
+- **Your data** holds only your own calendars, without the people they are shared with. An import that deletes a calendar ends its shares too. A user deleted in Heimdall drops out of every share within the hour.
 
 ## Plans and users
 
@@ -103,25 +110,29 @@ The database is created at `data/chronos.db` on first run. If `STATE_DIRECTORY` 
 
 Every endpoint but `/healthz` requires a Heimdall session on a plan that includes Chronos (`401 { error, loginUrl }` otherwise). Writes must be `application/json` and come from Chronos's own origin (`403` otherwise). Responses are never cached. Errors are `{ error, code? }`.
 
-| Method | Path                      | Description                                                                                                                      |
-| ------ | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | /api/me                   | The signed-in user: `{ id, username, name, tier, tierLabel, accountUrl }`                                                        |
-| GET    | /api/calendars            | Your calendars, with how many events each has, its owner and your `role` (always `owner` while sharing is off)                   |
-| POST   | /api/calendars            | `{ name, color?, visible? }` → the new calendar (`409 exists` if the name is taken, ignoring case)                               |
-| PATCH  | /api/calendars/:id        | `{ name?, color?, visible? }`                                                                                                    |
-| DELETE | /api/calendars/:id        | Delete a calendar and its events (owner only)                                                                                    |
-| GET    | /api/calendars/:id/events | Every event of a calendar (for .ics export)                                                                                      |
-| GET    | /api/events?from&to       | The events on the days `from` up to, not including, `to` (`YYYY-MM-DD`, at most 800 days), the days as they are in the home zone |
-| POST   | /api/events               | An event's fields → `{ id, rev, updatedAt }`                                                                                     |
-| GET    | /api/events/:id           | One event                                                                                                                        |
-| PUT    | /api/events/:id           | Its fields and the `rev` it was edited from → `{ id, rev, updatedAt }`; `409 conflict` with the current `event` if `rev` is old  |
-| DELETE | /api/events/:id           | Delete an event                                                                                                                  |
-| GET    | /api/settings             | `{ homeZone, defaultCalendarId, defaultDuration }`                                                                               |
-| PUT    | /api/settings             | The same                                                                                                                         |
-| POST   | /api/import               | `{ calendarId \| newCalendar, sourceName, removeMissing, events }` → `{ calendarId, added, updated, unchanged, removed }`        |
-| GET    | /api/data                 | Your data: your calendars, their events and your settings, as one JSON file                                                      |
-| PUT    | /api/data                 | Replace them with such a file (`?preview=1`: only count)                                                                         |
-| GET    | /healthz                  | `ok` while the service runs (not served through Caddy)                                                                           |
+| Method | Path                              | Description                                                                                                                                                         |
+| ------ | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | /api/me                           | The signed-in user: `{ id, username, name, tier, tierLabel, accountUrl }`                                                                                           |
+| GET    | /api/calendars                    | Your calendars, with how many events each has, its owner (`ownerPerson`: their current names) and your `role`; to its owner, `shares`                               |
+| POST   | /api/calendars                    | `{ name, color?, visible? }` → the new calendar (`409 exists` if the name is taken, ignoring case)                                                                  |
+| PATCH  | /api/calendars/:id                | `{ name?, color?, visible? }`                                                                                                                                       |
+| DELETE | /api/calendars/:id                | Delete a calendar and its events (owner only)                                                                                                                       |
+| GET    | /api/calendars/:id/events         | Every event of a calendar (for .ics export)                                                                                                                         |
+| GET    | /api/calendars/:id/shares         | Who the calendar is shared with: `[{ username: <Heimdall id>, permission, person }]` (owner only)                                                                   |
+| POST   | /api/calendars/:id/shares         | `{ q, permission }`: share with the account whose username or email is exactly `q` → `{ shares, added: { id, username, name, allowed } }`; `404` when there is none |
+| PUT    | /api/calendars/:id/shares/:person | `{ permission }` for someone it is already shared with                                                                                                              |
+| DELETE | /api/calendars/:id/shares/:person | Stop sharing with them (owner); `me` takes it off your own list                                                                                                     |
+| GET    | /api/events?from&to               | The events on the days `from` up to, not including, `to` (`YYYY-MM-DD`, at most 800 days), the days as they are in the home zone                                    |
+| POST   | /api/events                       | An event's fields → `{ id, rev, updatedAt }`                                                                                                                        |
+| GET    | /api/events/:id                   | One event                                                                                                                                                           |
+| PUT    | /api/events/:id                   | Its fields and the `rev` it was edited from → `{ id, rev, updatedAt }`; `409 conflict` with the current `event` if `rev` is old                                     |
+| DELETE | /api/events/:id                   | Delete an event                                                                                                                                                     |
+| GET    | /api/settings                     | `{ homeZone, defaultCalendarId, defaultDuration }`                                                                                                                  |
+| PUT    | /api/settings                     | The same                                                                                                                                                            |
+| POST   | /api/import                       | `{ calendarId \| newCalendar, sourceName, removeMissing, events }` → `{ calendarId, added, updated, unchanged, removed }`                                           |
+| GET    | /api/data                         | Your data: your calendars, their events and your settings, as one JSON file                                                                                         |
+| PUT    | /api/data                         | Replace them with such a file (`?preview=1`: only count)                                                                                                            |
+| GET    | /healthz                          | `ok` while the service runs (not served through Caddy)                                                                                                              |
 
 An event's `start` and `end` are instants in UTC (`2026-11-08T17:00:00Z`), or dates when `allDay` is true, the end then being the day after the last (as in iCalendar). Links must be `http://` or `https://` (an address without a scheme gets `https://`). Revisions come from one counter for the whole database. A change to a calendar you may only read, or to what only its owner may change, answers `403 forbidden`; a calendar or event you can't see answers `404`. The page sends `X-Chronos-User: <Heimdall id>` with every request; the API answers `409 other-user` if someone else is signed in. The types are in [`shared/protocol.ts`](shared/protocol.ts).
 
