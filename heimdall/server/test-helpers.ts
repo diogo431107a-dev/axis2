@@ -26,6 +26,8 @@ export class FakePayPal implements PayPal {
   readonly orders = new Map<string, OrderRequest & { approved: boolean; captured: boolean; takeCents?: number }>();
   /** PayPal can't be reached. */
   down = false;
+  /** How long a capture takes, in real milliseconds: lets two of them overlap. */
+  captureDelay = 0;
   private next = 1;
 
   async createOrder(o: OrderRequest): Promise<{ id: string; approveUrl: string }> {
@@ -44,12 +46,21 @@ export class FakePayPal implements PayPal {
   }
 
   async capture(orderId: string): Promise<CaptureResult> {
+    if (this.captureDelay > 0) await new Promise((resolve) => setTimeout(resolve, this.captureDelay));
     if (this.down) throw new Error("PayPal is down");
     const o = this.orders.get(orderId);
     if (!o) return { state: "failed", reason: "RESOURCE_NOT_FOUND" };
     if (!o.approved) return { state: "waiting", for: "approval" };
     o.captured = true;
     return { state: "completed", cents: o.takeCents ?? o.cents, currency: o.currency };
+  }
+
+  async order(orderId: string): Promise<CaptureResult> {
+    if (this.down) throw new Error("PayPal is down");
+    const o = this.orders.get(orderId);
+    if (!o) return { state: "failed", reason: "RESOURCE_NOT_FOUND" };
+    if (o.captured) return { state: "completed", cents: o.takeCents ?? o.cents, currency: o.currency };
+    return { state: "waiting", for: "approval" };
   }
 }
 

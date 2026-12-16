@@ -867,8 +867,10 @@ export function createApp(cfg: AppConfig) {
     // Signed out meanwhile, or another account: the payment still counts for whoever made it.
     if (cur?.user.id !== payment.userId) return redirect(ctx.res, "/?next=/draupnir");
     const months = payment.months.map(monthName).join(" and ");
-    const messages: Record<Payment["status"], string> = {
+    const messages: Record<Settled, string> = {
       captured: `Thank you! ${TIER_LABELS[payment.tier]} is paid for ${months}.`,
+      paid: `!${TIER_LABELS[payment.tier]} was already paid for ${months}, by another payment, so this one wasn't taken. Nothing was charged for it.`,
+      repriced: `!Another payment went through for ${months} since this one was started, so this one wasn't taken and nothing was charged for it. Check the new price and pay again.`,
       pending: "PayPal is still working on your payment. It shows here as paid once it goes through.",
       expired: "!The payment wasn't finished. Nothing was charged.",
       failed: `!The payment didn't go through. If PayPal charged you anyway, write to ${cfg.supportEmail}.`,
@@ -878,12 +880,63 @@ export function createApp(cfg: AppConfig) {
   }
 
   /**
-   * Asks PayPal to capture a pending payment and records what happened. Safe to repeat and to run
-   * twice at once: PayPal answers a repeated capture the same way, and a payment counts only once.
+   * What became of a payment. Besides its status: "paid" and "repriced" when it wasn't taken because
+   * another payment for its months went through first (its months were paid, or now cost another amount).
    */
-  async function settle(payment: Payment): Promise<Payment["status"]> {
+  type Settled = Payment["status"] | "paid" | "repriced";
+
+  /** Each user's payments are settled one at a time, so two can't both be taken for the same months. */
+  const settlingFor = new Map<string, Promise<unknown>>();
+
+  /**
+   * Asks PayPal to capture a pending payment and records what happened. Safe to repeat and to run
+   * twice at once: PayPal answers a repeated capture the same way, a payment counts only once, and a
+   * user's payments wait for each other.
+   */
+  function settle(payment: Payment): Promise<Settled> {
+    const userId = payment.userId;
+    const run = (settlingFor.get(userId) ?? Promise.resolve()).then(() =>
+      settleNow(billing.byId(payment.id) ?? payment),
+    );
+    const done = run.catch(() => undefined);
+    settlingFor.set(userId, done);
+    void done.then(() => {
+      if (settlingFor.get(userId) === done) settlingFor.delete(userId);
+    });
+    return run;
+  }
+
+  async function settleNow(payment: Payment): Promise<Settled> {
     if (payment.status !== "pending" || !payment.paypalOrderId || !paypal) return payment.status;
     const who = users.byId(payment.userId)?.username ?? payment.userId;
+    // Another payment for these months went through since this one was started (a second tab): taking
+    // this one would charge twice. PayPal takes nothing until it is captured, so it is left uncaptured,
+    // unless an earlier try did capture it and PayPal's answer was lost: then it is recorded, for a refund.
+    const owed = billing.stillOwed(payment);
+    if (owed !== payment.cents) {
+      let standing;
+      try {
+        standing = await paypal.order(payment.paypalOrderId);
+      } catch (err) {
+        console.error(`Could not ask PayPal about ${who}'s payment:`, err instanceof Error ? err.message : err);
+        return "pending";
+      }
+      if (standing.state === "waiting" && standing.for === "clearing") return "pending";
+      if (standing.state === "completed") {
+        if (billing.record(payment.id)) {
+          const detail = `${money(payment.cents, payment.currency)} for ${TIER_LABELS[payment.tier]}, ${payment.months.join(" ")}, after another payment for those months; order ${payment.paypalOrderId}. Refund it in PayPal.`;
+          audit(who, "paid twice", who, detail);
+          console.error(`${who} paid twice: ${detail}`);
+        }
+        return "captured";
+      }
+      if (billing.end(payment.id, "expired")) {
+        const detail = `${TIER_LABELS[payment.tier]}, ${payment.months.join(" ")}, ${money(payment.cents, payment.currency)}; another payment came first; order ${payment.paypalOrderId}`;
+        audit(who, "payment not taken", who, detail);
+        console.log(`Payment of ${who} not taken: ${detail}`);
+      }
+      return owed === 0 ? "paid" : "repriced";
+    }
     let result;
     try {
       result = await paypal.capture(payment.paypalOrderId, payment.id);

@@ -212,6 +212,154 @@ describe("Draupnir", () => {
     assert.equal(await studio(b), 200);
   });
 
+  test("moving up mid-month costs only the difference; the next months are the new tier in full", async () => {
+    t.setTime(sp(2026, 12, 3));
+    const id = await t.makeUser("upa", PASSWORD);
+    let b = await signedIn("upa");
+    await pay(b, "1");
+
+    t.setTime(sp(2026, 12, 15));
+    b = await signedIn("upa");
+    let page = (await b.get("/draupnir")).text;
+    assert.match(page, /2026-12: R\$\s30,00 \(the difference from Tier 1\)/);
+    assert.match(page, /Pay R\$\s30,00 with PayPal/); // Tier 2
+    assert.match(page, /Pay R\$\s60,00 with PayPal/); // Tier 3
+    await pay(b, "2");
+    assert.equal(t.app.billing.tierFor(id, "2026-12"), "2");
+    assert.equal(await studio(b), 200);
+
+    // In January's first days Tier 2 still holds, and January costs Tier 2's full price (or Tier 1's, to move down).
+    t.setTime(sp(2027, 1, 3));
+    b = await signedIn("upa");
+    assert.equal(await studio(b), 200);
+    page = (await b.get("/draupnir")).text;
+    assert.match(page, /name="tier" value="1" \/>\s*<input type="hidden" name="cents" value="3000"/);
+    assert.match(page, /name="tier" value="2" \/>\s*<input type="hidden" name="cents" value="6000"/);
+    await pay(b, "2");
+
+    // Paid ahead at Tier 2 and then moving up: the difference for January only.
+    t.setTime(sp(2027, 1, 10));
+    b = await signedIn("upa");
+    assert.match(
+      (await b.get("/draupnir")).text,
+      /name="tier" value="3" \/>\s*<input type="hidden" name="cents" value="3000"/,
+    );
+    assert.deepEqual(
+      t.app.billing.history(id).map((p) => [p.tier, p.months.join(" "), p.cents]),
+      [
+        ["2", "2027-01", 6000],
+        ["2", "2026-12", 3000],
+        ["1", "2026-12", 3000],
+      ],
+    );
+  });
+
+  test("moving up after the 20th: this month's difference, and the next month in full", async () => {
+    t.setTime(sp(2026, 12, 3));
+    await t.makeUser("upb", PASSWORD, "free", undefined, "US", "USD");
+    let b = await signedIn("upb");
+    await pay(b, "1");
+    t.setTime(sp(2026, 12, 22));
+    b = await signedIn("upb");
+    const page = (await b.get("/draupnir")).text;
+    assert.match(page, /2026-12: US\$5\.00 \(the difference from Tier 1\)/);
+    assert.match(page, /2027-01: US\$10\.00\s*<\/li>/);
+    assert.match(page, /Pay US\$15\.00 with PayPal/);
+  });
+
+  test("a plan an admin gave wasn't paid for, so moving up from it costs the full price", async () => {
+    t.setTime(sp(2026, 12, 10));
+    await t.makeUser("upc", PASSWORD, "1");
+    const b = await signedIn("upc");
+    assert.match(
+      (await b.get("/draupnir")).text,
+      /name="tier" value="2" \/>\s*<input type="hidden" name="cents" value="6000"/,
+    );
+  });
+
+  test("two tabs: a second payment for months already paid is never taken", async () => {
+    t.setTime(sp(2026, 12, 3));
+    const id = await t.makeUser("upd", PASSWORD);
+    let b = await signedIn("upd");
+    await pay(b, "1");
+    t.setTime(sp(2026, 12, 15));
+    b = await signedIn("upd");
+
+    // The same move up, started twice and approved twice, coming back one after the other.
+    const first = await startPaying(b, "2");
+    const second = await startPaying(b, "2");
+    t.paypal!.approve(first);
+    t.paypal!.approve(second);
+    await b.get(`/draupnir/return?token=${first}`);
+    await b.get(`/draupnir/return?token=${second}`);
+    assert.match(
+      (await b.get("/draupnir")).text,
+      /Tier 2 was already paid for 2026-12, by another payment, so this one wasn(&#39;|')t taken\. Nothing was charged for it\./,
+    );
+    assert.equal(t.paypal!.orders.get(second)!.captured, false);
+
+    // Both coming back at the same moment: still only one is taken.
+    const tier3a = await startPaying(b, "3");
+    const tier3b = await startPaying(b, "3");
+    t.paypal!.approve(tier3a);
+    t.paypal!.approve(tier3b);
+    t.paypal!.captureDelay = 50;
+    try {
+      await Promise.all([b.get(`/draupnir/return?token=${tier3a}`), b.get(`/draupnir/return?token=${tier3b}`)]);
+    } finally {
+      t.paypal!.captureDelay = 0;
+    }
+    assert.equal([tier3a, tier3b].filter((o) => t.paypal!.orders.get(o)!.captured).length, 1);
+
+    const captured = t.app.billing
+      .history(id)
+      .filter((p) => p.status === "captured")
+      .map((p) => p.cents);
+    assert.deepEqual(captured, [3000, 3000, 3000]); // Tier 1, then the difference to Tier 2, then to Tier 3
+    assert.equal(t.app.billing.tierFor(id, "2026-12"), "3");
+    const notTaken = t.db
+      .prepare("SELECT COUNT(*) AS n FROM audit WHERE action = 'payment not taken' AND actor = 'upd'")
+      .get() as { n: number };
+    assert.equal(notTaken.n, 2);
+  });
+
+  test("two tabs, two plans: the bigger move up isn't taken at its old price after the smaller one", async () => {
+    t.setTime(sp(2026, 12, 10));
+    const id = await t.makeUser("upe", PASSWORD);
+    let b = await signedIn("upe");
+    await pay(b, "1");
+    b = await signedIn("upe");
+    const toThree = await startPaying(b, "3"); // R$ 60
+    const toTwo = await startPaying(b, "2"); // R$ 30
+    t.paypal!.approve(toThree);
+    t.paypal!.approve(toTwo);
+    await b.get(`/draupnir/return?token=${toTwo}`);
+    await b.get(`/draupnir/return?token=${toThree}`);
+    const page = (await b.get("/draupnir")).text;
+    assert.match(page, /Another payment went through for 2026-12 since this one was started/);
+    assert.match(page, /name="tier" value="3" \/>\s*<input type="hidden" name="cents" value="3000"/);
+    assert.equal(t.paypal!.orders.get(toThree)!.captured, false);
+    assert.equal(t.app.billing.tierFor(id, "2026-12"), "2");
+  });
+
+  test("a payment PayPal took before its answer was lost still counts, and is flagged for a refund", async () => {
+    t.setTime(sp(2026, 12, 10));
+    const id = await t.makeUser("upf", PASSWORD);
+    const b = await signedIn("upf");
+    const lost = await startPaying(b, "1");
+    const other = await startPaying(b, "1");
+    t.paypal!.approve(lost);
+    t.paypal!.approve(other);
+    t.paypal!.orders.get(lost)!.captured = true; // PayPal took it, Heimdall never heard
+    await b.get(`/draupnir/return?token=${other}`);
+    await t.app.settlePending();
+    assert.equal(t.app.billing.history(id).filter((p) => p.status === "captured").length, 2);
+    const flagged = t.db.prepare("SELECT detail FROM audit WHERE action = 'paid twice' AND actor = 'upf'").get() as {
+      detail: string;
+    };
+    assert.match(flagged.detail, /Refund it in PayPal/);
+  });
+
   test("admins have nothing to pay", async () => {
     t.setTime(sp(2026, 12, 10));
     await t.makeUser("yara", PASSWORD, "admin");
