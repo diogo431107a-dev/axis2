@@ -5,6 +5,7 @@ import {
   COLORS,
   DEFAULT_SETTINGS,
   LIMITS,
+  NOTIFY_BEFORE,
   type CalEvent,
   type Calendar,
   type Color,
@@ -195,10 +196,20 @@ export function settingsValue(input: unknown): Settings {
   if (!Number.isInteger(defaultDuration) || (defaultDuration as number) < 5 || (defaultDuration as number) > 24 * 60) {
     invalid("The default duration must be 5 to 1440 minutes");
   }
+  const notifyBefore = b.notifyBefore ?? DEFAULT_SETTINGS.notifyBefore;
+  if (!(NOTIFY_BEFORE as readonly unknown[]).includes(notifyBefore)) {
+    invalid(`Notifications come ${NOTIFY_BEFORE.join(", ")} minutes before an event`);
+  }
+  const allDayAt = b.allDayAt === undefined ? DEFAULT_SETTINGS.allDayAt : b.allDayAt;
+  if (allDayAt !== null && (typeof allDayAt !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(allDayAt))) {
+    invalid("The time for all-day events must be HH:MM, or null");
+  }
   return {
     homeZone: homeZone === "" ? "" : zoneName(homeZone as string)!,
     defaultCalendarId,
     defaultDuration: defaultDuration as number,
+    notifyBefore: notifyBefore as number,
+    allDayAt,
   };
 }
 
@@ -295,7 +306,9 @@ export function createStore(db: DatabaseSync) {
     ) GROUP BY owner ORDER BY owner`);
   // Calendars take their events and shares with them; then nothing stays shared with those users.
   const deleteDeleted = [
-    ...["calendars", "settings"].map((table) => db.prepare(`DELETE FROM ${table} WHERE ${DELETED_OWNER}`)),
+    ...["calendars", "settings", "push_subscriptions", "push_sent"].map((table) =>
+      db.prepare(`DELETE FROM ${table} WHERE ${DELETED_OWNER}`),
+    ),
     db.prepare("DELETE FROM calendar_shares WHERE username IN (SELECT value FROM json_each($ids))"),
   ];
   const selectDeletedSeq = db.prepare("SELECT value FROM meta WHERE key = 'deleted_seq'");
@@ -775,7 +788,7 @@ export function createStore(db: DatabaseSync) {
 
     /** Every calendar of the user's own with its events, and their settings. */
     /**
-     * Deletes for good everything (calendars, events, settings) of users deleted in Heimdall, stops
+     * Deletes for good everything (calendars, events, settings, push subscriptions) of users deleted in Heimdall, stops
      * sharing calendars with them, and remembers `seq`, in one transaction. The only place Chronos
      * deletes a user's data. Returns how many events each had.
      */

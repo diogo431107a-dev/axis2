@@ -1,5 +1,10 @@
 # Chronos changelog
 
+## Unreleased
+
+- **Notifications.** Chronos can now notify you at the time of each event, even with no Chronos tab open. Turn it on in **Settings → Notifications → Notify me on this device**, on each computer or phone you want them on; the browser asks for permission first. Settings also chooses when: at the start or 5 to 60 minutes before, and for all-day events a time on their first day (08:00 unless you change it) or never. They come for the calendars you show, your own and those shared with you; hidden calendars stay quiet. **Send a test** checks that a device gets them, and the list of devices lets you remove one. A notification more than 15 minutes late (the server was down at the time) is skipped.
+- **iPhone and iPad:** notifications only come to Chronos added to the Home Screen (in Safari: Share → Add to Home Screen), and opened from there. Chronos now has the icon and settings that need.
+
 ## 0.0.10 — 2026-12-16
 
 - **Sharing is back.** A calendar's pencil → **Share** shares it with other people, each **Read only** or **Read & write**. Type their exact username or email address: Chronos can't list who has an account, so a part of a name finds nobody. It shows up in their sidebar under **Shared with me** right away, with nothing to accept. If their plan doesn't include Chronos yet, the dialog says so, and they see it once it does. Shared calendars show the owner's name, and whoever a calendar is shared with can take it off their list. Single events can't be shared on their own.

@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
-import type { Calendar, Settings } from "../../shared/protocol.ts";
+import { NOTIFY_BEFORE, type Calendar, type Settings } from "../../shared/protocol.ts";
 import { isZone } from "../../shared/zones.ts";
 import { offsetText } from "../format.ts";
 import { Dialog } from "../ui/Dialog.tsx";
 import { closeDialog } from "../ui/closeDialog.ts";
 import { label, primaryButton, secondaryButton, textInput } from "../ui/buttons.ts";
+import { NotificationsPart } from "./NotificationsPart.tsx";
 
 interface SettingsDialogProps {
   settings: Settings;
@@ -15,12 +16,15 @@ interface SettingsDialogProps {
 }
 
 const DURATIONS = [15, 30, 45, 60, 90, 120, 180];
+const ALL_DAY_AT = ["06:00", "07:00", "08:00", "09:00", "10:00", "12:00"];
 
-/** The home zone every time is shown in, where new events go, and how long they last. */
+/** The home zone every time is shown in, where new events go, how long they last, and notifications. */
 export function SettingsDialog({ settings, calendars, onSave, onClose }: SettingsDialogProps) {
   const [zone, setZone] = useState(settings.homeZone);
   const [calendarId, setCalendarId] = useState(settings.defaultCalendarId ?? "");
   const [duration, setDuration] = useState(settings.defaultDuration);
+  const [notifyBefore, setNotifyBefore] = useState(settings.notifyBefore);
+  const [allDayAt, setAllDayAt] = useState(settings.allDayAt);
   const [busy, setBusy] = useState(false);
   const zones = useMemo(() => Intl.supportedValuesOf("timeZone"), []);
   const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -38,6 +42,8 @@ export function SettingsDialog({ settings, calendars, onSave, onClose }: Setting
             homeZone: zone,
             defaultCalendarId: calendarId || null,
             defaultDuration: duration,
+            notifyBefore,
+            allDayAt,
           });
           setBusy(false);
           if (saved) closeDialog(form);
@@ -116,6 +122,54 @@ export function SettingsDialog({ settings, calendars, onSave, onClose }: Setting
             ))}
           </select>
         </div>
+
+        <section className="space-y-3 border-t border-gray-100 pt-4" aria-labelledby="settings-notifications">
+          <h3 id="settings-notifications" className="text-sm font-medium text-gray-700">
+            Notifications
+          </h3>
+          <NotificationsPart zone={settings.homeZone || "UTC"} />
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="settings-notify" className={label}>
+                Timed events
+              </label>
+              <select
+                id="settings-notify"
+                value={notifyBefore}
+                onChange={(e) => setNotifyBefore(Number(e.target.value))}
+                className={textInput}
+              >
+                {NOTIFY_BEFORE.map((m) => (
+                  <option key={m} value={m}>
+                    {m === 0 ? "At the start" : `${m} minutes before`}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="settings-all-day" className={label}>
+                All-day events
+              </label>
+              <select
+                id="settings-all-day"
+                value={allDayAt ?? ""}
+                onChange={(e) => setAllDayAt(e.target.value || null)}
+                className={textInput}
+              >
+                <option value="">Never</option>
+                {[...new Set([...ALL_DAY_AT, ...(allDayAt ? [allDayAt] : [])])].sort().map((t) => (
+                  <option key={t} value={t}>
+                    {`${t} on the first day`}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <p className="text-xs text-stone-400">
+            For the calendars you show, yours and those shared with you, on the home zone&apos;s clock. These two
+            choices apply to every device.
+          </p>
+        </section>
 
         <div className="flex justify-end gap-2 pt-2">
           <button type="button" className={secondaryButton} onClick={(e) => closeDialog(e.currentTarget)}>

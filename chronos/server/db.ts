@@ -79,6 +79,37 @@ const migrations: ((db: DatabaseSync) => void)[] = [
       CREATE INDEX events_calendar_start_date ON events (calendar_id, start_date);
     `);
   },
+  // v3: browser push notifications. Each device a user turned them on for is a subscription at its
+  // browser's push service; push_sent remembers what was sent, so nothing goes twice; push_keys holds
+  // Chronos's own VAPID key pair, made on first start.
+  (db) => {
+    db.exec(`
+      CREATE TABLE push_subscriptions (
+        id           TEXT PRIMARY KEY,
+        owner        TEXT NOT NULL,                   -- Heimdall's id for the user
+        endpoint     TEXT NOT NULL UNIQUE,            -- the push service's address for this device
+        p256dh       TEXT NOT NULL,                   -- the device's public key, base64url
+        auth         TEXT NOT NULL,                   -- its authentication secret, base64url
+        label        TEXT NOT NULL,                   -- "Chrome on Windows"
+        created_at   TEXT NOT NULL,
+        last_sent_at TEXT,
+        last_error   TEXT
+      );
+      CREATE INDEX push_subscriptions_owner ON push_subscriptions (owner);
+      CREATE TABLE push_sent (
+        owner    TEXT NOT NULL,
+        event_id TEXT NOT NULL,
+        at       TEXT NOT NULL,                       -- the instant it was due, YYYY-MM-DDTHH:MM:SSZ
+        sent_at  TEXT NOT NULL,
+        PRIMARY KEY (owner, event_id, at)
+      );
+      CREATE TABLE push_keys (
+        id          INTEGER PRIMARY KEY CHECK (id = 1),
+        public_key  TEXT NOT NULL,                    -- uncompressed P-256 point, base64url
+        private_key TEXT NOT NULL                     -- JWK
+      );
+    `);
+  },
 ];
 
 /** Opens (creating if needed) the database at `file`, or ":memory:", at the latest schema. */
