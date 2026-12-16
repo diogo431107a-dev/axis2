@@ -31,6 +31,20 @@ const migrations: ((db: DatabaseSync) => void)[] = [
       );
     `);
   },
+  // v2: sharing. The people a note is shared with, by Heimdall id, each to read it or also to
+  // change it. A share goes with its note.
+  (db) => {
+    db.exec(`
+      CREATE TABLE note_shares (
+        note_id    TEXT NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+        username   TEXT NOT NULL,  -- Heimdall's id for the person it's shared with
+        permission TEXT NOT NULL CHECK (permission IN ('read', 'write')),
+        created_at TEXT NOT NULL,
+        PRIMARY KEY (note_id, username)
+      );
+      CREATE INDEX note_shares_username ON note_shares (username);
+    `);
+  },
 ];
 
 /** Opens (creating if needed) the database at `file` and brings its schema up to date. */

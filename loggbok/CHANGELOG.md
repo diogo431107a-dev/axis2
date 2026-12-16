@@ -1,5 +1,9 @@
 # Loggbok changelog
 
+## Unreleased
+
+- **Sharing is back.** A saved note's **Share** button (next to **Update**) shares it with other people, each **Read only** or **Read & write**. Type their exact username or email address: Loggbok can't list who has an account, so a part of a name finds nobody. The note shows up in their list under **Shared with me** right away, with nothing to accept. If their plan doesn't include Loggbok yet, the dialog says so, and they see it once it does. Someone who can write changes the note like you do; if you both change it at once, the second save gets the same "changed somewhere else" choice as two tabs. Only you can delete or share your note, and the ✕ on a shared note takes it off the other person's list.
+
 ## 0.0.10 — 2026-12-15
 
 - **Dates the suite's way.** "Saved" times and the dates in the list read like `2026-12-15 14:30`: year-month-day and a 24-hour clock, whatever language your browser is set to.
