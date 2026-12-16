@@ -1,9 +1,9 @@
 // The file pane: starred bullets, the whole outline as a tree to unfold (SidebarTree), the bullets
-// shared with the user and those they share (none while sharing is off in Axis 2), and the tags inside the zoomed-in bullet with their
+// shared with the user (each with a ✕ to take it off their list) and those they share, and the tags inside the zoomed-in bullet with their
 // counts. Built from the whole tree, so it updates a moment after typing (useDeferredValue)
 // rather than on every key. Every bullet listed is also a place to drop dragged bullets.
 import { useCallback, useDeferredValue, useMemo, useRef, type ReactNode } from "react";
-import { Database, Hash, Star, Users } from "lucide-react";
+import { Database, Hash, Star, Users, X } from "lucide-react";
 import type { Node } from "../../shared/protocol.ts";
 import type { Store } from "../model/store.ts";
 import { tagCounts } from "../search/run.ts";
@@ -11,6 +11,7 @@ import { plainText } from "../text/plain.ts";
 import { useOutliner, useTreeVersion, useView } from "./hooks.ts";
 import { pathOf, zoomTo } from "./nav.ts";
 import { useRevealZoom } from "./sidebarFolds.ts";
+import { leaveShared } from "./share.ts";
 import { HomeRow, TreeRow } from "./SidebarTree.tsx";
 
 interface Overview {
@@ -38,7 +39,7 @@ function overview(store: Store): Overview {
   const shared = store.sharedRoots().filter((id) => store.get(id)?.deletedAt === null);
   walk(shared);
   const withMe = shared
-    .map((id) => ({ node: store.get(id)!, owner: store.sharedWithMe(id)?.owner ?? "" }))
+    .map((id) => ({ node: store.get(id)!, owner: store.nameOf(store.sharedWithMe(id)?.owner ?? "") }))
     .sort(
       (a, b) => a.owner.localeCompare(b.owner) || plainText(a.node.content).localeCompare(plainText(b.node.content)),
     );
@@ -129,6 +130,17 @@ export function Sidebar({ onPick }: { onPick?: () => void }) {
               onPick={pick}
               icon={<Users className="h-3.5 w-3.5 shrink-0 text-sky-600" />}
               detail={owner}
+              after={
+                <button
+                  type="button"
+                  title={`Remove from my list (${owner} can share it again)`}
+                  aria-label={`Remove ${plainText(node.content) || "Untitled"} from my list`}
+                  onClick={() => void leaveShared(o, node.id)}
+                  className="rounded p-0.5 text-gray-400 hover:bg-gray-200 hover:text-gray-700"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              }
             />
           ))}
         </Section>

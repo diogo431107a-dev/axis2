@@ -1,9 +1,19 @@
 import { randomUUID } from "node:crypto";
 import express from "express";
 import { dirname, join } from "node:path";
-import { heimdallAuth, watchDeletedUsers } from "@axis2/heimdall-client/server";
+import { findUser, heimdallAuth, userNames, watchDeletedUsers } from "@axis2/heimdall-client/server";
 import { createAttachmentArchives, dataRoutes } from "@axis2/data-exchange/server";
-import { IMAGE_TYPES, LIMITS, USER_HEADER, isUuid, type UploadedFile } from "../shared/protocol.ts";
+import {
+  IMAGE_TYPES,
+  LIMITS,
+  USER_HEADER,
+  isUuid,
+  type Person,
+  type Share,
+  type ShareResult,
+  type Shares,
+  type UploadedFile,
+} from "../shared/protocol.ts";
 import { createDataExchange } from "./data.ts";
 import { DB_FILE, openDatabase } from "./db.ts";
 import { createEvents } from "./events.ts";
@@ -209,17 +219,47 @@ app.use("/api", auth.sameOriginWrites, auth.requireUser, (req, res, next) => {
 // The signed-in user
 app.get("/api/me", auth.me);
 
+/**
+ * The current names of these Heimdall ids. When Heimdall can't be asked, nobody's names: the
+ * page then says "someone" rather than failing to load the tree.
+ */
+async function people(ids: Iterable<string>): Promise<Map<string, Person>> {
+  try {
+    return await userNames(ids);
+  } catch (err) {
+    console.error("Could not ask Heimdall for names:", err instanceof Error ? err.message : err);
+    return new Map();
+  }
+}
+
+/** The lists of shares with the names of everyone in them. */
+async function withPeople(shares: Shares): Promise<Shares> {
+  const ids = new Set<string>();
+  for (const b of shares.byMe) for (const s of b.shares) ids.add(s.username);
+  for (const s of shares.withMe) ids.add(s.owner);
+  if (ids.size === 0) return shares;
+  return { ...shares, people: Object.fromEntries(await people(ids)) };
+}
+
+/** Shares with the current names of the people in them. */
+async function named(shares: Share[]): Promise<Share[]> {
+  const names = await people(shares.map((s) => s.username));
+  return shares.map((s) => ({ ...s, person: names.get(s.username) ?? null }));
+}
+
 // The whole tree, as the page loads it
-app.get("/api/tree", (req, res) => {
-  res.json(tree.load(auth.user(req).id));
+app.get("/api/tree", async (req, res) => {
+  const loaded = tree.load(auth.user(req).id);
+  res.json({ ...loaded, shares: await withPeople(loaded.shares) });
 });
 
 // What changed after a revision the page already has
-app.get("/api/changes", (req, res) => {
+app.get("/api/changes", async (req, res) => {
   const since = Number(req.query.since);
   if (!Number.isSafeInteger(since) || since < 0)
     return void res.status(400).json({ error: "since must be a revision" });
-  res.json(tree.changesSince(auth.user(req).id, since));
+  const changes = tree.changesSince(auth.user(req).id, since);
+  res.json(changes.reset ? changes : { ...changes, shares: await withPeople(changes.shares) });
 });
 
 // A batch of changes, saved as one revision and announced to the user's other tabs
@@ -241,8 +281,74 @@ app.post("/api/ops", (req, res) => {
   }
 });
 
-// Sharing is switched off in Axis 2 for now: Heimdall gives modules no list of users to share
-// with. The tree still understands shared bullets (see tree.ts), but none can be made.
+// Sharing. The owner names someone by their exact username or email address; Heimdall says who
+// that is (never a search), and the share keeps their id. Every change reaches the pages of
+// whoever it concerns as a "rev" event.
+const announce = (notify: Set<string>) => {
+  const rev = tree.currentRev();
+  for (const u of notify) events.publish(u, { rev, clientId: "share" });
+};
+
+app.get("/api/nodes/:id/shares", async (req, res) => {
+  try {
+    res.json(await named(tree.shares(auth.user(req).id, req.params.id)));
+  } catch (err) {
+    if (err instanceof AccessError) return void res.status(err.status).json({ error: err.message });
+    throw err;
+  }
+});
+app.post("/api/nodes/:id/shares", async (req, res) => {
+  const { id: user } = auth.user(req);
+  const body = (req.body ?? {}) as { q?: unknown; permission?: unknown };
+  const q = typeof body.q === "string" ? body.q.trim() : "";
+  if (!q || q.length > 320) return void res.status(400).json({ error: "Type a username or an email address" });
+  try {
+    tree.shares(user, req.params.id); // only the owner gets as far as asking Heimdall
+    let person;
+    try {
+      person = await findUser(q, "yggdrasil");
+    } catch (err) {
+      console.error("Could not ask Heimdall who to share with:", err instanceof Error ? err.message : err);
+      return void res.status(503).json({ error: "Heimdall can't be asked right now. Try again in a moment." });
+    }
+    if (!person) return void res.status(404).json({ error: "No user by that name or address." });
+    const notify = new Set<string>();
+    const shares = tree.putShare(user, req.params.id, person.id, body.permission, notify);
+    announce(notify);
+    res.json({ shares: await named(shares), added: person } satisfies ShareResult);
+  } catch (err) {
+    if (err instanceof AccessError) return void res.status(err.status).json({ error: err.message });
+    throw err;
+  }
+});
+app.put("/api/nodes/:id/shares/:person", async (req, res) => {
+  const { id: user } = auth.user(req);
+  const { permission } = (req.body ?? {}) as { permission?: unknown };
+  try {
+    if (!tree.shares(user, req.params.id).some((s) => s.username === req.params.person))
+      return void res.status(404).json({ error: "The bullet isn't shared with them" });
+    const notify = new Set<string>();
+    const shares = tree.putShare(user, req.params.id, req.params.person, permission, notify);
+    announce(notify);
+    res.json(await named(shares));
+  } catch (err) {
+    if (err instanceof AccessError) return void res.status(err.status).json({ error: err.message });
+    throw err;
+  }
+});
+// "me" takes a bullet shared with the user off their list.
+app.delete("/api/nodes/:id/shares/:person", (req, res) => {
+  const { id: user } = auth.user(req);
+  try {
+    const notify = new Set<string>();
+    tree.removeShare(user, req.params.id, req.params.person === "me" ? user : req.params.person, notify);
+    announce(notify);
+    res.status(204).end();
+  } catch (err) {
+    if (err instanceof AccessError) return void res.status(err.status).json({ error: err.message });
+    throw err;
+  }
+});
 
 /** A file name for Content-Disposition (RFC 5987). */
 const headerName = (name: string) =>

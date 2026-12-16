@@ -74,15 +74,36 @@ export type Role = "owner" | "editor" | "viewer";
 
 /** Someone a bullet is shared with. */
 export interface Share {
-  /** Heimdall username. */
+  /** Heimdall's id for the person (the field keeps its Axis 1 name). */
   username: string;
   permission: Permission;
+  /** Their current names, added by the server in the share dialog; null when Heimdall doesn't know them. */
+  person?: Person | null;
+}
+
+/** Someone's username and display name as Heimdall has them now. */
+export interface Person {
+  username: string;
+  name: string;
+}
+
+/** POST /api/nodes/:id/shares: someone to share with, by exact username or email address. */
+export interface ShareRequest {
+  q: string;
+  permission: Permission;
+}
+
+/** What POST /api/nodes/:id/shares answers. */
+export interface ShareResult {
+  shares: Share[];
+  /** The person just added or changed, and whether their plan includes Yggdrasil. */
+  added: Person & { id: string; allowed: boolean };
 }
 
 /** A bullet someone else shares with the signed-in user. Everything under it comes with it. */
 export interface SharedWithMe {
   id: string;
-  /** Heimdall username of its owner. */
+  /** Heimdall's id for its owner. */
   owner: string;
   permission: Permission;
 }
@@ -94,6 +115,8 @@ export interface SharedWithMe {
 export interface Shares {
   byMe: { id: string; shares: Share[] }[];
   withMe: SharedWithMe[];
+  /** The current names of everyone in byMe and withMe, by Heimdall id, added by the server. */
+  people?: Record<string, Person>;
 }
 
 /** GET /api/tree: every node the user can see. */
@@ -132,6 +155,8 @@ export const LIMITS = {
   previewBytes: 1024 * 1024,
   /** Characters in an uploaded file's name. */
   fileNameChars: 255,
+  /** People one bullet can be shared with. */
+  sharesPerBullet: 50,
 } as const;
 
 /**

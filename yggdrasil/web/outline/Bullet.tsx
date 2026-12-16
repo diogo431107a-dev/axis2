@@ -32,7 +32,7 @@ export const Bullet = memo(function Bullet({ id, depth }: { id: string; depth: n
   const expanded = hasKids && (view.filter !== null || !node.collapsed);
   const completed = node.completedAt !== null;
   const shares = o.store.sharesOf(id);
-  const sharedWith = shares.length > 0 ? `Shared with ${shares.map((s) => s.username).join(", ")}` : "";
+  const sharedWith = shares.length > 0 ? `Shared with ${shares.map((s) => o.store.nameOf(s.username)).join(", ")}` : "";
 
   return (
     <div data-bullet={id} className="relative" style={{ paddingLeft: depth * INDENT }}>

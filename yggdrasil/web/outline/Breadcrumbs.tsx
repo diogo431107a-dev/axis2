@@ -45,7 +45,7 @@ export function Breadcrumbs() {
       {shared && (
         <>
           <span className="text-gray-300">/</span>
-          <span className="px-1 text-gray-400">Shared by {shared.owner}</span>
+          <span className="px-1 text-gray-400">Shared by {o.store.nameOf(shared.owner)}</span>
         </>
       )}
       {ancestors.map((a) => (

@@ -15,7 +15,7 @@ server/
   index.ts           routes, /healthz, removed users' trees, purge timer, graceful shutdown
   db.ts              SQLite schema and migrations (PRAGMA user_version)
   tree.ts            the only place nodes are read and written, so the one place that decides who may
-                     see or change them: load, changes, ops, sharing (off), purge, deleted users
+                     see or change them: load, changes, ops, sharing, purge, deleted users
   events.ts          server-sent events, one stream per open tab
   files.ts           uploaded files on disk: streaming them in, telling their type, sweeping leftovers
 web/
@@ -34,7 +34,7 @@ deploy/
 
 **Data.** Every bullet is a row in one `nodes` table: its owner (a Heimdall user id), its parent, a fractional `rank` among its siblings, its text (one line of inline markdown), a note, and completed, collapsed and starred flags. Siblings are ordered by `(rank, id)`. Ids are UUIDs made by the browser, so a new bullet exists the moment it is typed.
 
-**Changes are ops.** The page never sends whole documents. Each edit becomes one or more ops (`create`, `update`, `move`, `delete`, `restore`) that are applied to the page's own copy of the tree at once, queued, and sent in batches. The server applies a batch in one transaction as one new revision and refuses ops it shouldn't apply: a node or parent the user can't see or may not change (see [Sharing](#sharing-is-off-for-now)), a move of a bullet into itself, fields over 100,000 characters, batches over 5,000 ops. Every op can be applied twice with the same result, so a batch whose answer got lost is simply sent again.
+**Changes are ops.** The page never sends whole documents. Each edit becomes one or more ops (`create`, `update`, `move`, `delete`, `restore`) that are applied to the page's own copy of the tree at once, queued, and sent in batches. The server applies a batch in one transaction as one new revision and refuses ops it shouldn't apply: a node or parent the user can't see or may not change (see [Sharing](#sharing)), a move of a bullet into itself, fields over 100,000 characters, batches over 5,000 ops. Every op can be applied twice with the same result, so a batch whose answer got lost is simply sent again.
 
 **Sync.** The queue goes out 300 ms after typing stops (1 s at most). While the server can't be reached it is retried with back-off (1 s up to 30 s) and the status line says "Offline — N changes waiting". The queue is kept in `localStorage`, so a tab closed while offline sends it on the next load, and leaving the page with unsent changes asks first. Each tab keeps an event stream (`GET /api/events`); when another tab or device saves something, its tabs fetch what changed. A field with a local change that hasn't been saved yet keeps the local value until it has.
 
@@ -96,9 +96,16 @@ A file belongs to the tree it was uploaded into, and only that tree's owner can 
 
 Only PNG, JPEG, GIF, WebP and AVIF images are shown in the page; every other file (SVG and HTML included) is only ever downloaded, never opened as a page of Yggdrasil's. A file's type is read from its first bytes, not taken from the browser.
 
-## Sharing is off for now
+## Sharing
 
-In Axis 1, the owner of a bullet could share it, with everything under it, with other users, to read or to edit. Heimdall gives modules no list of its users, so in Axis 2 the **Share…** menu item and the sharing endpoints are gone, and every tree is private to its owner. The tree still knows how to show and check shared bullets (`server/tree.ts`, `web/model/store.ts`): none can be made, so that code is never reached, and it is there for when sharing comes back.
+The owner of a bullet shares it, with everything under it, from its menu → **Share…**, with up to 50 people, each **Read only** or **Read & write**.
+
+- **Who:** you type the person's exact username or email address. Yggdrasil asks Heimdall for that one account (`findUser`); there is no list or search of the people who have accounts, and a part of a name finds nobody. The share keeps their Heimdall id; `shares.people` carries everyone's current names (`userNames`, kept five minutes).
+- **At once:** the bullet appears in their sidebar under **Shared with me**, live, with nothing to accept. Collapsing and starring are each person's own.
+- **Plans:** someone whose plan doesn't include Yggdrasil can be added. The dialog says so, and they see the bullet once their plan includes it.
+- **Read & write** lets them edit, add, complete, move and delete inside the bullet. What they add belongs to the owner's outline, and nothing moves between two people's outlines. The shared bullet itself, and who it is shared with, are the owner's alone.
+- **Leaving:** the ✕ on a bullet in **Shared with me** takes it off their list. The owner can share it again.
+- **Your data** holds only your own outline, without the people it is shared with. A bullet that is deleted for good takes its shares with it, and a user deleted in Heimdall drops out of every share within the hour.
 
 ## Local development
 
@@ -116,28 +123,32 @@ The database is created at `data/tree.db` on first run. If `STATE_DIRECTORY` is 
 
 Every endpoint but `/healthz` requires a Heimdall session on Tier 1 or above (`401 { error, loginUrl }` without one). Writes must be `application/json` and come from Yggdrasil's own origin (`403` otherwise), except uploads: they send the file as it is, so they must carry `X-Yggdrasil-User` instead, a header another site's page can't send without asking first. Responses are never cached, except files, which never change.
 
-| Method | Path                         | Description                                                                                                                                                                      |
-| ------ | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | /api/me                      | The signed-in user: `{ id, username, name, tier, tierLabel, accountUrl }`                                                                                                        |
-| GET    | /api/tree                    | `{ rev, nodes, shares }`: every bullet the user can see, and the bullets they share and those shared with them                                                                   |
-| GET    | /api/changes?since=N         | `{ rev, nodes, shares }`: bullets changed after revision N, deleted ones included; `{ reset: true }` if N is older than the last purge, or what the user may see changed since   |
-| POST   | /api/ops                     | `{ clientId, ops }` → `{ rev, rejected: [{ index, reason }] }`: one transaction, one revision (`rev` is null if nothing changed)                                                 |
-| POST   | /api/files?node=ID&name=NAME | Upload a file (the raw bytes, `application/octet-stream`, at most 200 MB) into a bullet the user may change → `201 { id, name, type, size }`; `507` when the disk is nearly full |
-| PUT    | /api/files/:id/preview       | An image's smaller copy (WebP or JPEG, at most 1 MB), once, from whoever uploaded it                                                                                             |
-| GET    | /api/files/:id               | The file; images inline, anything else as a download                                                                                                                             |
-| GET    | /api/files/:id/preview       | The image's preview, or the file itself if it has none                                                                                                                           |
-| GET    | /api/data                    | Your data: the whole outline and the list of files, as one JSON file                                                                                                             |
-| PUT    | /api/data                    | Replace the outline with such a file (`?preview=1`: only count)                                                                                                                  |
-| POST   | /api/data/attachments        | Start making a zip of the user's files (`409` if there are none, `507` if the disk is too full)                                                                                  |
-| GET    | /api/data/attachments        | The zip's state: `none`, `working`, `ready` (with `bytes`, `expiresAt`) or `failed`                                                                                              |
-| GET    | /api/data/attachments.zip    | The zip, whole or one byte range (downloads can resume)                                                                                                                          |
-| DELETE | /api/data/attachments        | Delete the zip now                                                                                                                                                               |
-| GET    | /api/events                  | Server-sent events: `rev` events `{ rev, clientId }`, a heartbeat every 25 s; closed after 10 minutes so the reconnect asks Heimdall again                                       |
-| GET    | /healthz                     | `ok` while the service runs (not served through Caddy)                                                                                                                           |
+| Method | Path                          | Description                                                                                                                                                                      |
+| ------ | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | /api/me                       | The signed-in user: `{ id, username, name, tier, tierLabel, accountUrl }`                                                                                                        |
+| GET    | /api/tree                     | `{ rev, nodes, shares }`: every bullet the user can see, and the bullets they share and those shared with them                                                                   |
+| GET    | /api/changes?since=N          | `{ rev, nodes, shares }`: bullets changed after revision N, deleted ones included; `{ reset: true }` if N is older than the last purge, or what the user may see changed since   |
+| POST   | /api/ops                      | `{ clientId, ops }` → `{ rev, rejected: [{ index, reason }] }`: one transaction, one revision (`rev` is null if nothing changed)                                                 |
+| GET    | /api/nodes/:id/shares         | Who a bullet of yours is shared with: `[{ username: <Heimdall id>, permission, person }]`                                                                                        |
+| POST   | /api/nodes/:id/shares         | `{ q, permission }`: share with the account whose username or email is exactly `q` → `{ shares, added: { id, username, name, allowed } }`; `404` when there is none              |
+| PUT    | /api/nodes/:id/shares/:person | `{ permission }` for someone it is already shared with                                                                                                                           |
+| DELETE | /api/nodes/:id/shares/:person | Stop sharing with them (owner); `me` takes it off your own list                                                                                                                  |
+| POST   | /api/files?node=ID&name=NAME  | Upload a file (the raw bytes, `application/octet-stream`, at most 200 MB) into a bullet the user may change → `201 { id, name, type, size }`; `507` when the disk is nearly full |
+| PUT    | /api/files/:id/preview        | An image's smaller copy (WebP or JPEG, at most 1 MB), once, from whoever uploaded it                                                                                             |
+| GET    | /api/files/:id                | The file; images inline, anything else as a download                                                                                                                             |
+| GET    | /api/files/:id/preview        | The image's preview, or the file itself if it has none                                                                                                                           |
+| GET    | /api/data                     | Your data: the whole outline and the list of files, as one JSON file                                                                                                             |
+| PUT    | /api/data                     | Replace the outline with such a file (`?preview=1`: only count)                                                                                                                  |
+| POST   | /api/data/attachments         | Start making a zip of the user's files (`409` if there are none, `507` if the disk is too full)                                                                                  |
+| GET    | /api/data/attachments         | The zip's state: `none`, `working`, `ready` (with `bytes`, `expiresAt`) or `failed`                                                                                              |
+| GET    | /api/data/attachments.zip     | The zip, whole or one byte range (downloads can resume)                                                                                                                          |
+| DELETE | /api/data/attachments         | Delete the zip now                                                                                                                                                               |
+| GET    | /api/events                   | Server-sent events: `rev` events `{ rev, clientId }`, a heartbeat every 25 s; closed after 10 minutes so the reconnect asks Heimdall again                                       |
+| GET    | /healthz                      | `ok` while the service runs (not served through Caddy)                                                                                                                           |
 
 The page sends `X-Yggdrasil-User: <user id>` with every request (`?user=` for the event stream); the API answers `409` if someone else is signed in. The op format is in [`shared/protocol.ts`](shared/protocol.ts).
 
-`shares` is always `{ byMe: [], withMe: [] }` while sharing is off.
+`shares` is `{ byMe, withMe, people }`: the user's bullets they share, with whom; the bullets shared with them, with their owner and permission; and the current `{ username, name }` of everyone in either, by Heimdall id.
 
 ## Installing and data
 

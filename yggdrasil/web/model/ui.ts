@@ -46,7 +46,8 @@ export interface View {
 export type Dialog =
   | { kind: "export"; root: string | null; /** Opened from Your data, which closing it goes back to. */ back?: boolean }
   | { kind: "data" }
-  | { kind: "move"; ids: string[]; before: Focus };
+  | { kind: "move"; ids: string[]; before: Focus }
+  | { kind: "share"; id: string };
 
 const SHOW_COMPLETED_KEY = "yggdrasil.showCompleted";
 
