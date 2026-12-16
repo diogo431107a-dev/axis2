@@ -2,6 +2,11 @@
 
 Each module has its own changelog in its folder. This file lists the releases of Axis 2 as a whole, with every module's version at the time.
 
+## 0.0.188 — 2026-12-16
+
+- **Atman: cultivation points and a Statistics page.** Atman now measures how you work the GTD method over time: points for capturing, clarifying, organizing, reflecting (the weekly review earns most, then Inbox zero) and engaging, with daily limits so busyness doesn't pay, and a slow drain (half in 30 days) instead of streaks or penalties. The new Statistics page shows them as a chart over time, with the last 30 days against the 30 before. See Atman's changelog.
+- Modules: Heimdall 0.0.60, Atman 0.0.21, Angel Saga 0.0.8, Loggbok 0.0.12, Vinr 0.0.10, Chronos 0.0.10, Yggdrasil 0.0.13, Janus 0.0.12, Papyrus 0.0.9, Valkyrie 0.0.9, Mimir 0.0.7, Urd 0.0.8, Every Man is a Star 0.0.5, Fafnir Personal Finances 0.0.8, Tyr 0.0.5, Althing 0.0.5, Valhalla 0.0.9, Hermod 0.0.4, Jörmungandr 0.0.3, Valgrind 0.0.2, Skalds 0.0.2, Runar 0.0.2.
+
 ## 0.0.186 — 2026-12-16
 
 - **Draupnir never charges twice for the same month.** A second payment for months already paid (started in another tab, say, and approved at PayPal too) is left untaken, so PayPal charges nothing for it, and Draupnir says why. Moving up still costs only the difference for the months already paid, and the next months are paid at the new plan's full price. See Heimdall's changelog.
