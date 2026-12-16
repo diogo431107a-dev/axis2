@@ -808,6 +808,28 @@ importers:
         specifier: ^4.1.11
         version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(happy-dom@20.14.6)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
 
+  valgrind:
+    dependencies:
+      '@axis2/heimdall-client':
+        specifier: workspace:*
+        version: link:../packages/heimdall-client
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.4
+      concurrently:
+        specifier: ^9.1.2
+        version: 9.2.5
+      three:
+        specifier: 0.160.0
+        version: 0.160.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vite:
+        specifier: ^8.1.0
+        version: 8.4.1(@types/node@24.19.4)(jiti@2.7.0)
+
   valhalla:
     dependencies:
       '@anthropic-ai/sdk':
@@ -2389,6 +2411,9 @@ packages:
     resolution: {integrity: sha512-Stg6edJXC/6/xqGwSXwFokrUhChJ18amEjpKH89WrQQ0oVFDF+pUUcTpiwWhFUrE89Vf16FBOlwhaw+lescxMQ==}
     engines: {node: '>=20'}
 
+  three@0.160.0:
+    resolution: {integrity: sha512-DLU8lc0zNIPkM7rH5/e1Ks1Z8tWCGRq6g8mPowdDJpw1CFBJMU7UoJjC6PefXW7z//SSl0b2+GCw14LB+uDhng==}
+
   tinybench@2.9.0:
     resolution: {integrity: sha512-0+DUvqWMValLmha6lr4kD8iAMK1HzV0/aKnCtWb9v9641TnP/MFb7Pc2bxoxQjTXAErryXVgUOfv2YqNllqGeg==}
 
@@ -3791,6 +3816,8 @@ snapshots:
   thread-stream@4.2.1:
     dependencies:
       real-require: 1.0.0
+
+  three@0.160.0: {}
 
   tinybench@2.9.0: {}
 

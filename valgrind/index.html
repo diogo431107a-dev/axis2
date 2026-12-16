@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Valgrind</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <style>
+      :root{
+        --ink:#07070c; --panel:rgba(14,14,26,.82); --panel2:rgba(22,22,40,.9);
+        --gold:#e8c167; --gold-dim:#8a6f33; --line:rgba(232,193,103,.28);
+        --hp:#54d98c; --hp2:#1f7a4a; --mp:#6fb6ff; --mp2:#2a5c96;
+        --dmg:#ff6b57; --heal:#8affc1; --text:#efe9df; --muted:#9a94a8;
+      }
+      @media (prefers-reduced-motion:reduce){.float,#log div,.screen{animation:none!important}
+        .pcard,.ci,.btn,.track > i{transition:none!important}}
+      *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+      html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(--text);
+        font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+      canvas{display:block;position:fixed;inset:0}
+      .serif{font-family:Georgia,"Times New Roman",serif}
+      #overlay{position:fixed;inset:0;pointer-events:none;z-index:5}
+      #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:6;mix-blend-mode:screen}
+
+      /* ---------- top bar ---------- */
+      #topbar{position:absolute;top:0;left:0;right:0;display:flex;align-items:flex-start;gap:12px;padding:12px 14px}
+      #waveInfo{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 14px;
+        font-family:Georgia,serif;letter-spacing:.14em;font-size:12px;color:var(--gold);white-space:nowrap;
+        backdrop-filter:blur(8px)}
+      #waveInfo b{display:block;font-size:15px;letter-spacing:.06em;color:var(--text);font-weight:600}
+      #turnOrder{display:flex;gap:6px;align-items:center;flex-wrap:wrap;flex:1}
+      .chip{display:flex;align-items:center;gap:6px;background:var(--panel);border:1px solid rgba(255,255,255,.08);
+        border-radius:999px;padding:4px 10px 4px 4px;font-size:11px;color:var(--muted);backdrop-filter:blur(8px)}
+      .chip .dot{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:10px;
+        font-weight:700;color:#0b0b14}
+      .chip.now{border-color:var(--gold);color:var(--text);box-shadow:0 0 0 1px rgba(232,193,103,.25),0 0 18px rgba(232,193,103,.18)}
+      #tools{display:flex;gap:6px;pointer-events:auto}
+      .tbtn{width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--panel);
+        color:var(--gold);font-size:14px;cursor:pointer;backdrop-filter:blur(8px)}
+      .tbtn:hover{background:var(--panel2)}
+
+      /* ---------- floating world UI ---------- */
+      #floaters{position:absolute;inset:0}
+      .ebar{position:absolute;transform:translate(-50%,-100%);width:132px;text-align:center;transition:opacity .25s}
+      .ebar .nm{font-size:11px;letter-spacing:.06em;text-shadow:0 2px 6px #000;margin-bottom:3px;
+        font-family:Georgia,serif}
+      .ebar .nm i{color:var(--gold);font-style:normal;font-size:9px;opacity:.85}
+      .track{height:6px;border-radius:4px;background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.14);overflow:hidden}
+      .track > i{display:block;height:100%;background:linear-gradient(90deg,#ff8a6b,#c8372a);transition:width .3s ease}
+      .ebar.sel .track{border-color:var(--gold);box-shadow:0 0 12px rgba(232,193,103,.5)}
+      .ebar .st{display:flex;gap:3px;justify-content:center;margin-top:3px}
+      .pill{font-size:9px;padding:1px 5px;border-radius:999px;background:rgba(0,0,0,.65);
+        border:1px solid rgba(255,255,255,.18);letter-spacing:.04em}
+      .float{position:absolute;transform:translate(-50%,-50%);font-family:Georgia,serif;font-weight:700;
+        text-shadow:0 3px 8px rgba(0,0,0,.9);animation:rise 1.1s ease-out forwards;white-space:nowrap}
+      @keyframes rise{0%{opacity:0;transform:translate(-50%,-30%) scale(.6)}
+        18%{opacity:1;transform:translate(-50%,-70%) scale(1.15)}
+        100%{opacity:0;transform:translate(-50%,-190%) scale(.95)}}
+
+      /* ---------- log ---------- */
+      #log{position:absolute;left:14px;bottom:188px;width:300px;display:flex;flex-direction:column;gap:4px}
+      #log div{font-size:12px;color:#d7d1e4;background:rgba(8,8,16,.6);border-left:2px solid var(--gold-dim);
+        padding:4px 8px;border-radius:0 6px 6px 0;animation:fadeIn .25s}
+      @keyframes fadeIn{from{opacity:0;transform:translateX(-8px)}to{opacity:1}}
+
+      /* ---------- bottom ---------- */
+      #bottom{position:absolute;left:0;right:0;bottom:0;display:flex;gap:12px;align-items:flex-end;padding:14px}
+      #party{display:flex;gap:10px;flex:1;flex-wrap:wrap}
+      .pcard{pointer-events:auto;cursor:pointer;width:168px;background:var(--panel);border:1px solid rgba(255,255,255,.08);
+        border-radius:12px;padding:9px 10px;backdrop-filter:blur(10px);transition:transform .15s,border-color .2s}
+      .pcard.act{border-color:var(--gold);transform:translateY(-6px);box-shadow:0 10px 30px rgba(0,0,0,.5),0 0 0 1px rgba(232,193,103,.25)}
+      .pcard.sel{border-color:#9bffc6;box-shadow:0 0 18px rgba(155,255,198,.35)}
+      .pcard.dead{opacity:.42;filter:grayscale(1)}
+      .pcard .hd{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+      .pcard .nm{font-family:Georgia,serif;font-size:13px;letter-spacing:.04em}
+      .pcard .lv{font-size:10px;color:var(--gold);letter-spacing:.1em}
+      .pcard .row{display:flex;align-items:center;gap:6px;margin-bottom:4px}
+      .pcard .row span{font-size:9px;width:18px;color:var(--muted);letter-spacing:.08em}
+      .pcard .row b{font-size:10px;color:#cfc8dc;min-width:50px;text-align:right;font-weight:500;
+        font-variant-numeric:tabular-nums}
+      .pcard .track > i.mp{background:linear-gradient(90deg,#8fd0ff,#2f6bb5)}
+      .pcard .track > i.hp{background:linear-gradient(90deg,#7ff0ad,#1f7a4a)}
+
+      #cmd{pointer-events:auto;width:286px;background:var(--panel2);border:1px solid var(--line);border-radius:14px;
+        padding:10px;backdrop-filter:blur(12px);box-shadow:0 14px 40px rgba(0,0,0,.6)}
+      #cmdTitle{font-family:Georgia,serif;font-size:12px;letter-spacing:.14em;color:var(--gold);
+        text-transform:uppercase;margin:2px 4px 8px}
+      #cmdList{display:flex;flex-direction:column;gap:5px}
+      .ci{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-radius:9px;
+        background:rgba(255,255,255,.04);border:1px solid transparent;cursor:pointer;font-size:13px;transition:.12s}
+      .ci:hover,.ci.hi{background:rgba(232,193,103,.14);border-color:var(--line);transform:translateX(3px)}
+      .ci small{color:var(--muted);font-size:10px;letter-spacing:.04em}
+      .ci.off{opacity:.38;cursor:not-allowed;transform:none}
+      .ci .kbd{font-size:9px;color:var(--gold-dim);border:1px solid rgba(232,193,103,.25);border-radius:4px;
+        padding:0 4px;margin-right:7px}
+      .ci .lb{display:flex;align-items:center}
+      #cmdHint{font-size:10px;color:var(--muted);margin:8px 4px 2px;line-height:1.5;letter-spacing:.03em}
+      .desc{font-size:10px;color:#a9a2bb;padding:0 4px 2px;line-height:1.45;min-height:14px}
+
+      /* ---------- screens ---------- */
+      #screens{position:fixed;inset:0;z-index:20;pointer-events:none}
+      .screen{position:absolute;inset:0;display:grid;place-items:center;pointer-events:auto;
+        background:radial-gradient(ellipse at 50% 40%,rgba(28,18,48,.82),rgba(4,4,9,.96));
+        backdrop-filter:blur(5px);animation:fadeIn .4s}
+      .screen.hidden{display:none}
+      .box{max-width:620px;width:min(92vw,620px);text-align:center;padding:34px 30px;
+        border:1px solid var(--line);border-radius:18px;background:rgba(10,10,20,.72);
+        box-shadow:0 30px 90px rgba(0,0,0,.7)}
+      .box h1{font-family:Georgia,serif;font-size:clamp(30px,6vw,52px);margin:0 0 6px;letter-spacing:.14em;
+        color:var(--gold);text-shadow:0 0 34px rgba(232,193,103,.35)}
+      .box h2{font-family:Georgia,serif;font-size:26px;margin:0 0 10px;letter-spacing:.1em}
+      .box p{color:#c6bfd4;font-size:13px;line-height:1.75;margin:0 auto 18px;max-width:470px}
+      .btn{pointer-events:auto;font-family:Georgia,serif;letter-spacing:.18em;font-size:13px;text-transform:uppercase;
+        padding:13px 30px;border-radius:999px;border:1px solid var(--gold);color:var(--gold);
+        background:linear-gradient(180deg,rgba(232,193,103,.16),rgba(232,193,103,.04));cursor:pointer;transition:.18s}
+      .btn:hover{background:var(--gold);color:#120d04;box-shadow:0 0 30px rgba(232,193,103,.45)}
+      .btn.ghost{border-color:rgba(255,255,255,.2);color:#cfc8dc;background:rgba(255,255,255,.04)}
+      .btn.ghost:hover{background:rgba(255,255,255,.12);color:#fff;box-shadow:none}
+      .roster{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:4px 0 22px}
+      .rcard{width:124px;padding:12px 8px;border-radius:12px;border:1px solid rgba(255,255,255,.09);
+        background:rgba(255,255,255,.035)}
+      .rcard .orb{width:40px;height:40px;border-radius:50%;margin:0 auto 8px;
+        box-shadow:0 0 22px currentColor;border:2px solid rgba(255,255,255,.35)}
+      .rcard h4{margin:0 0 3px;font-family:Georgia,serif;font-size:14px;letter-spacing:.05em}
+      .rcard span{font-size:10px;color:var(--gold);letter-spacing:.12em;text-transform:uppercase}
+      .rcard p{font-size:10px;color:var(--muted);margin:7px 0 0;line-height:1.5}
+      .lvtable{display:flex;flex-direction:column;gap:7px;margin:0 0 20px;text-align:left}
+      .lvrow{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;
+        background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);font-size:12px}
+      .lvrow .nm{font-family:Georgia,serif;flex:1}
+      .lvrow .gain{color:var(--heal);font-size:11px;font-variant-numeric:tabular-nums}
+      .lvrow .up{color:var(--gold);font-size:10px;letter-spacing:.1em;text-transform:uppercase}
+      .keys{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+      .keys b{font-size:10px;color:var(--muted);font-weight:400;border:1px solid rgba(255,255,255,.12);
+        border-radius:6px;padding:4px 8px;letter-spacing:.05em}
+      /* ---------- world map ---------- */
+      #mapScreen .box{width:min(94vw,700px);padding:26px 24px}
+      .mapbar{display:flex;justify-content:space-between;gap:10px;font-size:10px;color:var(--muted);
+        letter-spacing:.14em;margin:2px 2px 10px;font-family:Georgia,serif}
+      .mapgrid{display:grid;grid-template-columns:repeat(var(--mw,13),1fr);gap:3px;margin-bottom:12px}
+      .mtile{position:relative;aspect-ratio:1;border-radius:4px;background:rgba(255,255,255,.035);
+        border:1px solid rgba(255,255,255,.05);transition:background .15s}
+      .mtile.wall{background:rgba(255,255,255,.012);border-color:transparent}
+      .mtile.wall::after{content:'';position:absolute;inset:16%;border-radius:3px;background:#332b42;
+        box-shadow:inset 0 1px 0 rgba(255,255,255,.07)}
+      .mtile.path{cursor:pointer}
+      .mtile.path:hover{background:rgba(232,193,103,.14)}
+      .mtile.chest::after{content:'';position:absolute;inset:26%;border-radius:2px;
+        background:linear-gradient(180deg,#f0d089,#8a6f33);box-shadow:0 0 10px rgba(232,193,103,.55)}
+      .mtile.chest.open::after{background:#4a4154;box-shadow:none}
+      .mtile.gate::after{content:'';position:absolute;inset:14%;border:2px solid var(--gold);
+        border-radius:50% 50% 3px 3px;box-shadow:0 0 14px rgba(232,193,103,.45)}
+      .mtile.gate.locked::after{border-color:rgba(255,255,255,.2);box-shadow:none}
+      .you{position:absolute;inset:16%;border-radius:50%;z-index:2;
+        background:radial-gradient(circle at 35% 30%,#fff,#e8c167);box-shadow:0 0 16px rgba(232,193,103,.85)}
+      .mapmsg{min-height:17px;font-size:12px;color:#c6bfd4;line-height:1.5;margin:0 2px 12px}
+      .mapmsg b{color:var(--gold);font-weight:600}
+      .dpad{display:none;grid-template-columns:repeat(3,46px);gap:6px;justify-content:center;margin-bottom:12px}
+      .dbtn{height:40px;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.04);
+        color:var(--gold);font-size:15px;cursor:pointer}
+      .dbtn.u{grid-column:2}.dbtn.l{grid-column:1}.dbtn.d{grid-column:2}.dbtn.r{grid-column:3}
+      @media (max-width:880px){ .dpad{display:grid} }
+      #storyScreen .box p{max-width:520px}
+      .seedrow{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:16px;
+        font-size:10px;color:var(--muted);letter-spacing:.06em}
+      .seedrow label{text-transform:uppercase;letter-spacing:.14em;color:var(--gold-dim)}
+      .seedrow input{width:108px;background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.14);
+        border-radius:6px;color:var(--text);padding:5px 8px;font:inherit;font-size:11px;text-align:center}
+      .seedrow input:focus{outline:none;border-color:var(--line)}
+      .seedrow span{opacity:.6}
+      #runMeta{font-size:10px;color:var(--muted);letter-spacing:.08em;margin:-4px 0 16px;
+        font-variant-numeric:tabular-nums}
+      .endbtns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+      .endbtns .btn{padding:11px 20px;font-size:11px;letter-spacing:.14em}
+      #helpScreen .box{text-align:left}
+      #helpScreen h2{text-align:center}
+      #helpScreen ul{margin:0 0 18px;padding-left:20px;color:#c6bfd4;font-size:12.5px;line-height:1.9}
+      #helpScreen b{color:var(--gold);font-weight:600}
+      @media (max-width:880px){
+        #bottom{flex-direction:column;align-items:stretch}
+        #cmd{width:auto} .pcard{width:calc(50% - 5px)} #log{display:none}
+      }
+      [hidden]{display:none!important}
+      #boot{color:var(--gold);letter-spacing:.14em;font-size:12px}
+      #boot .btn{margin-top:14px}
+    </style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <div id="flash"></div>
+
+    <div id="overlay">
+      <div id="topbar">
+        <div id="waveInfo" class="serif">WAVE <b>1 / 5</b></div>
+        <div id="turnOrder"></div>
+        <div id="tools">
+          <button class="tbtn" id="bSound" title="Sound">&#9834;</button>
+          <button class="tbtn" id="bHelp" title="How to play">?</button>
+        </div>
+      </div>
+      <div id="floaters"></div>
+      <div id="log"></div>
+      <div id="bottom">
+        <div id="party"></div>
+        <div id="cmd">
+          <div id="cmdTitle">—</div>
+          <div id="cmdList"></div>
+          <div class="desc" id="cmdDesc"></div>
+          <div id="cmdHint">Pick a command</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="screens">
+      <div class="screen" id="titleScreen">
+        <div class="box">
+          <h1>VALGRIND</h1>
+          <p class="serif" style="color:var(--gold);letter-spacing:.2em;font-size:11px;margin-bottom:18px">
+            FIVE WAVES STAND BETWEEN YOU AND THE DRAGON
+          </p>
+          <div class="roster" id="roster"></div>
+          <p>
+            Four heroes, one arena, strict turns. Exploit elemental weaknesses, spend mana wisely, and keep your cleric
+            alive — the Ashen Wyrm does not forgive a wasted round.
+          </p>
+          <p class="serif" id="boot">Opening the gate…</p>
+          <button class="btn" id="bStart" hidden>Enter the Arena</button>
+          <div class="seedrow">
+            <label for="seedIn">seed</label>
+            <input id="seedIn" inputmode="numeric" placeholder="random" maxlength="10" />
+            <span>every run is reproducible from its seed</span>
+          </div>
+          <div class="keys">
+            <b>WASD travel</b><b>1–4 commands</b><b>← → target</b><b>Enter confirm</b><b>Esc back</b
+            ><b>Drag to orbit</b>
+          </div>
+        </div>
+      </div>
+
+      <div class="screen hidden" id="waveScreen">
+        <div class="box">
+          <h2 id="wsTitle">Wave Cleared</h2>
+          <p id="wsSub">The dust settles.</p>
+          <div class="lvtable" id="wsList"></div>
+          <button class="btn" id="bNext">Back to the Road</button>
+        </div>
+      </div>
+
+      <div class="screen hidden" id="endScreen">
+        <div class="box">
+          <h1 id="esTitle">VICTORY</h1>
+          <p id="esSub"></p>
+          <div class="lvtable" id="esList"></div>
+          <div id="runMeta"></div>
+          <div class="endbtns">
+            <button class="btn" id="bRetry">Play Again</button>
+            <button class="btn ghost" id="bSameSeed">Replay Seed</button>
+            <button class="btn ghost" id="bCopyRun">Copy run JSON</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="screen hidden" id="storyScreen">
+        <div class="box">
+          <h2>The Ring Road</h2>
+          <p class="serif" style="color:var(--gold);letter-spacing:.2em;font-size:11px;margin-bottom:18px">
+            A HUNDRED YEARS SINCE THE GATE WAS SHUT
+          </p>
+          <p>
+            Valgrind was sealed with the Ashen Wyrm still breathing behind it. The old watch left their supplies buried
+            along the ring road that circles the arena, and then they left too.
+          </p>
+          <p>
+            Four of you walk that road now. Open what the watch left behind, put down whatever climbs out of the hollows
+            — and when nothing is left roaming the ring, the gate will know it, and open.
+          </p>
+          <button class="btn" id="bStory">Take the Road</button>
+        </div>
+      </div>
+
+      <div class="screen hidden" id="mapScreen">
+        <div class="box">
+          <h2>The Ring Road</h2>
+          <div class="mapbar"><span id="mapStat"></span><span id="mapProg"></span></div>
+          <div class="mapgrid" id="mapGrid"></div>
+          <div class="mapmsg" id="mapMsg"></div>
+          <div class="dpad" id="dpad">
+            <button class="dbtn u" data-dx="0" data-dy="-1">&#8593;</button>
+            <button class="dbtn l" data-dx="-1" data-dy="0">&#8592;</button>
+            <button class="dbtn d" data-dx="0" data-dy="1">&#8595;</button>
+            <button class="dbtn r" data-dx="1" data-dy="0">&#8594;</button>
+          </div>
+          <div class="keys"><b>WASD / arrows walk</b><b>Click a tile to step</b><b>Gold coffers hold supplies</b></div>
+        </div>
+      </div>
+
+      <div class="screen hidden" id="helpScreen">
+        <div class="box">
+          <h2>How to Play</h2>
+          <ul>
+            <li>
+              <b>The ring road</b> is walked with WASD or the arrow keys. Gold coffers hold supplies, hollows hide
+              ambushes, and the gate at the far end opens once the ring is clear.
+            </li>
+            <li><b>Turn order</b> is driven by Speed. The ribbon at the top shows who acts next.</li>
+            <li><b>Attack</b> is free. <b>Skills</b> cost mana and <b>Items</b> are shared by the party.</li>
+            <li><b>Defend</b> halves incoming damage until your next turn and restores a little mana.</li>
+            <li>
+              <b>Elements</b> matter: a weakness deals <b>1.5×</b>, resistance <b>0.5×</b>. Enemy weaknesses appear
+              under their health bar once revealed.
+            </li>
+            <li><b>Status</b>: Poison drains health each turn, Stun skips a turn, Guard and Fury change damage.</li>
+            <li>
+              Fallen heroes return at the end of a wave with a sliver of health — but if the whole party falls, the run
+              is over.
+            </li>
+            <li>
+              Every run is driven by a <b>seed</b> and the list of commands you issue, so any run can be replayed
+              exactly — on the end screen you can replay the seed or copy the run as JSON.
+            </li>
+          </ul>
+          <div style="text-align:center"><button class="btn ghost" id="bCloseHelp">Back</button></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Signs in with Heimdall first, then loads the game (web/game.js). -->
+    <script type="module" src="/web/main.ts"></script>
+  </body>
+</html>
