@@ -35,7 +35,7 @@ describe("signing in and out", () => {
     assert.match(wrong.text, /Wrong username or password\. 4 attempts left/);
     const ok = await b.signIn("ANA", PASSWORD);
     assert.equal(ok.status, 303);
-    assert.equal(ok.location, "/");
+    assert.equal(ok.location, "/bifrost");
     assert.ok(b.cookies.get("heimdall2_sid"));
     const home = await b.get("/");
     assert.match(home.text, /Hello, Ana/);

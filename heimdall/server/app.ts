@@ -384,7 +384,7 @@ export function createApp(cfg: AppConfig) {
     sessions.end(ctx.token); // never keep a session id from before signing in
     const { token } = sessions.create(user.id, remember, String(ctx.req.headers["user-agent"] ?? ""), ctx.ip);
     console.log(`${user.username} signed in from ${ctx.ip}${remember ? " (kept signed in)" : ""}`);
-    redirect(ctx.res, next ? allowedNext(user, next) : "/", { "Set-Cookie": sessionCookie(token, remember) });
+    redirect(ctx.res, next ? allowedNext(user, next) : "/bifrost", { "Set-Cookie": sessionCookie(token, remember) });
   }
 
   async function postLogout(ctx: Ctx): Promise<void> {
@@ -694,7 +694,7 @@ export function createApp(cfg: AppConfig) {
     const next = safeNext(ctx.url.searchParams.get("next"));
     const cur = ctx.current;
     if (!cur) return getHome(ctx);
-    page(ctx, 200, signedInPage(signedInCtx(ctx, cur), next ? allowedNext(cur.user, next) : "/"));
+    page(ctx, 200, signedInPage(signedInCtx(ctx, cur), next ? allowedNext(cur.user, next) : "/bifrost"));
   }
 
   function getApps(ctx: Ctx): void {
