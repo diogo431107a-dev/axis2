@@ -21,6 +21,8 @@ export const LIMITS = {
   importEvents: 30_000,
   /** days one GET /api/events may span */
   rangeDays: 800,
+  /** people one calendar can be shared with */
+  sharesPerCalendar: 50,
 } as const;
 
 /** Repeating events in an imported file become plain events from this many years back to this many ahead. */
@@ -47,17 +49,40 @@ export type Role = "owner" | "editor" | "viewer";
 /** What someone a calendar is shared with may do: read its events, or also change them. */
 export type Permission = "read" | "write";
 
+/** Someone's username and display name as Heimdall has them now. */
+export interface Person {
+  username: string;
+  name: string;
+}
+
 /** Someone a calendar is shared with. */
 export interface Share {
-  /** Heimdall username */
+  /** Heimdall's id for them (the field keeps its Axis 1 name) */
   username: string;
   permission: Permission;
+  /** their current names, added by the server; null when Heimdall doesn't know them (any more) */
+  person?: Person | null;
+}
+
+/** POST /api/calendars/:id/shares: someone to share with, by exact username or email address. */
+export interface ShareRequest {
+  q: string;
+  permission: Permission;
+}
+
+/** What POST /api/calendars/:id/shares answers. */
+export interface ShareResult {
+  shares: Share[];
+  /** the person just added or changed, and whether their plan includes Chronos */
+  added: Person & { id: string; allowed: boolean };
 }
 
 export interface Calendar {
   id: string;
-  /** Heimdall username of the calendar's owner */
+  /** Heimdall's id for the calendar's owner */
   owner: string;
+  /** the owner's current names, for a calendar shared with the user; null when Heimdall doesn't know them */
+  ownerPerson?: Person | null;
   role: Role;
   /** shared with anyone at all */
   shared: boolean;

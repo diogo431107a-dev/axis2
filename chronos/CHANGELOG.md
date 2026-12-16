@@ -1,5 +1,9 @@
 # Chronos changelog
 
+## Unreleased
+
+- **Sharing is back.** A calendar's pencil → **Share** shares it with other people, each **Read only** or **Read & write**. Type their exact username or email address: Chronos can't list who has an account, so a part of a name finds nobody. It shows up in their sidebar under **Shared with me** right away, with nothing to accept. If their plan doesn't include Chronos yet, the dialog says so, and they see it once it does. Shared calendars show the owner's name, and whoever a calendar is shared with can take it off their list. Single events can't be shared on their own.
+
 ## 0.0.8 — 2026-12-15
 
 - **Days of the week the ISO way.** A day's heading (the agenda, a day's events) reads `2026-10-13 W42-2 Tue`: the date, then its ISO week and day of the week (Monday is 1), then the day's name. Near New Year the week has its year: `2027-01-01 2026-W53-5 Fri`.

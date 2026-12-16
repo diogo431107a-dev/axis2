@@ -14,6 +14,7 @@ import {
 import type { Me } from "@axis2/heimdall-client/browser";
 import type { Calendar } from "../shared/protocol.ts";
 import { CAL_COLORS } from "./colors.ts";
+import { who } from "./format.ts";
 import { MiniMonth } from "./inputs/MiniMonth.tsx";
 import type { Route } from "./nav.ts";
 import { AboutButton } from "./ui/About.tsx";
@@ -71,11 +72,13 @@ export function Sidebar(props: SidebarProps) {
           {c.role !== "owner" && (
             <span
               className="flex items-center gap-1 truncate text-xs text-stone-400"
-              title={c.role === "viewer" ? `Shared by ${c.owner}, read only` : `Shared by ${c.owner}`}
+              title={
+                c.role === "viewer" ? `Shared by ${who(c.ownerPerson)}, read only` : `Shared by ${who(c.ownerPerson)}`
+              }
             >
               <Users className="h-3 w-3 shrink-0" aria-hidden />
               <span className="truncate">
-                {c.owner}
+                {c.ownerPerson?.name || c.ownerPerson?.username || "someone"}
                 {c.role === "viewer" && " · read only"}
               </span>
             </span>

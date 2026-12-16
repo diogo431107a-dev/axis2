@@ -597,32 +597,32 @@ export function createStore(db: DatabaseSync) {
     },
 
     // ── Sharing ───────────────────────────────────────────────────────────────────────────────
-    // Off in Axis 2 for now: no route reaches these. A share's `username` holds Heimdall's id.
+    // A share's `username` holds Heimdall's id for the person: index.ts finds it from what the
+    // owner typed, and adds the current names when it answers.
+
+    /** Who the calendar is shared with. Only its owner can ask. */
+    shares(user: string, id: string): Share[] {
+      ownedRow(user, id, "Only the owner can share this calendar");
+      return listShares(id);
+    },
 
     /**
-     * Replaces everyone the calendar is shared with: `[{ username, permission }]`. Only its owner
-     * can; `known` are the users it can be shared with. People who stay keep their
-     * colour and visibility; someone new gets a colour none of their calendars has yet.
+     * Shares the calendar with one more person, or changes what they may do. Only its owner can.
+     * Someone new gets a colour none of their calendars has yet; someone already on the list keeps
+     * their colour and visibility.
      */
-    setShares(user: string, id: string, input: unknown, known: ReadonlySet<string> | null): Share[] {
-      if (!known) invalid("Chronos doesn't know the suite's users, so it can't share calendars");
-      if (!Array.isArray(input)) invalid("Expected a list of { username, permission }");
-      const shares = new Map<string, Permission>();
-      for (const item of input as unknown[]) {
-        const { username, permission } = (item ?? {}) as Partial<Record<keyof Share, unknown>>;
-        if (typeof username !== "string" || !known.has(username)) invalid(`Not a user: ${String(username)}`);
-        if (username === user) invalid("A calendar can't be shared with its owner");
-        if (shares.has(username)) invalid(`Listed twice: ${username}`);
-        shares.set(username, oneOf(permission, ["read", "write"] as const, "permission"));
-      }
+    putShare(user: string, id: string, person: string, permission: unknown): Share[] {
+      const perm = oneOf(permission, ["read", "write"] as const, "permission");
+      if (person === user) invalid("A calendar can't be shared with its owner");
       return transaction(() => {
         ownedRow(user, id, "Only the owner can share this calendar");
         const before = new Map(listShares(id).map((s) => [s.username, s.permission]));
-        for (const username of before.keys()) if (!shares.has(username)) deleteShare.run(id, username);
-        for (const [username, permission] of shares) {
-          if (!before.has(username)) insertShare.run(id, username, permission, freeColor(username));
-          else if (before.get(username) !== permission) updateSharePermission.run(permission, id, username);
-        }
+        if (!before.has(person)) {
+          if (before.size >= LIMITS.sharesPerCalendar) {
+            invalid(`A calendar can be shared with at most ${LIMITS.sharesPerCalendar} people`);
+          }
+          insertShare.run(id, person, perm, freeColor(person));
+        } else if (before.get(person) !== perm) updateSharePermission.run(perm, id, person);
         return listShares(id);
       });
     },

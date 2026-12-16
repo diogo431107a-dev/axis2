@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Clock, ExternalLink, Globe, MapPin, Pencil, Trash2 } from "lucide-react";
 import type { CalEvent, Calendar } from "../../shared/protocol.ts";
 import { CAL_COLORS } from "../colors.ts";
-import { sourceText, stamp, whenText } from "../format.ts";
+import { sourceText, stamp, whenText, who } from "../format.ts";
 import { Dialog } from "../ui/Dialog.tsx";
 import { closeDialog } from "../ui/closeDialog.ts";
 import { dangerButton, primaryButton, secondaryButton } from "../ui/buttons.ts";
@@ -44,7 +44,10 @@ export function EventDialog({ event, calendar, zone, onEdit, onDelete, onClose }
             {calendar.name}
             {calendar.role !== "owner" && (
               <span className="text-xs text-stone-400">
-                · {readOnly ? `read only, shared by ${calendar.owner}` : `shared by ${calendar.owner}`}
+                ·{" "}
+                {readOnly
+                  ? `read only, shared by ${who(calendar.ownerPerson)}`
+                  : `shared by ${who(calendar.ownerPerson)}`}
               </span>
             )}
           </p>
