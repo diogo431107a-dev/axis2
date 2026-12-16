@@ -1,6 +1,6 @@
 {
   "name": "skalds",
-  "version": "0.0.0",
+  "version": "0.0.2",
   "private": true,
   "description": "Skalds — a public blog, written by Heimdall users on Tier 2 and up",
   "type": "module",
