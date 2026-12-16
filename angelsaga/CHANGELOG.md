@@ -1,6 +1,6 @@
 # Angel Saga changelog
 
-## Unreleased
+## 0.0.12 — 2026-12-16
 
 - **A tidier Angels page.** The two Angel cards now share the whole width of the page instead of leaving an empty space beside them, so their tables no longer squeeze each line into a column of single words or spill past the card's edge. At her highest level an Angel's table drops the empty next-level column, Lunaria's name can be read on the light theme, and each button sits on its own line with its note beside it.
 
