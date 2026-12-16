@@ -1,0 +1,39 @@
+[Unit]
+Description=Runar, the Axis 2 wiki
+After=network.target
+
+[Service]
+Type=simple
+User=axis2-runar
+Group=axis2-runar
+WorkingDirectory=/opt/axis2/runar
+# Pages, their history and authors live in /var/lib/axis2-runar (passed to the app as STATE_DIRECTORY).
+StateDirectory=axis2-runar
+StateDirectoryMode=0700
+UMask=0077
+# Written by deploy/install.sh: Axis 2's domain and Heimdall's addresses, then this module's
+# HOST, PORT, PUBLIC_URL and AXIS_MODULE.
+EnvironmentFile=/etc/axis2/suite.env
+EnvironmentFile=/etc/axis2/runar.env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node /opt/axis2/runar/dist/server/index.js
+Restart=on-failure
+RestartSec=2
+
+# Hardening. Keep this block the same in every module's unit.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

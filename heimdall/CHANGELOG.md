@@ -1,5 +1,9 @@
 # Heimdall 2 changelog
 
+## Unreleased
+
+- The development server lists Runar (Tier 2), the wiki, too, so it can be tried with `pnpm dev`. Nothing changes on a server: the installer tells Heimdall about each module.
+
 ## 0.0.56 — 2026-12-16
 
 - **Modules in a folder of a site.** A module can now live at an address with a path, such as `https://www.gansoazul.com.br/blog`, beside others on the same site. Its Bifrost card opens that folder, and signing in from one of its pages comes back to it (or to the plans, if your plan doesn't include it). Modules on their own subdomain work as before.

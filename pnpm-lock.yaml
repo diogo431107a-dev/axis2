@@ -640,6 +640,43 @@ importers:
         specifier: ^4.1.11
         version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(happy-dom@20.14.6)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
 
+  runar:
+    dependencies:
+      '@axis2/data-exchange':
+        specifier: workspace:*
+        version: link:../packages/data-exchange
+      '@axis2/heimdall-client':
+        specifier: workspace:*
+        version: link:../packages/heimdall-client
+      express:
+        specifier: ^5.1.0
+        version: 5.3.0(supports-color@8.1.1)
+      marked:
+        specifier: 18.4.2
+        version: 18.4.2
+    devDependencies:
+      '@fontsource/instrument-sans':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/sofia-sans-condensed':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@types/express':
+        specifier: ^5.0.6
+        version: 5.0.6
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.4
+      concurrently:
+        specifier: ^9.1.2
+        version: 9.2.5
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vite:
+        specifier: ^8.1.0
+        version: 8.4.1(@types/node@24.19.4)(jiti@2.7.0)
+
   skalds:
     dependencies:
       '@axis2/data-exchange':
@@ -1141,6 +1178,9 @@ packages:
   '@fontsource/fraunces@5.3.2':
     resolution: {integrity: sha512-l14CWHpshd4LpLBQKL9EqVq7i7MD3ku3VZHjmSuH5UVaGSA6jl1zEWoNroEuRslzJHOcoP8CIz8zOru+5oWReQ==}
 
+  '@fontsource/instrument-sans@5.3.1':
+    resolution: {integrity: sha512-7hsh0pFGn3jEAUkN5cxGUurdRQiUr/6RTdDbLMVpSk7Xj5gNnp2U81cwghtlzsb7cUJhZB5/ahVDzJhthaZcvg==}
+
   '@fontsource/inter@5.3.2':
     resolution: {integrity: sha512-I+pXQo1WKffhFiryhbijhnUhoTYAy5WXaAXrRWe7VzMFEKUyQEnSrbNB3IogsYpw1rD0RUNm5SzrV5CCuBMQ7w==}
 
@@ -1155,6 +1195,9 @@ packages:
 
   '@fontsource/public-sans@5.3.1':
     resolution: {integrity: sha512-6aLgm0nsA6Te51Ej7WEa0GSKavf2o60g6pL+xCgywbbIu8uGCkCfC2VKeekFcBJQ8EWl2KGYdciQmYzKAHiJ7Q==}
+
+  '@fontsource/sofia-sans-condensed@5.3.1':
+    resolution: {integrity: sha512-RES5SO4NsyBnTFZXfVPY8UlOEsKF03xVO2nJbfTcNgS4I5XFxFDS7jjK1+B9R04bUg6YP5GJDB4e8J4bloWUUQ==}
 
   '@fontsource/spectral@5.3.1':
     resolution: {integrity: sha512-WPB3I9NPvcM3JtgF7n06qC5G1xjC7DzeWHjVNSiTLZcgiO40ukGPupVPAerTYYTEM6/lPpKSD+8ate4TKsJHNw==}
@@ -2116,6 +2159,11 @@ packages:
     resolution: {integrity: sha512-tOLMRilW4zoUc/qB2POK2j8uYSwvhLZ9DUMvcxCAFYSb9iQkXrxvYZns0LST4TPjoIb++sl7qfcypn6srNm3DQ==}
     engines: {node: '>=20.0.0'}
 
+  marked@18.4.2:
+    resolution: {integrity: sha512-EHujIgGWudiac7qfNcbxZNaxyQej0dGsZhcxGzbnO4HeqaAntrvOnVE5RGrDRMMLjnmooblSINei/xD05Ma0wQ==}
+    engines: {node: '>= 20'}
+    hasBin: true
+
   math-intrinsics@1.1.0:
     resolution: {integrity: sha512-/IXtbwEk5HTPyEwyKX6hGkYXxM9nbj64B+ilVJnC/R6B0pH5G4V3b0pVbL7DBj4tkhBAppbQUlf6F6Xl9LHu1g==}
     engines: {node: '>= 0.4'}
@@ -2666,6 +2714,8 @@ snapshots:
 
   '@fontsource/fraunces@5.3.2': {}
 
+  '@fontsource/instrument-sans@5.3.1': {}
+
   '@fontsource/inter@5.3.2': {}
 
   '@fontsource/jost@5.3.1': {}
@@ -2675,6 +2725,8 @@ snapshots:
   '@fontsource/press-start-2p@5.3.1': {}
 
   '@fontsource/public-sans@5.3.1': {}
+
+  '@fontsource/sofia-sans-condensed@5.3.1': {}
 
   '@fontsource/spectral@5.3.1': {}
 
@@ -3529,6 +3581,8 @@ snapshots:
       nodemailer: 10.6.7
       punycode.js: 2.3.1
       tlds: 1.261.0
+
+  marked@18.4.2: {}
 
   math-intrinsics@1.1.0: {}
 

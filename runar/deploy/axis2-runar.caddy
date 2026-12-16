@@ -1,0 +1,8 @@
+# Runar's routes, in its folder of the site www.<domain> (deploy/modules.conf: www/wiki).
+# deploy/install.sh fills in the @PLACEHOLDERS@ and writes this to
+# /etc/caddy/sites.d/www.d/axis2-runar.caddy, which that site imports; on localhost it wraps
+# it in a site of its own. Runar serves its pages, files and API itself, with its own headers.
+@runar path @MOUNT@ @MOUNT@/*
+handle @runar {
+	reverse_proxy 127.0.0.1:@PORT@
+}

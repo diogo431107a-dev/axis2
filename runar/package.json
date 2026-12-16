@@ -1,0 +1,42 @@
+{
+  "name": "runar",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Runar — a public wiki, written by Heimdall users on Tier 2 and up",
+  "type": "module",
+  "engines": {
+    "node": ">=24.11"
+  },
+  "axis2": {
+    "name": "Runar",
+    "what": "Wiki",
+    "about": "The public wiki at www.gansoazul.com.br/wiki. Anyone can read it; Tier 2 and up write and link its pages."
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b && vite build && node server/write-versions.ts",
+    "typecheck": "tsc -b",
+    "test": "node --conditions=development --test \"server/**/*.test.ts\" \"shared/**/*.test.ts\"",
+    "start": "node dist/server/index.js",
+    "dev": "concurrently -k -n web,server -c blue,green \"pnpm dev:web\" \"pnpm dev:server\"",
+    "dev:web": "vite build --watch --mode development",
+    "dev:server": "node --env-file=dev.env --conditions=development --watch server/index.ts"
+  },
+  "dependencies": {
+    "@axis2/data-exchange": "workspace:*",
+    "@axis2/heimdall-client": "workspace:*",
+    "express": "^5.1.0",
+    "marked": "18.4.2"
+  },
+  "devDependencies": {
+    "@fontsource/instrument-sans": "^5.3.1",
+    "@fontsource/sofia-sans-condensed": "^5.3.1",
+    "@types/express": "^5.0.6",
+    "@types/node": "catalog:",
+    "concurrently": "^9.1.2",
+    "typescript": "catalog:",
+    "vite": "^8.1.0"
+  }
+}
