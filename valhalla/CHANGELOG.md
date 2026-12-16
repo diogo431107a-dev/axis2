@@ -2,6 +2,10 @@
 
 What changed in Valhalla 2, newest first. Each version is tagged in git as `valhalla2-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
+## Unreleased
+
+- **Export a chat as a page to keep.** In a chat, **Chat** → **Download as HTML** saves the conversation as one HTML file that opens anywhere, without Valhalla: the companion's newest profile picture and name at the top, the chat day by day, and each picture after its message with its caption (click one to see it full size). The pictures are inside the file. Your turns carry your name from the `<user_persona>` part of the companion's profile, which you can change before downloading.
+
 ## 0.0.9 — 2026-12-15
 
 - **No more backups of its own.** Valhalla no longer copies its database every day, and the **Back up now** button and the line about backups are gone from the Memory page. Those copies stayed on the same disk and left the pictures out. Axis 2's nightly backup already keeps everything Valhalla has, on this server and in pCloud (see Backups in the main README). Valhalla deletes its old copies in `/var/lib/axis2-valhalla/backups/` the first time it starts. To take a backup before something risky, such as a memory rebuild: `sudo systemctl start axis2-backup`.

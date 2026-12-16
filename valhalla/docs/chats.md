@@ -86,6 +86,23 @@ reason, already is one.
 The comment shows in small print under the reply; tap the heart again to change it or unlike. How
 the memory model uses it is in [How memory works: Likes and swipe reasons](memory.md#likes-and-swipe-reasons).
 
+## Exporting a chat
+
+**Download as HTML**, in the **Chat** dialog of a chat, saves the selected path as one HTML page to
+keep or share: the companion's newest profile picture and name at the top, then the chat day by day
+(`2026-11-14 W46-6 Sat`), with each picture after the message it was made from and its caption
+under it. A click on a picture shows it full size. It reads in light or dark, and prints.
+
+- **It stands alone.** Every picture is inside the file, as a JPEG at most 1600 pixels on its long
+  side, so it opens anywhere, without Valhalla or a connection.
+- **Your turns carry your name in the story**, taken from the `<user_persona>` section of the
+  companion's profile (a `Name:` line, or "named …", "called …"). The dialog shows it before you
+  download, to change; without one, they say "You".
+- **What is left out:** the versions and branches you didn't pick, the hidden instructions, declined
+  turns, likes, pins and anything memory has. A picture that can't be read is left out, and the
+  dialog says so.
+- It is made in your browser: nothing is sent anywhere, and nothing is kept on the server.
+
 ## When the API declines a turn
 
 The current models run **Anthropic's safety classifiers** on every request. They are part of the
