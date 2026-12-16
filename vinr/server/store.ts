@@ -22,16 +22,21 @@ import {
   type Group,
   type GroupFields,
   type ImportResult,
+  type Permission,
   type Phone,
+  type Role,
   type Settings,
+  type Share,
   type Website,
 } from "../shared/protocol.ts";
 import { parseQuery } from "../shared/query.ts";
 import { normalize } from "../shared/words.ts";
 
-// The only place contacts are read and written. Every query names the owner (Heimdall's id for the
-// username), so nobody reaches another user's contacts; a row that belongs to someone else
-// answers exactly like one that doesn't exist.
+// The only place contacts are read and written. Every query names the signed-in user (Heimdall's
+// id for them). They reach their own contacts and groups, and the groups other people share with
+// them, with the contacts in those: to read, or also to change. A row they can't reach answers
+// exactly like one that doesn't exist. Whatever someone adds to a group shared with them belongs to
+// the group's owner; deleting, starring and the groups themselves stay the owner's.
 
 /** A request the store refuses, with the HTTP status to answer. */
 export class StoreError extends Error {
@@ -93,12 +98,24 @@ interface GroupRow {
   name: string;
   color: Color;
   members: number;
+  /** shared with anyone at all */
+  shared: number;
+}
+
+/** A group shared with the user: whose it is, and what they may do with its contacts. */
+interface Granted {
+  owner: string;
+  permission: Permission;
 }
 
 export type Fields = Omit<ContactFields, "groupIds">;
 
 function invalid(message: string): never {
   throw new StoreError(400, message, "invalid");
+}
+
+function forbidden(message: string): never {
+  throw new StoreError(403, message, "forbidden");
 }
 
 const notFound = (what: string): never => {
@@ -289,6 +306,7 @@ export function createStore(db: DatabaseSync) {
   const selectContact = db.prepare(
     `SELECT c.*, ${GROUP_IDS} AS group_ids FROM contacts c WHERE c.id = ? AND c.owner = ?`,
   );
+  const selectAnyContact = db.prepare(`SELECT c.*, ${GROUP_IDS} AS group_ids FROM contacts c WHERE c.id = ?`);
   const selectLiveContacts = db.prepare(
     `SELECT c.*, ${GROUP_IDS} AS group_ids FROM contacts c WHERE c.owner = ? AND c.deleted_at IS NULL ORDER BY c.created_at, c.id`,
   );
@@ -314,11 +332,26 @@ export function createStore(db: DatabaseSync) {
   const deleteMemberships = db.prepare("DELETE FROM contact_groups WHERE contact_id = ?");
   const insertMembership = db.prepare("INSERT OR IGNORE INTO contact_groups (contact_id, group_id) VALUES (?, ?)");
 
+  const MEMBERS = `(SELECT count(*) FROM contact_groups m JOIN contacts c ON c.id = m.contact_id
+                     WHERE m.group_id = g.id AND c.deleted_at IS NULL) AS members`;
   const selectGroups = db.prepare(
-    `SELECT g.*, (SELECT count(*) FROM contact_groups m JOIN contacts c ON c.id = m.contact_id
-                  WHERE m.group_id = g.id AND c.deleted_at IS NULL) AS members
+    `SELECT g.*, ${MEMBERS}, EXISTS (SELECT 1 FROM group_shares x WHERE x.group_id = g.id) AS shared
      FROM groups g WHERE g.owner = ? ORDER BY g.name COLLATE NOCASE, g.id`,
   );
+  // The groups shared with a user, with what they may do.
+  const selectSharedGroups = db.prepare(
+    `SELECT g.*, ${MEMBERS}, 0 AS shared, s.permission FROM group_shares s JOIN groups g ON g.id = s.group_id
+     WHERE s.username = ? ORDER BY g.name COLLATE NOCASE, g.id`,
+  );
+  const selectGroupOwner = db.prepare("SELECT owner FROM groups WHERE id = ?");
+  const selectShares = db.prepare(
+    "SELECT username, permission FROM group_shares WHERE group_id = ? ORDER BY created_at, username",
+  );
+  const insertShare = db.prepare(
+    "INSERT INTO group_shares (group_id, username, permission, created_at) VALUES (?, ?, ?, ?)",
+  );
+  const updateShare = db.prepare("UPDATE group_shares SET permission = ? WHERE group_id = ? AND username = ?");
+  const deleteShare = db.prepare("DELETE FROM group_shares WHERE group_id = ? AND username = ?");
   const insertGroup = db.prepare(
     "INSERT INTO groups (id, owner, name, color, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
   );
@@ -339,9 +372,11 @@ export function createStore(db: DatabaseSync) {
       UNION ALL SELECT owner, 0 FROM settings WHERE ${DELETED_OWNER}
     ) GROUP BY owner ORDER BY owner`);
   // Contacts and groups take their memberships with them.
-  const deleteDeleted = ["contacts", "groups", "settings"].map((table) =>
-    db.prepare(`DELETE FROM ${table} WHERE ${DELETED_OWNER}`),
-  );
+  const deleteDeleted = [
+    ...["contacts", "groups", "settings"].map((table) => db.prepare(`DELETE FROM ${table} WHERE ${DELETED_OWNER}`)),
+    // Nothing stays shared with them either.
+    db.prepare("DELETE FROM group_shares WHERE username IN (SELECT value FROM json_each($ids))"),
+  ];
   const selectDeletedSeq = db.prepare("SELECT value FROM meta WHERE key = 'deleted_seq'");
   const saveDeletedSeq = db.prepare(
     "INSERT INTO meta (key, value) VALUES ('deleted_seq', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
@@ -360,9 +395,40 @@ export function createStore(db: DatabaseSync) {
     }
   }
 
-  function toContact(row: ContactRow): Contact {
+  /** The groups shared with `user`, by id. */
+  function grantedTo(user: string): Map<string, Granted> {
+    const rows = selectSharedGroups.all(user) as unknown as (GroupRow & { permission: Permission })[];
+    return new Map(rows.map((g) => [g.id, { owner: g.owner, permission: g.permission }]));
+  }
+
+  /**
+   * The user's access to a contact of `owner`'s in `groupIds`: theirs, or the best permission of
+   * the groups shared with them that it is in; null when they can't reach it.
+   */
+  function roleFor(
+    user: string,
+    owner: string,
+    groupIds: readonly string[],
+    granted: Map<string, Granted>,
+  ): Role | null {
+    if (owner === user) return "owner";
+    let best: Permission | null = null;
+    for (const g of groupIds) {
+      const share = granted.get(g);
+      if (share?.owner === owner && (best === null || share.permission === "write")) best = share.permission;
+    }
+    return best === "write" ? "editor" : best === "read" ? "viewer" : null;
+  }
+
+  /** A contact's groups as `user` may know them: all for its owner, only the shared ones for the others. */
+  const visibleGroups = (user: string, owner: string, ids: string[], granted: Map<string, Granted>) =>
+    owner === user ? ids : ids.filter((g) => granted.has(g));
+
+  function toContact(row: ContactRow, role: Role = "owner", groupIds?: string[]): Contact {
     return {
       id: row.id,
+      owner: row.owner,
+      role,
       firstName: row.first_name,
       lastName: row.last_name,
       nickname: row.nickname,
@@ -376,7 +442,7 @@ export function createStore(db: DatabaseSync) {
       dates: JSON.parse(row.dates) as ContactDate[],
       memo: row.memo,
       favorite: row.favorite === 1,
-      groupIds: (JSON.parse(row.group_ids) as string[]).sort(),
+      groupIds: (groupIds ?? (JSON.parse(row.group_ids) as string[])).sort(),
       rev: row.rev,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
@@ -384,15 +450,16 @@ export function createStore(db: DatabaseSync) {
     };
   }
 
-  const toSummary = (row: SummaryRow): ContactSummary => ({
+  const toSummary = (row: SummaryRow, role: Role = "owner", groupIds?: string[]): ContactSummary => ({
     id: row.id,
+    role,
     firstName: row.first_name,
     lastName: row.last_name,
     nickname: row.nickname,
     company: row.company,
     title: row.title,
     favorite: row.favorite === 1,
-    groupIds: JSON.parse(row.group_ids) as string[],
+    groupIds: groupIds ?? (JSON.parse(row.group_ids) as string[]),
     phone: row.phone ?? "",
     email: row.email ?? "",
     birthday: row.birthday,
@@ -427,6 +494,35 @@ export function createStore(db: DatabaseSync) {
     return toContact(row);
   }
 
+  /**
+   * A contact outside the recycle bin that `user` can reach: theirs, or in a group shared with
+   * them. Anything else answers 404, like a contact that doesn't exist.
+   */
+  function seenContact(user: string, id: string, granted = grantedTo(user)): Contact {
+    const row = selectAnyContact.get(id) as ContactRow | undefined;
+    if (!row || row.deleted_at) notFound("contact");
+    const all = JSON.parse(row!.group_ids) as string[];
+    const role = roleFor(user, row!.owner, all, granted) ?? notFound("contact");
+    return toContact(row!, role, visibleGroups(user, row!.owner, all, granted));
+  }
+
+  /** Refuses a change to someone else's contact that only its owner may make. */
+  function ownContactOnly(user: string, id: string, message: string): void {
+    const row = selectAnyContact.get(id) as ContactRow | undefined;
+    if (row && row.owner !== user) {
+      if (!row.deleted_at && roleFor(user, row.owner, JSON.parse(row.group_ids) as string[], grantedTo(user)))
+        forbidden(message);
+    }
+  }
+
+  /** A group of the user's own, for a change only its owner may make (403 for one shared with them). */
+  function ownGroup(user: string, id: string, message: string): GroupRow {
+    const row = groupRows(user).find((g) => g.id === id);
+    if (row) return row;
+    if (grantedTo(user).has(id)) forbidden(message);
+    return notFound("group");
+  }
+
   const groupRows = (owner: string) => selectGroups.all(owner) as unknown as GroupRow[];
 
   /** Group ids from a request: each one of the owner's groups, once. */
@@ -436,6 +532,25 @@ export function createStore(db: DatabaseSync) {
     const mine = new Set(groupRows(owner).map((g) => g.id));
     for (const id of value) if (typeof id !== "string" || !mine.has(id)) invalid("No such group");
     return [...new Set(value as string[])].sort();
+  }
+
+  /**
+   * Group ids from a request by `user`: each a group of theirs or one shared with them to change,
+   * once, all of one owner's. Returns that owner (the user when there are none) and the ids.
+   */
+  function writableGroupsOf(user: string, value: unknown, granted: Map<string, Granted>) {
+    if (value === undefined || value === null) return { owner: user, ids: [] as string[] };
+    if (!Array.isArray(value)) invalid("groupIds must be a list of group ids");
+    const mine = new Set(groupRows(user).map((g) => g.id));
+    const owners = new Set<string>();
+    for (const id of value) {
+      if (typeof id === "string" && mine.has(id)) owners.add(user);
+      else if (typeof id === "string" && granted.get(id)?.permission === "write") owners.add(granted.get(id)!.owner);
+      else if (typeof id === "string" && granted.has(id)) forbidden("That group is shared with you to read only");
+      else invalid("No such group");
+    }
+    if (owners.size > 1) invalid("A contact can only be in the groups of one person");
+    return { owner: [...owners][0] ?? user, ids: [...new Set(value as string[])].sort() };
   }
 
   function checkGroupNameFree(owner: string, name: string, exceptId?: string): void {
@@ -511,6 +626,7 @@ export function createStore(db: DatabaseSync) {
 
   /** Writes a contact's new fields and groups, with a new rev. Runs inside a transaction. */
   function update(owner: string, id: string, f: Fields, groupIds: readonly string[]): ContactSaved {
+    // `owner` is the contact's: someone a group is shared with saves into the owner's contacts.
     const rev = newRev();
     const updatedAt = new Date().toISOString();
     updateContact.run({ $id: id, $owner: owner, ...columns(f, rev), $updated_at: updatedAt });
@@ -533,8 +649,17 @@ export function createStore(db: DatabaseSync) {
      */
     list(owner: string, query: { q?: unknown; group?: unknown; favorites?: unknown; bin?: unknown }): ContactSummary[] {
       const q = text(query.q, "The search", LIMITS.queryChars);
-      const conditions = ["c.owner = ?", query.bin === "1" ? "c.deleted_at IS NOT NULL" : "c.deleted_at IS NULL"];
-      const params: SQLInputValue[] = [owner];
+      // The user's own contacts; outside the recycle bin, also those in groups shared with them.
+      // Favourites and the bin are the user's own.
+      const bin = query.bin === "1";
+      const conditions = [
+        bin || query.favorites === "1"
+          ? "c.owner = ?"
+          : `(c.owner = ? OR EXISTS (SELECT 1 FROM contact_groups m JOIN group_shares s ON s.group_id = m.group_id
+               WHERE m.contact_id = c.id AND s.username = ?))`,
+        bin ? "c.deleted_at IS NOT NULL" : "c.deleted_at IS NULL",
+      ];
+      const params: SQLInputValue[] = bin || query.favorites === "1" ? [owner] : [owner, owner];
       if (query.favorites === "1") conditions.push("c.favorite = 1");
       if (query.group !== undefined && query.group !== "") {
         if (typeof query.group !== "string") invalid("group must be a group id");
@@ -552,26 +677,40 @@ export function createStore(db: DatabaseSync) {
       }
       const found = db
         .prepare(
-          `SELECT c.id, c.first_name, c.last_name, c.nickname, c.company, c.title, c.favorite, ${GROUP_IDS} AS group_ids,
+          `SELECT c.id, c.owner, c.first_name, c.last_name, c.nickname, c.company, c.title, c.favorite, ${GROUP_IDS} AS group_ids,
              json_extract(c.phones, '$[0].number') AS phone, json_extract(c.emails, '$[0].address') AS email,
              c.birthday, c.dates, c.rev, c.deleted_at
            FROM contacts c WHERE ${conditions.join(" AND ")}`,
         )
-        .all(...params) as unknown as SummaryRow[];
-      return found.map(toSummary);
+        .all(...params) as unknown as (SummaryRow & { owner: string })[];
+      const granted = grantedTo(owner);
+      return found.map((row) => {
+        if (row.owner === owner) return toSummary(row);
+        const all = JSON.parse(row.group_ids) as string[];
+        return toSummary(
+          row,
+          roleFor(owner, row.owner, all, granted) ?? "viewer",
+          visibleGroups(owner, row.owner, all, granted),
+        );
+      });
     },
 
-    /** A contact outside the recycle bin. */
-    get(owner: string, id: string): Contact {
-      return liveContact(owner, id);
+    /** A contact outside the recycle bin: the user's own, or one in a group shared with them. */
+    get(user: string, id: string): Contact {
+      return seenContact(user, id);
     },
 
-    create(owner: string, input: unknown): ContactSaved {
+    /**
+     * Makes a contact. In a group shared with the user to change, it is the group owner's, and
+     * counts against their contacts.
+     */
+    create(user: string, input: unknown): ContactSaved {
       const fields = fieldsOf(input);
       const b = input as Record<string, unknown>;
       return transaction(() => {
+        const { owner, ids } = writableGroupsOf(user, b.groupIds, grantedTo(user));
         checkRoom(owner, 1);
-        return insert(owner, fields, groupIdsOf(owner, b.groupIds), b.favorite === true);
+        return insert(owner, fields, ids, owner === user && b.favorite === true);
       });
     },
 
@@ -580,23 +719,35 @@ export function createStore(db: DatabaseSync) {
      * changed since, the answer is 409 "conflict" with the contact as it is now. Sending what is
      * already stored always succeeds, so a retry after a lost answer is harmless.
      */
-    put(owner: string, id: string, input: unknown): ContactSaved {
+    put(user: string, id: string, input: unknown): ContactSaved {
       const fields = fieldsOf(input);
       const b = input as Record<string, unknown>;
       if (!Number.isSafeInteger(b.rev)) invalid("rev must be a whole number");
       return transaction(() => {
+        const granted = grantedTo(user);
+        const seen = seenContact(user, id, granted);
+        if (seen.role === "viewer") forbidden("This contact is shared with you to read only");
+        const owner = seen.owner;
         const current = liveContact(owner, id);
-        const groupIds = groupIdsOf(owner, b.groupIds);
+        let groupIds: string[];
+        if (owner === user) groupIds = groupIdsOf(owner, b.groupIds);
+        else {
+          // Someone else's contact: only the groups shared with the user to change can be set;
+          // the owner's other groups stay as they are.
+          const writable = (g: string) => granted.get(g)?.owner === owner && granted.get(g)?.permission === "write";
+          if (b.groupIds !== undefined && !Array.isArray(b.groupIds)) invalid("groupIds must be a list of group ids");
+          const asked = ((b.groupIds ?? seen.groupIds) as unknown[]).filter((g): g is string => typeof g === "string");
+          for (const g of asked) if (!writable(g) && !seen.groupIds.includes(g)) invalid("No such group");
+          groupIds = [...new Set([...current.groupIds.filter((g) => !writable(g)), ...asked.filter(writable)])].sort();
+        }
         if (sameFields(fields, fieldsFrom(current)) && JSON.stringify(groupIds) === JSON.stringify(current.groupIds)) {
           return { id, rev: current.rev, updatedAt: current.updatedAt };
         }
         if (b.rev !== current.rev) {
-          throw new StoreError(
-            409,
-            "This contact was changed somewhere else since you opened it.",
-            "conflict",
-            current,
-          );
+          throw new StoreError(409, "This contact was changed somewhere else since you opened it.", "conflict", {
+            ...current,
+            ...seen,
+          });
         }
         return update(owner, id, fields, groupIds);
       });
@@ -606,6 +757,7 @@ export function createStore(db: DatabaseSync) {
     patch(owner: string, id: string, input: unknown): Contact {
       const b = objectBody(input);
       if (typeof b.favorite !== "boolean") invalid("favorite must be true or false");
+      ownContactOnly(owner, id, "Only its owner can star this contact");
       liveContact(owner, id);
       setFavorite.run(b.favorite ? 1 : 0, id, owner);
       return liveContact(owner, id);
@@ -613,6 +765,7 @@ export function createStore(db: DatabaseSync) {
 
     /** Moves a contact to the recycle bin. */
     bin(owner: string, id: string): void {
+      ownContactOnly(owner, id, "Only its owner can delete this contact");
       const row = contactRow(owner, id);
       if (!row.deleted_at) setDeleted.run(new Date().toISOString(), id, owner);
     },
@@ -639,8 +792,29 @@ export function createStore(db: DatabaseSync) {
 
     // ── Groups and settings ───────────────────────────────────────────────────────────────────
 
+    /** The user's own groups, then those shared with them. */
     groups(owner: string): Group[] {
-      return groupRows(owner).map(({ id, name, color: c, members }) => ({ id, name, color: c, members }));
+      const own = groupRows(owner).map(({ id, name, color: c, members, shared }): Group => ({
+        id,
+        name,
+        color: c,
+        members,
+        owner,
+        role: "owner",
+        shared: shared === 1,
+      }));
+      const withMe = (selectSharedGroups.all(owner) as unknown as (GroupRow & { permission: Permission })[]).map(
+        (g): Group => ({
+          id: g.id,
+          name: g.name,
+          color: g.color,
+          members: g.members,
+          owner: g.owner,
+          role: g.permission === "write" ? "editor" : "viewer",
+          shared: false,
+        }),
+      );
+      return [...own, ...withMe];
     },
 
     createGroup(owner: string, input: unknown): Group {
@@ -655,23 +829,63 @@ export function createStore(db: DatabaseSync) {
           c = COLORS.find((x) => !used.has(x)) ?? COLORS[0];
         }
         const id = addGroup(owner, { name, color: c });
-        return { id, name, color: c, members: 0 };
+        return { id, name, color: c, members: 0, owner, role: "owner", shared: false };
       });
     },
 
     updateGroup(owner: string, id: string, input: unknown): Group {
-      const row = groupRows(owner).find((g) => g.id === id) ?? notFound("group");
+      const row = ownGroup(owner, id, "Only its owner can rename or recolour this group");
       const b = objectBody(input);
       const name = b.name === undefined ? row.name : groupName(b.name);
       if (b.name !== undefined) checkGroupNameFree(owner, name, id);
       const c = b.color === undefined ? row.color : color(b.color);
       updateGroupRow.run(name, c, new Date().toISOString(), id, owner);
-      return { id, name, color: c, members: row.members };
+      return { id, name, color: c, members: row.members, owner, role: "owner", shared: row.shared === 1 };
     },
 
-    /** Deletes a group. Its contacts stay, outside it. */
+    /** Deletes a group. Its contacts stay, outside it, and it is shared with nobody any more. */
     deleteGroup(owner: string, id: string): void {
-      if (Number(deleteGroupRow.run(id, owner).changes) === 0) notFound("group");
+      ownGroup(owner, id, "Only its owner can delete this group");
+      deleteGroupRow.run(id, owner);
+    },
+
+    // ── Sharing ───────────────────────────────────────────────────────────────────────────────
+    // A group is shared with everything in it; a contact is never shared on its own.
+
+    /** Who a group of the user's own is shared with. */
+    shares(user: string, id: string): Share[] {
+      ownGroup(user, id, "Only its owner can share this group");
+      return selectShares.all(id) as unknown as Share[];
+    },
+
+    /**
+     * Shares the user's group with one more person (`person`: their Heimdall id), or changes what
+     * they may do. Returns everyone it is shared with.
+     */
+    putShare(user: string, id: string, person: string, permission: unknown): Share[] {
+      const perm = oneOf(permission, ["read", "write"] as const, "permission");
+      if (person === user) invalid("A group can't be shared with its owner");
+      return transaction(() => {
+        ownGroup(user, id, "Only its owner can share this group");
+        const before = new Map((selectShares.all(id) as unknown as Share[]).map((s) => [s.username, s.permission]));
+        if (!before.has(person)) {
+          if (before.size >= LIMITS.sharesPerGroup) {
+            invalid(`A group can be shared with at most ${LIMITS.sharesPerGroup} people`);
+          }
+          insertShare.run(id, person, perm, new Date().toISOString());
+        } else if (before.get(person) !== perm) updateShare.run(perm, id, person);
+        return selectShares.all(id) as unknown as Share[];
+      });
+    },
+
+    /** Stops sharing a group with one person. Its owner can remove anyone; anyone can remove themselves. */
+    removeShare(user: string, id: string, person: string): void {
+      const owner = (selectGroupOwner.get(id) as { owner: string } | undefined)?.owner;
+      if (!owner || (owner !== user && !grantedTo(user).has(id))) notFound("group");
+      if (owner !== user && person !== user) forbidden("Only its owner can change who sees this group");
+      if (Number(deleteShare.run(id, person).changes) === 0) {
+        throw new StoreError(404, "The group isn't shared with them", "not-found");
+      }
     },
 
     settings: getSettings,
@@ -779,7 +993,16 @@ export function createStore(db: DatabaseSync) {
           const match = byName.get(normalize(displayName(c.fields)))?.find((e) => samePerson(fieldsFrom(e), c.fields));
           if (!match) {
             const saved = insert(owner, c.fields, ids, c.favorite, c.times);
-            file({ ...c.fields, ...saved, favorite: c.favorite, groupIds: ids, createdAt: now, deletedAt: null });
+            file({
+              ...c.fields,
+              ...saved,
+              owner,
+              role: "owner",
+              favorite: c.favorite,
+              groupIds: ids,
+              createdAt: now,
+              deletedAt: null,
+            });
             result.added++;
             continue;
           }

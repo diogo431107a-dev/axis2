@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Trash2 } from "lucide-react";
+import { Share2, Trash2 } from "lucide-react";
 import { COLORS, LIMITS, type Color, type Group, type GroupFields } from "../../shared/protocol.ts";
 import { GROUP_COLORS } from "../colors.ts";
 import { Dialog } from "../ui/Dialog.tsx";
@@ -14,11 +14,13 @@ interface GroupDialogProps {
   /** true when it worked (the dialog then closes) */
   onSave: (fields: GroupFields) => Promise<boolean>;
   onDelete?: () => Promise<boolean>;
+  /** opens the share dialog for the group */
+  onShare?: () => void;
   onClose: () => void;
 }
 
-/** Makes a group, or renames, recolours or deletes one. */
-export function GroupDialog({ group, suggestedColor, onSave, onDelete, onClose }: GroupDialogProps) {
+/** Makes a group, or renames, recolours, shares or deletes one. */
+export function GroupDialog({ group, suggestedColor, onSave, onDelete, onShare, onClose }: GroupDialogProps) {
   const [name, setName] = useState(group?.name ?? "");
   const [color, setColor] = useState<Color>(group?.color ?? suggestedColor ?? COLORS[0]);
   const [busy, setBusy] = useState(false);
@@ -75,6 +77,11 @@ export function GroupDialog({ group, suggestedColor, onSave, onDelete, onClose }
           {group && onDelete && !confirmDelete && (
             <button type="button" className={dangerButton} onClick={() => setConfirmDelete(true)}>
               <Trash2 className="h-4 w-4" aria-hidden /> Delete…
+            </button>
+          )}
+          {group && onShare && (
+            <button type="button" className={secondaryButton} onClick={onShare}>
+              <Share2 className="h-4 w-4" aria-hidden /> {group.shared ? "Shared" : "Share"}
             </button>
           )}
           <span className="flex-1" />

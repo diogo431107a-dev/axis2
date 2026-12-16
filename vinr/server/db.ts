@@ -60,6 +60,20 @@ const migrations: ((db: DatabaseSync) => void)[] = [
       INSERT INTO meta (key, value) VALUES ('rev', 0);
     `);
   },
+  // v2: sharing. The people a group (and so every contact in it) is shared with, by Heimdall id,
+  // each to read or also to change. A share goes with its group.
+  (db) => {
+    db.exec(`
+      CREATE TABLE group_shares (
+        group_id   TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+        username   TEXT NOT NULL,                     -- Heimdall's id for the person it's shared with
+        permission TEXT NOT NULL CHECK (permission IN ('read', 'write')),
+        created_at TEXT NOT NULL,
+        PRIMARY KEY (group_id, username)
+      ) WITHOUT ROWID;
+      CREATE INDEX group_shares_username ON group_shares (username);
+    `);
+  },
 ];
 
 /** Opens (creating if needed) the database at `file`, or ":memory:", at the latest schema. */

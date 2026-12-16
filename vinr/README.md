@@ -47,6 +47,14 @@ deploy/
 
 **Signing out.** If the session ends while someone is editing, a banner asks them to sign in again in a new tab; the form keeps what was typed, ready to save. If a different user signs in (in another tab), the page starts over with that user's contacts: every request names the user the page belongs to, and the API refuses it (409) if someone else is signed in.
 
+**Sharing.** A group's owner shares it from its pencil → **Share**, with up to 50 people, each **Read only** or **Read & write**. Sharing a group shares every contact in it, as long as they are in it; a single contact is never shared on its own.
+
+- **Who:** you type the person's exact username or email address. Vinr asks Heimdall for that one account (`findUser`); there is no list or search of the people who have accounts, and a part of a name finds nobody. The group keeps their id, and Vinr asks Heimdall for current names when it shows them (`userNames`, kept five minutes).
+- **At once:** the group appears in their sidebar under **Shared with me**, with nothing to accept. Its contacts appear only in that group: **All contacts**, **Favourites**, **Upcoming** and the recycle bin stay their own. Someone whose plan doesn't include Vinr can be added; the dialog says so, and they see it once their plan includes it.
+- **Read & write** lets them change the group's contacts, add new ones to it, and take contacts out of it. A contact they add is the owner's. Starring and deleting contacts, and renaming, deleting or sharing the group, stay the owner's. A contact can only be in the groups of one person. The owner's other groups of a shared contact stay hidden and are kept when it is saved.
+- **Leaving:** the ✕ on a group in **Shared with me** takes it off their list. The owner can share it again.
+- **Your data** holds only your own contacts and groups, without the people they are shared with. A deleted group takes its shares with it, a contact in the recycle bin is no longer shared, and a user deleted in Heimdall drops out of every share within the hour.
+
 ## Using it
 
 The sidebar has **All contacts**, **Favourites**, **Upcoming** (birthdays and dates of the next twelve months; the badge counts those in the next 7 days), the **groups** (+ makes one, the pencil renames, recolours or deletes it) and the **recycle bin**. The list sorts by first or last name (Settings), under letter headings.
@@ -91,26 +99,30 @@ The database is created at `data/vinr.db` on first run. If `STATE_DIRECTORY` is 
 
 Every endpoint but `/healthz` requires a Heimdall session on a plan that includes Vinr (`401 { error, loginUrl }` otherwise). Writes must be `application/json` and come from Vinr's own origin (`403` otherwise). Responses are never cached. Errors are `{ error, code? }`.
 
-| Method | Path                                    | Description                                                                                                                                   |
-| ------ | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | /api/me                                 | The signed-in user: `{ id, username, name, tier, tierLabel, accountUrl }`                                                                     |
-| GET    | /api/contacts?q&group&favorites=1&bin=1 | The contacts as the list shows them (primary phone and email, birthday and dates); a search, a group, the favourites or the recycle bin       |
-| POST   | /api/contacts                           | A contact's fields (and `favorite`) → `{ id, rev, updatedAt }`                                                                                |
-| GET    | /api/contacts/:id                       | The whole contact                                                                                                                             |
-| PUT    | /api/contacts/:id                       | Its fields, `groupIds` and the `rev` it was edited from → `{ id, rev, updatedAt }`; `409 conflict` with the current `contact` if `rev` is old |
-| PATCH  | /api/contacts/:id                       | `{ favorite }`                                                                                                                                |
-| DELETE | /api/contacts/:id                       | Move to the recycle bin; with `?purge=1`, delete from the bin for good                                                                        |
-| POST   | /api/contacts/:id/restore               | Take out of the recycle bin                                                                                                                   |
-| GET    | /api/groups                             | The groups, with how many contacts are in each                                                                                                |
-| POST   | /api/groups                             | `{ name, color? }` → the new group (`409 exists` if the name is taken, ignoring case)                                                         |
-| PATCH  | /api/groups/:id                         | `{ name?, color? }`                                                                                                                           |
-| DELETE | /api/groups/:id                         | Delete a group (its contacts stay)                                                                                                            |
-| GET    | /api/settings                           | `{ sortBy: "first" \| "last", countryCode }`                                                                                                  |
-| PUT    | /api/settings                           | The same                                                                                                                                      |
-| GET    | /api/data                               | Your data: every contact, group and setting as one JSON file                                                                                  |
-| PUT    | /api/data                               | Replace them with such a file (`?preview=1`: only count)                                                                                      |
-| POST   | /api/import                             | `{ format: "vcard", contacts }`, contacts the page read from a vCard file → `{ added, merged, unchanged, groups }`                            |
-| GET    | /healthz                                | `ok` while the service runs (not served through Caddy)                                                                                        |
+| Method | Path                                    | Description                                                                                                                                                         |
+| ------ | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | /api/me                                 | The signed-in user: `{ id, username, name, tier, tierLabel, accountUrl }`                                                                                           |
+| GET    | /api/contacts?q&group&favorites=1&bin=1 | The contacts as the list shows them (primary phone and email, birthday and dates); a search, a group, the favourites or the recycle bin                             |
+| POST   | /api/contacts                           | A contact's fields (and `favorite`) → `{ id, rev, updatedAt }`                                                                                                      |
+| GET    | /api/contacts/:id                       | The whole contact                                                                                                                                                   |
+| PUT    | /api/contacts/:id                       | Its fields, `groupIds` and the `rev` it was edited from → `{ id, rev, updatedAt }`; `409 conflict` with the current `contact` if `rev` is old                       |
+| PATCH  | /api/contacts/:id                       | `{ favorite }`                                                                                                                                                      |
+| DELETE | /api/contacts/:id                       | Move to the recycle bin; with `?purge=1`, delete from the bin for good                                                                                              |
+| POST   | /api/contacts/:id/restore               | Take out of the recycle bin                                                                                                                                         |
+| GET    | /api/groups                             | Your groups, then those shared with you, with how many contacts are in each, its `owner`, your `role` and, for a shared one, `ownerPerson`                          |
+| POST   | /api/groups                             | `{ name, color? }` → the new group (`409 exists` if the name is taken, ignoring case)                                                                               |
+| PATCH  | /api/groups/:id                         | `{ name?, color? }`                                                                                                                                                 |
+| DELETE | /api/groups/:id                         | Delete a group (its contacts stay)                                                                                                                                  |
+| GET    | /api/groups/:id/shares                  | Who the group is shared with: `[{ username: <Heimdall id>, permission, person }]` (owner only)                                                                      |
+| POST   | /api/groups/:id/shares                  | `{ q, permission }`: share with the account whose username or email is exactly `q` → `{ shares, added: { id, username, name, allowed } }`; `404` when there is none |
+| PUT    | /api/groups/:id/shares/:person          | `{ permission }` for someone it is already shared with                                                                                                              |
+| DELETE | /api/groups/:id/shares/:person          | Stop sharing with them (owner); `me` takes it off your own list                                                                                                     |
+| GET    | /api/settings                           | `{ sortBy: "first" \| "last", countryCode }`                                                                                                                        |
+| PUT    | /api/settings                           | The same                                                                                                                                                            |
+| GET    | /api/data                               | Your data: every contact, group and setting as one JSON file                                                                                                        |
+| PUT    | /api/data                               | Replace them with such a file (`?preview=1`: only count)                                                                                                            |
+| POST   | /api/import                             | `{ format: "vcard", contacts }`, contacts the page read from a vCard file → `{ added, merged, unchanged, groups }`                                                  |
+| GET    | /healthz                                | `ok` while the service runs (not served through Caddy)                                                                                                              |
 
 Revisions come from one counter for the whole database. A `PUT` of exactly what is stored always succeeds, so a save whose answer got lost can simply be sent again. Websites must be `http://` or `https://` (an address without a scheme gets `https://`). The page sends `X-Vinr-User: <Heimdall id>` with every request; the API answers `409 other-user` if someone else is signed in. The types are in [`shared/protocol.ts`](shared/protocol.ts).
 

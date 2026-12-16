@@ -19,6 +19,8 @@ export const LIMITS = {
   /** contacts per user, recycle bin included */
   contacts: 20_000,
   groups: 100,
+  /** people one group can be shared with */
+  sharesPerGroup: 50,
   groupNameChars: 50,
   queryChars: 200,
   /** contacts in one import */
@@ -119,8 +121,41 @@ export interface ContactCreate extends ContactFields {
   favorite?: boolean;
 }
 
+/** The signed-in user's access to a contact or group: theirs, shared with them to change, or to read. */
+export type Role = "owner" | "editor" | "viewer";
+
+/** What someone a group is shared with may do with its contacts. */
+export type Permission = "read" | "write";
+
+/** Someone's username and display name as Heimdall has them now. */
+export interface Person {
+  username: string;
+  name: string;
+}
+
+/** Someone a group is shared with. */
+export interface Share {
+  /** Heimdall's id for them */
+  username: string;
+  permission: Permission;
+  /** their current names, added by the server; null when Heimdall doesn't know them */
+  person?: Person | null;
+}
+
+/** What POST /api/groups/:id/shares answers. */
+export interface ShareResult {
+  shares: Share[];
+  /** the person just added or changed, and whether their plan includes Vinr */
+  added: Person & { id: string; allowed: boolean };
+}
+
 export interface Contact extends ContactFields {
   id: string;
+  /** Heimdall's id for its owner */
+  owner: string;
+  role: Role;
+  /** the owner's current names, for a contact in a group shared with the user */
+  ownerPerson?: Person | null;
   favorite: boolean;
   /** changes with every save (from one counter for the whole database) */
   rev: number;
@@ -133,6 +168,8 @@ export interface Contact extends ContactFields {
 /** A contact as the list shows it (GET /api/contacts): enough for the list and Upcoming. */
 export interface ContactSummary {
   id: string;
+  /** "owner" for the user's own; the others are in groups shared with them */
+  role: Role;
   firstName: string;
   lastName: string;
   nickname: string;
@@ -168,6 +205,13 @@ export interface Group {
   color: Color;
   /** contacts in it, recycle bin left out */
   members: number;
+  /** Heimdall's id for its owner */
+  owner: string;
+  role: Role;
+  /** one of the user's own groups that is shared with someone */
+  shared: boolean;
+  /** the owner's current names, for a group shared with the user */
+  ownerPerson?: Person | null;
 }
 
 /** POST /api/groups; PATCH takes any of the two. */
@@ -185,7 +229,8 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = { sortBy: "first", countryCode: "55" };
 
-export type ErrorCode = "invalid" | "not-found" | "conflict" | "exists" | "too-many" | "not-in-bin" | "other-user";
+export type ErrorCode =
+  "invalid" | "not-found" | "forbidden" | "conflict" | "exists" | "too-many" | "not-in-bin" | "other-user";
 
 /** Every error answer: a sentence for people and, for the ones a page reacts to, a code. */
 export interface ApiError {

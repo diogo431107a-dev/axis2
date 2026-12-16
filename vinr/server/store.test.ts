@@ -494,3 +494,134 @@ describe("users deleted in Heimdall", () => {
     expect(db.prepare("SELECT count(*) AS n FROM contact_groups").get()).toEqual({ n: 0 });
   });
 });
+
+describe("sharing a group", () => {
+  /** Odin's group Family with Maria in it, and Ana outside it, shared with Freya. */
+  function family(permission: "read" | "write") {
+    const group = store.createGroup("odin", { name: "Family" }).id;
+    const inside = store.create("odin", { ...maria, groupIds: [group] }).id;
+    const outside = store.create("odin", only({ firstName: "Ana" })).id;
+    const secret = store.createGroup("odin", { name: "Secret" }).id;
+    store.putShare("odin", group, "freya", permission);
+    return { group, inside, outside, secret };
+  }
+  const freyas = () => store.list("freya", {});
+
+  it("shows the group and the contacts in it to those it is shared with, and nothing else", () => {
+    const { group, inside, outside } = family("read");
+    expect(store.groups("freya")).toEqual([
+      {
+        id: group,
+        name: "Family",
+        color: expect.any(String),
+        members: 1,
+        owner: "odin",
+        role: "viewer",
+        shared: false,
+      },
+    ]);
+    expect(store.groups("odin").find((g) => g.id === group)).toMatchObject({ role: "owner", shared: true });
+    expect(freyas().map((c) => [c.id, c.role])).toEqual([[inside, "viewer"]]);
+    expect(store.list("freya", { group }).map((c) => c.id)).toEqual([inside]);
+    expect(store.list("freya", { favorites: "1" })).toEqual([]);
+    expect(store.get("freya", inside)).toMatchObject({ owner: "odin", role: "viewer", groupIds: [group] });
+    expect(refusal(() => store.get("freya", outside)).status).toBe(404);
+    expect(store.list("thor", {})).toEqual([]);
+    expect(refusal(() => store.get("thor", inside)).status).toBe(404);
+  });
+
+  it("hides the owner's other groups of a shared contact", () => {
+    const { group, inside, secret } = family("read");
+    const c = store.get("odin", inside);
+    store.put("odin", inside, { ...maria, groupIds: [group, secret], rev: c.rev });
+    expect(store.get("freya", inside).groupIds).toEqual([group]);
+    expect(freyas()[0]!.groupIds).toEqual([group]);
+  });
+
+  it("lets a reader read, and nothing else", () => {
+    const { group, inside } = family("read");
+    const { rev } = store.get("freya", inside);
+    expect(refusal(() => store.put("freya", inside, { ...maria, nickname: "Mari", rev })).code).toBe("forbidden");
+    expect(refusal(() => store.create("freya", { ...maria, groupIds: [group] })).status).toBe(403);
+    expect(refusal(() => store.patch("freya", inside, { favorite: true })).status).toBe(403);
+    expect(refusal(() => store.bin("freya", inside)).status).toBe(403);
+  });
+
+  it("lets a writer change the contacts and add new ones, which are the owner's; deleting stays the owner's", () => {
+    const { group, inside, secret } = family("write");
+    const c = store.get("odin", inside);
+    store.put("odin", inside, { ...maria, groupIds: [group, secret], rev: c.rev });
+    const { rev } = store.get("freya", inside);
+    store.put("freya", inside, { ...maria, nickname: "Mari", groupIds: [group], rev });
+    // Her change is there, and the group she can't see is kept.
+    expect(store.get("odin", inside)).toMatchObject({ nickname: "Mari", groupIds: [group, secret].sort() });
+    // Two people saving the same contact: the later save from an old rev is refused.
+    expect(refusal(() => store.put("odin", inside, { ...maria, nickname: "Late", rev })).code).toBe("conflict");
+
+    const added = store.create("freya", { ...only({ firstName: "Bia" }), groupIds: [group], favorite: true });
+    expect(store.get("odin", added.id)).toMatchObject({ owner: "odin", groupIds: [group], favorite: false });
+    expect(store.list("freya", { bin: "1" })).toEqual([]);
+
+    expect(refusal(() => store.bin("freya", inside)).status).toBe(403);
+    expect(refusal(() => store.patch("freya", inside, { favorite: true })).status).toBe(403);
+    expect(refusal(() => store.updateGroup("freya", group, { name: "Ours" })).status).toBe(403);
+    expect(refusal(() => store.deleteGroup("freya", group)).status).toBe(403);
+    expect(refusal(() => store.putShare("freya", group, "thor", "read")).status).toBe(403);
+    expect(refusal(() => store.shares("freya", group)).status).toBe(403);
+    // A contact can't be in the groups of two people.
+    const mine = store.createGroup("freya", { name: "Mine" }).id;
+    expect(refusal(() => store.create("freya", { ...only({ firstName: "X" }), groupIds: [group, mine] })).code).toBe(
+      "invalid",
+    );
+  });
+
+  it("lets a writer take a contact out of the group, which then leaves their list but stays the owner's", () => {
+    const { group, inside } = family("write");
+    const { rev } = store.get("freya", inside);
+    store.put("freya", inside, { ...maria, groupIds: [], rev });
+    expect(freyas()).toEqual([]);
+    expect(store.get("odin", inside).groupIds).toEqual([]);
+    expect(refusal(() => store.get("freya", inside)).status).toBe(404);
+    void group;
+  });
+
+  it("drops a contact from shared view once it is in the recycle bin", () => {
+    const { inside } = family("read");
+    store.bin("odin", inside);
+    expect(freyas()).toEqual([]);
+    expect(refusal(() => store.get("freya", inside)).status).toBe(404);
+  });
+
+  it("checks each share, changes what someone may do, and stops at 50", () => {
+    const { group } = family("read");
+    expect(refusal(() => store.putShare("odin", group, "odin", "read")).code).toBe("invalid");
+    expect(refusal(() => store.putShare("odin", group, "thor", "all")).code).toBe("invalid");
+    expect(store.putShare("odin", group, "freya", "write")).toEqual([{ username: "freya", permission: "write" }]);
+    for (let i = 1; i < 50; i++) store.putShare("odin", group, `user-${i}`, "read");
+    expect(refusal(() => store.putShare("odin", group, "one-more", "read")).code).toBe("invalid");
+  });
+
+  it("lets someone take a shared group off their list, and the owner stop sharing", () => {
+    const { group } = family("read");
+    store.putShare("odin", group, "thor", "read");
+    store.removeShare("freya", group, "freya");
+    expect(store.groups("freya")).toEqual([]);
+    expect(freyas()).toEqual([]);
+    expect(refusal(() => store.removeShare("freya", group, "freya")).status).toBe(404);
+    expect(refusal(() => store.removeShare("thor", group, "odin")).status).toBe(403);
+    store.removeShare("odin", group, "thor");
+    expect(store.groups("odin").find((g) => g.id === group)!.shared).toBe(false);
+  });
+
+  it("ends the shares with a deleted group or a deleted user, and keeps shares out of Your data", () => {
+    const { group } = family("read");
+    const file = createDataExchange(db).exportData("freya");
+    expect(file.groups).toEqual([]);
+    expect(file.contacts).toEqual([]);
+    store.forgetOwners(["freya"], 1);
+    expect(store.shares("odin", group)).toEqual([]);
+    store.putShare("odin", group, "thor", "read");
+    store.deleteGroup("odin", group);
+    expect(db.prepare("SELECT count(*) AS n FROM group_shares").get()).toEqual({ n: 0 });
+  });
+});

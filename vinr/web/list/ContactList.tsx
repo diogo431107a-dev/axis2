@@ -115,19 +115,21 @@ export function ContactList({ route, contacts, title, sortBy, onStar }: ContactL
                       <span className="block truncate text-xs text-stone-500">{subtitle(c)}</span>
                     </span>
                   </Link>
-                  <button
-                    type="button"
-                    onClick={() => onStar(c)}
-                    aria-label={c.favorite ? `Take ${name} out of the favourites` : `Add ${name} to the favourites`}
-                    aria-pressed={c.favorite}
-                    className={`absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 ${
-                      c.favorite
-                        ? "text-amber-500 hover:text-amber-600"
-                        : "text-stone-300 opacity-0 group-hover:opacity-100 hover:text-stone-500 focus:opacity-100"
-                    }`}
-                  >
-                    <Star className="h-4 w-4" fill={c.favorite ? "currentColor" : "none"} />
-                  </button>
+                  {c.role === "owner" && (
+                    <button
+                      type="button"
+                      onClick={() => onStar(c)}
+                      aria-label={c.favorite ? `Take ${name} out of the favourites` : `Add ${name} to the favourites`}
+                      aria-pressed={c.favorite}
+                      className={`absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 ${
+                        c.favorite
+                          ? "text-amber-500 hover:text-amber-600"
+                          : "text-stone-300 opacity-0 group-hover:opacity-100 hover:text-stone-500 focus:opacity-100"
+                      }`}
+                    >
+                      <Star className="h-4 w-4" fill={c.favorite ? "currentColor" : "none"} />
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>
