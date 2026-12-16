@@ -1,0 +1,8 @@
+# Skalds's routes, in its folder of the site www.<domain> (deploy/modules.conf: www/blog).
+# deploy/install.sh fills in the @PLACEHOLDERS@ and writes this to
+# /etc/caddy/sites.d/www.d/axis2-skalds.caddy, which that site imports; on localhost it wraps
+# it in a site of its own. Skalds serves its pages, files and API itself, with its own headers.
+@skalds path @MOUNT@ @MOUNT@/*
+handle @skalds {
+	reverse_proxy 127.0.0.1:@PORT@
+}
