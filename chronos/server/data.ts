@@ -109,7 +109,9 @@ const sameSettings = (a: Settings, b: Settings) =>
   a.defaultCalendarId === b.defaultCalendarId &&
   a.defaultDuration === b.defaultDuration &&
   a.dailyEmail === b.dailyEmail &&
-  a.dailyEmailTime === b.dailyEmailTime;
+  a.dailyEmailTime === b.dailyEmailTime &&
+  a.notifyBefore === b.notifyBefore &&
+  a.allDayAt === b.allDayAt;
 
 export function createDataExchange(db: DatabaseSync) {
   const selectCalendars = db.prepare(

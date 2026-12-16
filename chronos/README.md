@@ -21,6 +21,8 @@ server/
   index.ts           routes, /healthz, deleted users' calendars, graceful shutdown
   db.ts              SQLite schema and migrations (PRAGMA user_version)
   store.ts           the only place calendars and events are read and written, and who may; import, sharing
+  push.ts            push notifications: the devices, and the once-a-minute check that sends them
+  webpush.ts         Web Push with only node:crypto: encryption (RFC 8291) and VAPID signing (RFC 8292)
   summary.ts         the daily email: who is due, their day's events, the email, and the sender
   mail.ts            SMTP, or the log (from Hermod's)
 web/
@@ -30,6 +32,10 @@ web/
   inputs/            date and time fields that write YYYY-MM-DD and HH:MM, and the small month
   dialogs/           calendars, import, settings, your data, a day's events
   format.ts          every date and time the page shows is written here
+  push.ts            the service worker's registration, and turning notifications on and off here
+public/
+  sw.js              the service worker: shows the notifications the server pushes; caches nothing
+  manifest.json      the web app manifest and its icons, for the Home Screen (needed on iPhone)
 deploy/
   axis2-chronos.service  systemd unit (sandboxed), with the mailbox password as a credential
   axis2-chronos.caddy    Caddy site: /api to the service, everything else from dist/web
@@ -70,6 +76,18 @@ journalctl -u axis2-chronos -n 20            # no "No SMTP password" line
 ```
 
 The installer makes the file empty if it is missing and never replaces it. While it is empty, no daily emails are sent. On WSL (`localhost`) and in development, `MAIL_MODE=log` writes them to the journal (the console) instead.
+
+## Notifications
+
+Chronos sends a notification to each device it is turned on for, at the time of an event, even with no Chronos tab open. It uses the browsers' own Web Push, with no outside service or account: each browser brings its push service (Google for Chrome, Mozilla for Firefox, Apple for Safari, Microsoft for Edge on Windows), and the Chronos server sends to it directly.
+
+- **Turning them on** is per device: Settings → Notifications → **Notify me on this device**. The browser asks for permission (only after a click). The device's subscription is kept under the user's Heimdall id; if someone else signs in on that browser and turns them on, it becomes theirs. The list below the button shows every device, with when it last got one and the last error, and removes any of them. **Send a test** sends one now.
+- **When** is a setting for every device: at an event's start, or 5, 10, 15, 30 or 60 minutes before; all-day events at a time on their first day (08:00 by default), or never. Times are on the home zone's clock.
+- **Which events:** those of the calendars the user shows, their own and those shared with them. A hidden calendar is quiet. Each person a calendar is shared with gets their own notifications.
+- **How:** once a minute the server looks for events whose time has come in the last 15 minutes and that weren't sent yet, writes each down as sent, then sends it to every device of that user (more than three at once become one). It reads the events each time, so an event that moved, was deleted or imported again notifies at its new time. One more than 15 minutes late (the server was down) is skipped, and an event made after its time doesn't notify. The message is encrypted for the device, and signed with Chronos's own VAPID key, made on first start and kept in the database (`push_keys`). A device whose push service answers that it is gone is forgotten.
+- **Only to push services:** a subscription must be at `*.googleapis.com`, `*.mozilla.com`, `*.push.apple.com` or `*.notify.windows.com`, over `https`, so it can't make the server post anywhere else. The server must be able to reach them over HTTPS.
+- **iPhone and iPad** (iOS 16.4 and later) give notifications only to a site added to the Home Screen from Safari (Share → Add to Home Screen), opened from there. In a Safari tab, Settings says so instead of showing the button. Apple's push service is strict about the VAPID contact, Chronos's `PUBLIC_URL`, so test iPhones on the real domain, not on localhost.
+- **Developing:** `http://127.0.0.1` counts as secure, so notifications work with `pnpm dev` in a normal browser window (not a private one: Chrome has no push there).
 
 ## Importing .ics files
 
@@ -151,8 +169,13 @@ Every endpoint but `/healthz` requires a Heimdall session on a plan that include
 | GET    | /api/events/:id                   | One event                                                                                                                                                           |
 | PUT    | /api/events/:id                   | Its fields and the `rev` it was edited from → `{ id, rev, updatedAt }`; `409 conflict` with the current `event` if `rev` is old                                     |
 | DELETE | /api/events/:id                   | Delete an event                                                                                                                                                     |
-| GET    | /api/settings                     | `{ homeZone, defaultCalendarId, defaultDuration, dailyEmail, dailyEmailTime }`                                                                                      |
+| GET    | /api/settings                     | `{ homeZone, defaultCalendarId, defaultDuration, dailyEmail, dailyEmailTime, notifyBefore, allDayAt }`                                                              |
 | PUT    | /api/settings                     | The same                                                                                                                                                            |
+| GET    | /api/push/key                     | Chronos's VAPID public key, for `pushManager.subscribe`: `{ publicKey }`                                                                                            |
+| GET    | /api/push/subscriptions           | The devices notifications go to: `[{ id, endpoint, label, createdAt, lastSentAt, lastError }]`                                                                      |
+| POST   | /api/push/subscriptions           | `{ endpoint, keys: { p256dh, auth }, label }`, as `PushSubscription.toJSON()` gives them → the device (an endpoint already known is taken over)                     |
+| DELETE | /api/push/subscriptions/:id       | Stop notifications to that device                                                                                                                                   |
+| POST   | /api/push/test                    | Send a notification to every device now → `{ sent, failed }`                                                                                                        |
 | POST   | /api/import                       | `{ calendarId \| newCalendar, sourceName, removeMissing, events }` → `{ calendarId, added, updated, unchanged, removed }`                                           |
 | GET    | /api/data                         | Your data: your calendars, their events and your settings, as one JSON file                                                                                         |
 | PUT    | /api/data                         | Replace them with such a file (`?preview=1`: only count)                                                                                                            |
@@ -164,17 +187,17 @@ An event's `start` and `end` are instants in UTC (`2026-11-08T17:00:00Z`), or da
 
 Set by `deploy/install.sh` in `/etc/axis2/suite.env` and `/etc/axis2/chronos.env`:
 
-| Variable                 | What it is                                                                     |
-| ------------------------ | ------------------------------------------------------------------------------ |
-| `HOST`, `PORT`           | Where the API listens (127.0.0.1:4005)                                         |
-| `AXIS_MODULE`            | `chronos`, the name Heimdall checks plans by                                   |
-| `HEIMDALL_INTERNAL_URL`  | Where the server reaches Heimdall                                              |
-| `HEIMDALL_PUBLIC_URL`    | Where the browser signs in                                                     |
-| `STATE_DIRECTORY`        | The database's folder, set by systemd                                          |
-| `PUBLIC_URL`             | Chronos's address, for the foot of the daily email                             |
-| `MAIL_MODE`              | `log` on localhost or an IP address (WSL): the daily email goes to the journal |
-| `SMTP_HOST`, `SMTP_PORT` | Default `127.0.0.1`, `587`                                                     |
-| `SMTP_USER`, `MAIL_FROM` | Default `chronos`, `Chronos <chronos@gansoazul.com.br>`                        |
+| Variable                 | What it is                                                                                 |
+| ------------------------ | ------------------------------------------------------------------------------------------ |
+| `HOST`, `PORT`           | Where the API listens (127.0.0.1:4005)                                                     |
+| `AXIS_MODULE`            | `chronos`, the name Heimdall checks plans by                                               |
+| `HEIMDALL_INTERNAL_URL`  | Where the server reaches Heimdall                                                          |
+| `HEIMDALL_PUBLIC_URL`    | Where the browser signs in                                                                 |
+| `STATE_DIRECTORY`        | The database's folder, set by systemd                                                      |
+| `PUBLIC_URL`             | Chronos's address, for the foot of the daily email, and the VAPID contact of notifications |
+| `MAIL_MODE`              | `log` on localhost or an IP address (WSL): the daily email goes to the journal             |
+| `SMTP_HOST`, `SMTP_PORT` | Default `127.0.0.1`, `587`                                                                 |
+| `SMTP_USER`, `MAIL_FROM` | Default `chronos`, `Chronos <chronos@gansoazul.com.br>`                                    |
 
 ## Installing and data
 

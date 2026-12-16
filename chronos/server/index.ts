@@ -12,6 +12,7 @@ import {
 import { DB_FILE, openDatabase } from "./db.ts";
 import { createDataExchange } from "./data.ts";
 import { mailerFromEnv } from "./mail.ts";
+import { createPush } from "./push.ts";
 import { StoreError, createStore } from "./store.ts";
 import { createSummaries, startSummarySender } from "./summary.ts";
 
@@ -22,6 +23,10 @@ const db = openDatabase(DB_FILE);
 console.log(`Calendars database: ${DB_FILE}`);
 const store = createStore(db);
 const data = createDataExchange(db);
+// Push notifications: the VAPID contact is Chronos's own address (install.sh sets PUBLIC_URL).
+const publicUrl = process.env.PUBLIC_URL ?? "";
+const push = createPush(db, { subject: publicUrl.startsWith("https://") ? publicUrl : "https://localhost" });
+const pushTimer = push.start();
 
 // The calendars of users deleted in Heimdall go for good: now, and every hour. VACUUM gives the
 // space back to the disk.
@@ -188,6 +193,24 @@ app.put("/api/settings", (req, res) => {
   res.json(store.putSettings(owner(req), req.body));
 });
 
+// Push notifications: Chronos's public key for the browser, and the devices they go to.
+app.get("/api/push/key", (_req, res) => {
+  res.json({ publicKey: push.publicKey });
+});
+app.get("/api/push/subscriptions", (req, res) => {
+  res.json(push.devices(owner(req)));
+});
+app.post("/api/push/subscriptions", (req, res) => {
+  res.status(201).json(push.addDevice(owner(req), req.body));
+});
+app.delete("/api/push/subscriptions/:id", (req, res) => {
+  push.removeDevice(owner(req), req.params.id);
+  res.status(204).end();
+});
+app.post("/api/push/test", async (req, res) => {
+  res.json(await push.test(owner(req)));
+});
+
 app.post("/api/import", (req, res) => {
   res.json(store.importEvents(owner(req), req.body));
 });
@@ -236,6 +259,7 @@ const server = app.listen(PORT, HOST, (err) => {
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   // An email being sent is finished first, so it isn't sent again after the restart.
   process.on(signal, () => {
+    pushTimer.stop();
     void summaries.stop().then(() =>
       server.close(() => {
         db.close();

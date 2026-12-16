@@ -136,6 +136,8 @@ describe("settings", () => {
       defaultDuration: 60,
       dailyEmail: false,
       dailyEmailTime: "07:00",
+      notifyBefore: 0,
+      allDayAt: "08:00",
     });
     expect(store.putSettings("odin", { dailyEmail: true, dailyEmailTime: "06:30" })).toMatchObject({
       dailyEmail: true,
@@ -144,6 +146,9 @@ describe("settings", () => {
     expect(refusal(() => store.putSettings("odin", { dailyEmailTime: "7:00" })).code).toBe("invalid");
     expect(refusal(() => store.putSettings("odin", { dailyEmailTime: "24:00" })).code).toBe("invalid");
     expect(refusal(() => store.putSettings("odin", { dailyEmail: "yes" })).code).toBe("invalid");
+    expect(refusal(() => store.putSettings("odin", { notifyBefore: 7 })).code).toBe("invalid");
+    expect(refusal(() => store.putSettings("odin", { allDayAt: "8:00" })).code).toBe("invalid");
+    expect(store.putSettings("odin", { allDayAt: null }).allDayAt).toBeNull();
     expect(store.putSettings("odin", { homeZone: "america/sao_paulo" }).homeZone).toBe("America/Sao_Paulo");
     expect(refusal(() => store.putSettings("odin", { homeZone: "Mars/Base" })).code).toBe("invalid");
     expect(refusal(() => store.putSettings("odin", { homeZone: "UTC+03:00" })).code).toBe("invalid");

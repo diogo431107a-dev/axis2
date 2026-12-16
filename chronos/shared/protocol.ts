@@ -163,6 +163,10 @@ export interface Settings {
   dailyEmail: boolean;
   /** when it goes out, HH:MM in the home zone */
   dailyEmailTime: string;
+  /** push notifications: minutes before a timed event starts (0: at its start), one of NOTIFY_BEFORE */
+  notifyBefore: number;
+  /** push notifications: the HH:MM, on the home zone's clock, on an all-day event's first day; null: none */
+  allDayAt: string | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -171,7 +175,56 @@ export const DEFAULT_SETTINGS: Settings = {
   defaultDuration: 60,
   dailyEmail: false,
   dailyEmailTime: "07:00",
+  notifyBefore: 0,
+  allDayAt: "08:00",
 };
+
+/** The choices for Settings.notifyBefore, in minutes. */
+export const NOTIFY_BEFORE = [0, 5, 10, 15, 30, 60] as const;
+
+// ── Push notifications ────────────────────────────────────────────────────────────────────────
+
+export const PUSH_LIMITS = {
+  /** devices one user can turn notifications on for */
+  subscriptions: 20,
+  endpointChars: 1000,
+  labelChars: 100,
+} as const;
+
+/** POST /api/push/subscriptions: what the browser's PushSubscription.toJSON() gives, and a name for the device. */
+export interface PushSubscriptionFields {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+  /** "Chrome on Windows" */
+  label: string;
+}
+
+/** A device notifications go to, as GET /api/push/subscriptions lists them. */
+export interface PushDevice {
+  id: string;
+  endpoint: string;
+  label: string;
+  createdAt: string;
+  lastSentAt: string | null;
+  /** why the last try failed, or null */
+  lastError: string | null;
+}
+
+/** What the service worker shows: the payload of every push. */
+export interface PushMessage {
+  title: string;
+  body: string;
+  /** the same tag replaces an earlier notification instead of adding one */
+  tag: string;
+  /** the page to open on a click, a path on Chronos */
+  url: string;
+}
+
+/** POST /api/push/test answers how many devices it reached. */
+export interface PushTestResult {
+  sent: number;
+  failed: number;
+}
 
 /** An event as an import sends it: read from an .ics file by the page, or from a backup. */
 export interface ImportEvent {
