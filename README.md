@@ -24,6 +24,7 @@ A suite of web modules behind one sign-in. It starts with **Heimdall**, the logi
 | [Hermod](hermod/README.md)                            | Letters to your future self, emailed on the day you choose (Tier 2)                     |
 | [Jörmungandr](jormungandr/README.md)                  | A card battler: summon, grow and battle cards; starts when someone opens it (Tier 2)    |
 | [Valgrind](valgrind/README.md)                        | A turn-based 3D RPG: four heroes, a ring road and a dragon; starts when opened (Tier 2) |
+| [Skalds](skalds/README.md)                            | The public blog at www…/blog: anyone reads, Tier 2 and up publish; no comments          |
 | [heimdall-client](packages/heimdall-client/README.md) | How a module learns who is signed in (a package, not a service)                         |
 | [data-exchange](packages/data-exchange/README.md)     | "Your data": export, import and attachment zips, the same in every module (a package)   |
 
