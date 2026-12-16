@@ -53,6 +53,16 @@ deploy/
 
 **Signing out.** If the session ends, a banner asks to sign in again in a new tab. If a different user signs in (in another tab), the page starts over with that user's boards: every request names the user the page belongs to, and the API refuses it (409) if someone else is signed in.
 
+**Sharing.** A board's owner shares it with **Share** in the board's header, with up to 50 people, each **Read only** or **Read & write**. A list or a card can't be shared on its own.
+
+- **Who:** you type the person's exact username or email address. Valkyrie asks Heimdall for that one account (`findUser`); there is no list or search of the people who have accounts, and a part of a name finds nobody. The board keeps their id, and Valkyrie asks Heimdall for current names when it shows them (`userNames`, kept five minutes).
+- **At once:** the board appears in their sidebar under **Shared with me**, with nothing to accept. Someone whose plan doesn't include Valkyrie can be added; the dialog says so, and they see it once their plan includes it.
+- **Read only** shows the board and its cards, and nothing can be dragged, added, changed or deleted. **Read & write** lets them work on its lists, cards, checklists and labels. What they add is the owner's and counts against the owner's limits. Renaming, recolouring, deleting, ordering and sharing the board stay the owner's.
+- **Cards stay with their owner:** a card moves only between boards of the same person, so nobody can move a card from a shared board onto their own, or the other way. The owner can still move cards between their own boards, shared or not.
+- **Together:** each sees the other's changes when their window gets the focus. Two saves of the same card: the later one is told the card changed and shows both.
+- **Leaving:** the ⇥ button in the header of a board shared with you takes it off your list. The owner can share it again.
+- **Your data** holds only your own boards, without the people they are shared with. A deleted board takes its shares with it, and a user deleted in Heimdall drops out of every share within the hour.
+
 ## Using it
 
 **With the mouse,** drag a card to another place in its list or to another list; a gap opens where it will land, and the board scrolls when the card nears its edge (a list scrolls near its top or bottom). Drag a list by its name. Esc while dragging puts it back. A click without dragging opens the card.
@@ -92,34 +102,38 @@ The database is created at `data/valkyrie.db` on first run. If `STATE_DIRECTORY`
 
 Every endpoint but `/healthz` requires a Heimdall session on Tier 1 or above (`401 { error, loginUrl }` without one). Writes must be `application/json` and come from Valkyrie's own origin (`403` otherwise). Responses are never cached. Errors are `{ error, code? }`.
 
-| Method | Path                 | Description                                                                                                             |
-| ------ | -------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| GET    | /api/me              | The signed-in user: `{ id, username, name, tier, tierLabel, accountUrl }`                                               |
-| GET    | /api/boards          | The boards, in order, with how many cards each has                                                                      |
-| POST   | /api/boards          | `{ name, color, template? }` → the new board (`409 exists` if the name is taken, ignoring case)                         |
-| GET    | /api/boards/:id      | The whole board: `{ board, lists, labels, cards }`, in the order shown                                                  |
-| PATCH  | /api/boards/:id      | `{ name?, color? }`                                                                                                     |
-| DELETE | /api/boards/:id      | Delete a board with everything on it                                                                                    |
-| POST   | /api/boards/:id/move | `{ afterId }` (null: first) → the boards in their new order                                                             |
-| POST   | /api/lists           | `{ boardId, name }` → the new list, last on the board                                                                   |
-| PATCH  | /api/lists/:id       | `{ name }`                                                                                                              |
-| DELETE | /api/lists/:id       | Delete a list and its cards                                                                                             |
-| POST   | /api/lists/:id/move  | `{ afterId }` → the board's lists in their new order                                                                    |
-| POST   | /api/labels          | `{ boardId, name, color }` → the new label                                                                              |
-| PATCH  | /api/labels/:id      | `{ name?, color? }`                                                                                                     |
-| DELETE | /api/labels/:id      | Delete a label (it comes off its cards)                                                                                 |
-| POST   | /api/cards           | `{ listId, title, afterId? }` (no `afterId`: last) → the card as the board shows it                                     |
-| GET    | /api/cards/:id       | The card with its description and checklist                                                                             |
-| PATCH  | /api/cards/:id       | `{ rev, title?, description?, dueDate?, labelIds? }` → the card; `409 conflict` with the current `card` if `rev` is old |
-| DELETE | /api/cards/:id       | Delete a card                                                                                                           |
-| POST   | /api/cards/:id/move  | `{ listId, afterId }`, the list on any of the user's boards → `{ card, droppedLabels }`                                 |
-| POST   | /api/cards/:id/items | `{ text }` → a new checklist item, last                                                                                 |
-| PATCH  | /api/items/:id       | `{ text?, done? }`                                                                                                      |
-| DELETE | /api/items/:id       | Delete a checklist item                                                                                                 |
-| POST   | /api/items/:id/move  | `{ afterId }` → the checklist in its new order                                                                          |
-| GET    | /api/data            | Your data: every board, with everything on it, as one JSON file                                                         |
-| PUT    | /api/data            | Replace your boards with such a file (`?preview=1`: only count)                                                         |
-| GET    | /healthz             | `ok` while the service runs (not served through Caddy)                                                                  |
+| Method | Path                           | Description                                                                                                                                                         |
+| ------ | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | /api/me                        | The signed-in user: `{ id, username, name, tier, tierLabel, accountUrl }`                                                                                           |
+| GET    | /api/boards                    | Your boards in order, then those shared with you, with how many cards each has, its `owner`, your `role`, `shared` and, for a shared one, `ownerPerson`             |
+| POST   | /api/boards                    | `{ name, color, template? }` → the new board (`409 exists` if the name is taken, ignoring case)                                                                     |
+| GET    | /api/boards/:id                | The whole board: `{ board, lists, labels, cards }`, in the order shown                                                                                              |
+| PATCH  | /api/boards/:id                | `{ name?, color? }`                                                                                                                                                 |
+| DELETE | /api/boards/:id                | Delete a board with everything on it                                                                                                                                |
+| POST   | /api/boards/:id/move           | `{ afterId }` (null: first) → the boards in their new order                                                                                                         |
+| GET    | /api/boards/:id/shares         | Who the board is shared with: `[{ username: <Heimdall id>, permission, person }]` (owner only)                                                                      |
+| POST   | /api/boards/:id/shares         | `{ q, permission }`: share with the account whose username or email is exactly `q` → `{ shares, added: { id, username, name, allowed } }`; `404` when there is none |
+| PUT    | /api/boards/:id/shares/:person | `{ permission }` for someone it is already shared with                                                                                                              |
+| DELETE | /api/boards/:id/shares/:person | Stop sharing with them (owner); `me` takes it off your own list                                                                                                     |
+| POST   | /api/lists                     | `{ boardId, name }` → the new list, last on the board                                                                                                               |
+| PATCH  | /api/lists/:id                 | `{ name }`                                                                                                                                                          |
+| DELETE | /api/lists/:id                 | Delete a list and its cards                                                                                                                                         |
+| POST   | /api/lists/:id/move            | `{ afterId }` → the board's lists in their new order                                                                                                                |
+| POST   | /api/labels                    | `{ boardId, name, color }` → the new label                                                                                                                          |
+| PATCH  | /api/labels/:id                | `{ name?, color? }`                                                                                                                                                 |
+| DELETE | /api/labels/:id                | Delete a label (it comes off its cards)                                                                                                                             |
+| POST   | /api/cards                     | `{ listId, title, afterId? }` (no `afterId`: last) → the card as the board shows it                                                                                 |
+| GET    | /api/cards/:id                 | The card with its description and checklist                                                                                                                         |
+| PATCH  | /api/cards/:id                 | `{ rev, title?, description?, dueDate?, labelIds? }` → the card; `409 conflict` with the current `card` if `rev` is old                                             |
+| DELETE | /api/cards/:id                 | Delete a card                                                                                                                                                       |
+| POST   | /api/cards/:id/move            | `{ listId, afterId }`, the list on any of the user's boards → `{ card, droppedLabels }`                                                                             |
+| POST   | /api/cards/:id/items           | `{ text }` → a new checklist item, last                                                                                                                             |
+| PATCH  | /api/items/:id                 | `{ text?, done? }`                                                                                                                                                  |
+| DELETE | /api/items/:id                 | Delete a checklist item                                                                                                                                             |
+| POST   | /api/items/:id/move            | `{ afterId }` → the checklist in its new order                                                                                                                      |
+| GET    | /api/data                      | Your data: every board, with everything on it, as one JSON file                                                                                                     |
+| PUT    | /api/data                      | Replace your boards with such a file (`?preview=1`: only count)                                                                                                     |
+| GET    | /healthz                       | `ok` while the service runs (not served through Caddy)                                                                                                              |
 
 A move names the item it now follows in its list (`afterId`, or `null` for first), never a position number; the server answers `400` if that item isn't there. Card revisions come from one counter for the whole database; moving a card within a board doesn't change it, moving it to another board does (its labels change). The page sends `X-Valkyrie-User: <user id>` with every request; the API answers `409 other-user` if someone else is signed in. The types are in [`shared/protocol.ts`](shared/protocol.ts).
 

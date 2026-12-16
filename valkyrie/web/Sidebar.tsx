@@ -1,9 +1,10 @@
 import { useRef } from "react";
-import { Database, Keyboard, Plus, User } from "lucide-react";
+import { Database, Keyboard, Plus, Share2, User } from "lucide-react";
 import type { Me } from "@axis2/heimdall-client/browser";
 import type { Board } from "../shared/protocol.ts";
 import { startSort } from "./board/dnd.ts";
 import { COLOR_CLASSES } from "./colors.ts";
+import { who } from "./format.ts";
 import { AboutButton } from "./ui/About.tsx";
 import { iconButton, primaryButton } from "./ui/buttons.ts";
 import { Link } from "./ui/Link.tsx";
@@ -28,7 +29,9 @@ const navItem = (active: boolean) =>
       : "text-stone-600 hover:bg-stone-200/60 hover:text-stone-900"
   }`;
 
-export function Sidebar({ me, boards, activeId, onMoveBoard, onDialog, onNavigate }: SidebarProps) {
+export function Sidebar({ me, boards: all, activeId, onMoveBoard, onDialog, onNavigate }: SidebarProps) {
+  const boards = all.filter((b) => b.role === "owner");
+  const withMe = all.filter((b) => b.role !== "owner");
   const list = useRef<HTMLUListElement>(null);
   const rows = () => [...(list.current?.querySelectorAll<HTMLElement>("[data-board-row]") ?? [])];
 
@@ -88,11 +91,39 @@ export function Sidebar({ me, boards, activeId, onMoveBoard, onDialog, onNavigat
               >
                 <span className={`h-3 w-3 shrink-0 rounded-sm ${COLOR_CLASSES[b.color].dot}`} aria-hidden />
                 <span className="truncate">{b.name}</span>
+                {b.shared && <Share2 className="ml-auto h-3 w-3 shrink-0 text-stone-400" aria-label="Shared" />}
               </Link>
             </li>
           ))}
         </ul>
       </div>
+
+      {withMe.length > 0 && (
+        <div>
+          <h2 className="mb-1 px-4 text-xs font-semibold tracking-wide text-stone-400 uppercase">Shared with me</h2>
+          <ul className="space-y-0.5 px-2">
+            {withMe.map((b) => (
+              <li key={b.id}>
+                <Link
+                  to={{ boardId: b.id, cardId: null }}
+                  onClick={onNavigate}
+                  className={navItem(b.id === activeId)}
+                  title={`Shared by ${who(b.ownerPerson)}${b.role === "viewer" ? ", to read only" : ""}`}
+                >
+                  <span className={`h-3 w-3 shrink-0 rounded-sm ${COLOR_CLASSES[b.color].dot}`} aria-hidden />
+                  <span className="min-w-0">
+                    <span className="block truncate">{b.name}</span>
+                    <span className="block truncate text-xs font-normal text-stone-400">
+                      {b.ownerPerson?.name || b.ownerPerson?.username || "someone"}
+                      {b.role === "viewer" && " · read only"}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <ul className="mt-auto space-y-0.5 px-2">
         <li>

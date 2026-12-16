@@ -80,6 +80,19 @@ const migrations: ((db: DatabaseSync) => void)[] = [
       INSERT INTO meta (key, value) VALUES ('rev', 0);
     `);
   },
+  // v2: who each board is shared with. username holds their Heimdall id, as owner does.
+  (db) => {
+    db.exec(`
+      CREATE TABLE board_shares (
+        board_id   TEXT NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+        username   TEXT NOT NULL,
+        permission TEXT NOT NULL CHECK (permission IN ('read', 'write')),
+        created_at TEXT NOT NULL,
+        PRIMARY KEY (board_id, username)
+      );
+      CREATE INDEX board_shares_user ON board_shares (username);
+    `);
+  },
 ];
 
 /** Opens (creating if needed) the database at `file`, or ":memory:", at the latest schema. */

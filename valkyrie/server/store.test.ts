@@ -372,3 +372,110 @@ it("removes the boards of users deleted from Heimdall", () => {
   expect(store.boards("odin")).toHaveLength(1);
   expect(store.forgetOwners(["loki"], 3)).toEqual([]);
 });
+
+describe("sharing a board", () => {
+  const share = (person: string, permission: "read" | "write") =>
+    store.putShare("odin", board.board.id, person, permission);
+
+  it("shows a shared board after the user's own, and to nobody else", () => {
+    store.createBoard("freya", { name: "Home", color: "green" });
+    share("freya", "read");
+    expect(store.boards("freya").map((b) => [b.name, b.role, b.owner])).toEqual([
+      ["Home", "owner", "freya"],
+      ["Work", "viewer", "odin"],
+    ]);
+    expect(store.boards("odin")[0]).toMatchObject({ role: "owner", shared: true });
+    expect(store.board("freya", board.board.id).board).toMatchObject({ role: "viewer", shared: false });
+    expect(refusal(() => store.board("thor", board.board.id)).status).toBe(404);
+    expect(store.boards("thor")).toEqual([]);
+  });
+
+  it("lets a reader look, and nothing else", () => {
+    const card = add(todo, "Plan");
+    share("freya", "read");
+    expect(layout("freya")).toBe("To do: Plan | Doing:  | Done: ");
+    expect(store.card("freya", card).title).toBe("Plan");
+    const label = board.labels[0]!.id;
+    const item = store.createItem("odin", card, { text: "step" }).id;
+    for (const fn of [
+      () => store.createCard("freya", { listId: todo, title: "Mine" }),
+      () => store.patchCard("freya", card, { title: "X" }),
+      () => store.deleteCard("freya", card),
+      () => store.moveCard("freya", card, { listId: doing, afterId: null }),
+      () => store.createList("freya", { boardId: board.board.id, name: "More" }),
+      () => store.updateList("freya", todo, { name: "Later" }),
+      () => store.createLabel("freya", { boardId: board.board.id, name: "x", color: "red" }),
+      () => store.updateLabel("freya", label, { name: "x" }),
+      () => store.createItem("freya", card, { text: "more" }),
+      () => store.updateItem("freya", item, { done: true }),
+    ]) {
+      expect(refusal(fn).code).toBe("forbidden");
+    }
+  });
+
+  it("lets a writer work on lists, cards, checklists and labels, as the owner's; the board stays the owner's", () => {
+    share("freya", "write");
+    const card = store.createCard("freya", { listId: todo, title: "Hers" }).id;
+    store.moveCard("freya", card, { listId: doing, afterId: null });
+    const item = store.createItem("freya", card, { text: "step" }).id;
+    store.updateItem("freya", item, { done: true });
+    const list = store.createList("freya", { boardId: board.board.id, name: "Later" }).id;
+    store.updateList("freya", list, { name: "Someday" });
+    store.createLabel("freya", { boardId: board.board.id, name: "urgent", color: "red" });
+    expect(layout("odin")).toBe("To do:  | Doing: Hers | Done:  | Someday: ");
+    expect(store.card("odin", card).items).toEqual([{ id: item, text: "step", done: true }]);
+    // What she made is Odin's: it goes with his file, not hers.
+    const data = createDataExchange(db);
+    expect(JSON.stringify(data.exportData("freya"))).not.toContain("Hers");
+    expect(JSON.stringify(data.exportData("odin"))).toContain("Hers");
+
+    expect(refusal(() => store.updateBoard("freya", board.board.id, { name: "Ours" })).status).toBe(403);
+    expect(refusal(() => store.deleteBoard("freya", board.board.id)).status).toBe(403);
+    expect(refusal(() => store.moveBoard("freya", board.board.id, { afterId: null })).status).toBe(404);
+    expect(refusal(() => store.shares("freya", board.board.id)).status).toBe(403);
+    expect(refusal(() => store.putShare("freya", board.board.id, "thor", "read")).status).toBe(403);
+  });
+
+  it("refuses to move a card between one person's board and another's", () => {
+    share("freya", "write");
+    const card = add(todo, "Plan");
+    const mine = store.createBoard("freya", { name: "Home", color: "green" });
+    const myList = store.board("freya", mine.id).lists[0]!.id;
+    expect(refusal(() => store.moveCard("freya", card, { listId: myList, afterId: null })).code).toBe("invalid");
+    const hers = store.createCard("freya", { listId: myList, title: "Hers" }).id;
+    expect(refusal(() => store.moveCard("freya", hers, { listId: todo, afterId: null })).code).toBe("invalid");
+    // The owner can still move cards between their own boards.
+    const other = store.createBoard("odin", { name: "Side", color: "red" });
+    store.moveCard("odin", card, { listId: store.board("odin", other.id).lists[0]!.id, afterId: null });
+    expect(layout("freya")).toBe("To do:  | Doing:  | Done: ");
+  });
+
+  it("checks each share, changes what someone may do, and stops at 50", () => {
+    expect(refusal(() => share("odin", "read")).code).toBe("invalid");
+    expect(refusal(() => store.putShare("odin", board.board.id, "freya", "all")).code).toBe("invalid");
+    share("freya", "read");
+    expect(share("freya", "write")).toEqual([{ username: "freya", permission: "write" }]);
+    for (let i = 1; i < LIMITS.sharesPerBoard; i++) share(`user-${i}`, "read");
+    expect(refusal(() => share("one-more", "read")).code).toBe("invalid");
+  });
+
+  it("lets someone take a shared board off their list, and the owner stop sharing", () => {
+    share("freya", "read");
+    share("thor", "read");
+    store.removeShare("freya", board.board.id, "freya");
+    expect(store.boards("freya")).toEqual([]);
+    expect(refusal(() => store.removeShare("freya", board.board.id, "freya")).status).toBe(404);
+    expect(refusal(() => store.removeShare("thor", board.board.id, "odin")).status).toBe(403);
+    store.removeShare("odin", board.board.id, "thor");
+    expect(store.boards("odin")[0]!.shared).toBe(false);
+  });
+
+  it("ends shares with deleted boards and deleted users", () => {
+    share("freya", "read");
+    store.forgetOwners(["freya"], 1);
+    expect(store.shares("odin", board.board.id)).toEqual([]);
+    share("thor", "read");
+    store.deleteBoard("odin", board.board.id);
+    expect(db.prepare("SELECT count(*) AS n FROM board_shares").get()).toEqual({ n: 0 });
+  });
+});

@@ -15,12 +15,15 @@ import {
   type ErrorCode,
   type Label,
   type List,
+  type Role,
+  type Share,
 } from "../shared/protocol.ts";
 import { freshRanks, rankAfter, rankAtEnd, type Ranked } from "./ranks.ts";
 
 // The only place boards, lists, cards and their checklists are read and written. Every query
 // names the owner (a Heimdall user id), so nobody reaches another user's boards; a row that
-// belongs to someone else answers exactly like one that doesn't exist.
+// belongs to someone else answers exactly like one that doesn't exist. A board shared with
+// someone is reached through actingOwner() (see Sharing, at the end), which says whose it is.
 
 /** A request the store refuses, with the HTTP status to answer. */
 export class StoreError extends Error {
@@ -38,6 +41,9 @@ export class StoreError extends Error {
 
 interface BoardRow {
   id: string;
+  owner: string;
+  /** 1 when one of the owner's boards is shared with someone */
+  shared?: number;
   name: string;
   color: Color;
   rank: string;
@@ -159,8 +165,9 @@ export const nameKey = (name: string) => name.normalize("NFC").toLowerCase();
 const labelKey = (l: { name: string; color: Color }) => `${nameKey(l.name)}\n${l.color}`;
 
 export function createStore(db: DatabaseSync) {
-  const BOARD = `SELECT b.id, b.name, b.color, b.rank,
-      (SELECT count(*) FROM cards c WHERE c.board_id = b.id) AS cards
+  const BOARD = `SELECT b.id, b.owner, b.name, b.color, b.rank,
+      (SELECT count(*) FROM cards c WHERE c.board_id = b.id) AS cards,
+      EXISTS (SELECT 1 FROM board_shares s WHERE s.board_id = b.id) AS shared
     FROM boards b WHERE b.owner = ?`;
   const selectBoards = db.prepare(`${BOARD} ORDER BY b.rank, b.id`);
   const selectBoard = db.prepare(`${BOARD} AND b.id = ?`);
@@ -252,6 +259,10 @@ export function createStore(db: DatabaseSync) {
     FROM boards b WHERE ${DELETED_OWNER} GROUP BY owner ORDER BY owner`);
   // Boards take their lists, labels, cards and checklists with them.
   const deleteDeleted = db.prepare(`DELETE FROM boards WHERE ${DELETED_OWNER}`);
+  // Shares with deleted users go too.
+  const deleteDeletedShares = db.prepare(
+    "DELETE FROM board_shares WHERE username IN (SELECT value FROM json_each($ids))",
+  );
 
   /** Runs `fn` in one transaction. */
   function transaction<T>(fn: () => T): T {
@@ -270,7 +281,15 @@ export function createStore(db: DatabaseSync) {
   const count = (stmt: { get: (...a: string[]) => unknown }, ...args: string[]) =>
     (stmt.get(...args) as { n: number }).n;
 
-  const toBoard = (row: BoardRow): Board => ({ id: row.id, name: row.name, color: row.color, cards: row.cards });
+  const toBoard = (row: BoardRow): Board => ({
+    id: row.id,
+    name: row.name,
+    color: row.color,
+    cards: row.cards,
+    owner: row.owner,
+    role: "owner",
+    shared: row.shared === 1,
+  });
   const toList = (row: ListRow): List => ({ id: row.id, name: row.name });
   const toLabel = (row: LabelRow): Label => ({ id: row.id, name: row.name, color: row.color });
   const toItem = (row: ItemRow): ChecklistItem => ({ id: row.id, text: row.text, done: row.done === 1 });
@@ -422,7 +441,7 @@ export function createStore(db: DatabaseSync) {
     return labels.filter((l) => wanted.has(l.id)).map((l) => l.id);
   }
 
-  return {
+  const own = {
     // ── Boards ───────────────────────────────────────────────────────────────────────────────
 
     boards(owner: string): Board[] {
@@ -698,10 +717,174 @@ export function createStore(db: DatabaseSync) {
       return transaction(() => {
         const removed = countDeletedOwners.all({ $ids }) as { owner: string; cards: number }[];
         deleteDeleted.run({ $ids });
+        deleteDeletedShares.run({ $ids });
         setDeletedSeq.run(seq);
         return removed;
       });
     },
+  };
+
+  // ── Sharing ──────────────────────────────────────────────────────────────────────────────
+  // Everything above works on the data of one owner. A board shared with someone lets them read it,
+  // or with "write" also work on its lists, labels, cards and checklists, as its owner: whatever
+  // they add is the owner's and counts against the owner's limits. Renaming, deleting, ordering
+  // and sharing a board stay its owner's.
+
+  /** Whose data a row is, and on which board, without asking who is looking. */
+  const WHERE_IS = {
+    board: db.prepare("SELECT owner, id AS board_id FROM boards WHERE id = ?"),
+    list: db.prepare("SELECT owner, board_id FROM lists WHERE id = ?"),
+    label: db.prepare("SELECT owner, board_id FROM labels WHERE id = ?"),
+    card: db.prepare("SELECT owner, board_id FROM cards WHERE id = ?"),
+    "checklist item": db.prepare(
+      "SELECT c.owner, c.board_id FROM checklist_items i JOIN cards c ON c.id = i.card_id WHERE i.id = ?",
+    ),
+  };
+  type Kind = keyof typeof WHERE_IS;
+  const selectPermission = db.prepare("SELECT permission FROM board_shares WHERE board_id = ? AND username = ?");
+  const selectShares = db.prepare(
+    "SELECT username, permission FROM board_shares WHERE board_id = ? ORDER BY created_at, username",
+  );
+  const insertShare = db.prepare(
+    "INSERT INTO board_shares (board_id, username, permission, created_at) VALUES (?, ?, ?, ?)",
+  );
+  const updateShare = db.prepare("UPDATE board_shares SET permission = ? WHERE board_id = ? AND username = ?");
+  const deleteShare = db.prepare("DELETE FROM board_shares WHERE board_id = ? AND username = ?");
+  const selectSharedBoards = db.prepare(`
+    SELECT b.id, b.owner, b.name, b.color, b.rank, s.permission,
+      (SELECT count(*) FROM cards c WHERE c.board_id = b.id) AS cards
+    FROM boards b JOIN board_shares s ON s.board_id = b.id
+    WHERE s.username = ? ORDER BY lower(b.name), b.id`);
+  const forbidden = (message: string): never => {
+    throw new StoreError(403, message, "forbidden");
+  };
+  const roleOf = (permission: string): Role => (permission === "write" ? "editor" : "viewer");
+
+  /**
+   * The owner whose data the row is (its board's owner), when `user` may reach it: theirs, or on a
+   * board shared with them, to write when `write`. Anything else answers as if it weren't there.
+   */
+  function actingOwner(user: string, kind: Kind, id: unknown, write: boolean): string {
+    const row =
+      typeof id === "string" ? (WHERE_IS[kind].get(id) as { owner: string; board_id: string } | undefined) : undefined;
+    if (!row) return notFound(kind);
+    if (row.owner === user) return user;
+    const share = selectPermission.get(row.board_id, user) as { permission: string } | undefined;
+    if (!share) return notFound(kind);
+    if (write && share.permission !== "write") forbidden("This board is shared with you to read only");
+    return row.owner;
+  }
+
+  /** One of the user's own boards; a board shared with them is refused with `message`. */
+  function ownBoard(user: string, id: string, message: string): void {
+    if (actingOwner(user, "board", id, false) !== user) forbidden(message);
+  }
+
+  /** The user's own boards in their order, then the boards shared with them by name. */
+  function boards(user: string): Board[] {
+    const shared = (selectSharedBoards.all(user) as unknown as (BoardRow & { permission: string })[]).map(
+      (row): Board => ({ ...toBoard(row), role: roleOf(row.permission), shared: false }),
+    );
+    return [...own.boards(user), ...shared];
+  }
+
+  return {
+    ...own,
+    boards,
+
+    board(user: string, id: string): BoardData {
+      const owner = actingOwner(user, "board", id, false);
+      const data = own.board(owner, id);
+      if (owner === user) return data;
+      const share = selectPermission.get(id, user) as { permission: string };
+      return { ...data, board: { ...data.board, role: roleOf(share.permission), shared: false } };
+    },
+    updateBoard(user: string, id: string, input: unknown): Board {
+      ownBoard(user, id, "Only its owner can rename this board");
+      return own.updateBoard(user, id, input);
+    },
+    deleteBoard(user: string, id: string): void {
+      ownBoard(user, id, "Only its owner can delete this board");
+      own.deleteBoard(user, id);
+    },
+    moveBoard(user: string, id: string, input: unknown): Board[] {
+      own.moveBoard(user, id, input);
+      return boards(user);
+    },
+
+    createList: (user: string, input: unknown) =>
+      own.createList(actingOwner(user, "board", objectBody(input).boardId, true), input),
+    updateList: (user: string, id: string, input: unknown) =>
+      own.updateList(actingOwner(user, "list", id, true), id, input),
+    deleteList: (user: string, id: string) => own.deleteList(actingOwner(user, "list", id, true), id),
+    moveList: (user: string, id: string, input: unknown) =>
+      own.moveList(actingOwner(user, "list", id, true), id, input),
+
+    createLabel: (user: string, input: unknown) =>
+      own.createLabel(actingOwner(user, "board", objectBody(input).boardId, true), input),
+    updateLabel: (user: string, id: string, input: unknown) =>
+      own.updateLabel(actingOwner(user, "label", id, true), id, input),
+    deleteLabel: (user: string, id: string) => own.deleteLabel(actingOwner(user, "label", id, true), id),
+
+    createCard: (user: string, input: unknown) =>
+      own.createCard(actingOwner(user, "list", objectBody(input).listId, true), input),
+    card: (user: string, id: string) => own.card(actingOwner(user, "card", id, false), id),
+    patchCard: (user: string, id: string, input: unknown) =>
+      own.patchCard(actingOwner(user, "card", id, true), id, input),
+    deleteCard: (user: string, id: string) => own.deleteCard(actingOwner(user, "card", id, true), id),
+    /** A card moves only between boards of the same owner: one person's cards never become another's. */
+    moveCard(user: string, id: string, input: unknown): CardMoved {
+      const owner = actingOwner(user, "card", id, true);
+      if (actingOwner(user, "list", objectBody(input).listId, true) !== owner) {
+        invalid("A card can't move between boards of different people");
+      }
+      return own.moveCard(owner, id, input);
+    },
+
+    createItem: (user: string, cardId: string, input: unknown) =>
+      own.createItem(actingOwner(user, "card", cardId, true), cardId, input),
+    updateItem: (user: string, id: string, input: unknown) =>
+      own.updateItem(actingOwner(user, "checklist item", id, true), id, input),
+    deleteItem: (user: string, id: string) => own.deleteItem(actingOwner(user, "checklist item", id, true), id),
+    moveItem: (user: string, id: string, input: unknown) =>
+      own.moveItem(actingOwner(user, "checklist item", id, true), id, input),
+
+    /** Who one of the user's own boards is shared with. */
+    shares(user: string, id: string): Share[] {
+      ownBoard(user, id, "Only its owner can share this board");
+      return selectShares.all(id) as unknown as Share[];
+    },
+
+    /**
+     * Shares the user's board with one more person (`person`: their Heimdall id), or changes what
+     * they may do. Returns everyone it is shared with.
+     */
+    putShare(user: string, id: string, person: string, permission: unknown): Share[] {
+      if (permission !== "read" && permission !== "write") invalid("permission must be read or write");
+      if (person === user) invalid("A board can't be shared with its owner");
+      return transaction(() => {
+        ownBoard(user, id, "Only its owner can share this board");
+        const before = new Map((selectShares.all(id) as unknown as Share[]).map((s) => [s.username, s.permission]));
+        if (!before.has(person)) {
+          if (before.size >= LIMITS.sharesPerBoard) {
+            invalid(`A board can be shared with at most ${LIMITS.sharesPerBoard} people`);
+          }
+          insertShare.run(id, person, permission, new Date().toISOString());
+        } else if (before.get(person) !== permission) updateShare.run(permission, id, person);
+        return selectShares.all(id) as unknown as Share[];
+      });
+    },
+
+    /** Stops sharing a board with one person. Its owner can remove anyone; anyone can remove themselves. */
+    removeShare(user: string, id: string, person: string): void {
+      const owner = actingOwner(user, "board", id, false);
+      if (owner !== user && person !== user) forbidden("Only its owner can change who sees this board");
+      if (Number(deleteShare.run(id, person).changes) === 0) {
+        throw new StoreError(404, "The board isn't shared with them", "not-found");
+      }
+    },
+
+    forgetOwners: own.forgetOwners,
   };
 }
 

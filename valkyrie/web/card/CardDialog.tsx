@@ -117,10 +117,13 @@ export function CardDialog(props: CardDialogProps) {
 
   const list = board.lists.find((l) => l.id === card.listId);
   const labelSet = new Set(card.labelIds);
+  // On a board shared to read only, everything below is shown but can't be changed.
+  const readOnly = board.board.role === "viewer";
 
   return (
     <Dialog title={list ? `In ${list.name}` : "Card"} onClose={props.onClose} wide>
-      <div className="space-y-5">
+      <fieldset disabled={readOnly} className="min-w-0 space-y-5">
+        {readOnly && <p className="text-xs text-sky-800">This board is shared with you to read only.</p>}
         {notice && (
           <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
             {notice}
@@ -243,7 +246,8 @@ export function CardDialog(props: CardDialogProps) {
           <MoveSection
             card={card}
             board={board}
-            boards={props.boards}
+            // A card stays with its owner: only their boards that the user may change.
+            boards={props.boards.filter((b) => b.owner === board.board.owner && b.role !== "viewer")}
             onError={onError}
             onMoved={(boardId, text, dialog) => {
               props.onMoved(boardId, text);
@@ -257,12 +261,12 @@ export function CardDialog(props: CardDialogProps) {
         )}
 
         <div className="flex flex-wrap items-center gap-2 border-t border-stone-100 pt-4">
-          {!moving && (
+          {!moving && !readOnly && (
             <button type="button" className={secondaryButton} onClick={() => setMoving(true)}>
               <ArrowRightLeft className="h-4 w-4" aria-hidden /> Move…
             </button>
           )}
-          {!confirmDelete && (
+          {!confirmDelete && !readOnly && (
             <button type="button" className={dangerButton} onClick={() => setConfirmDelete(true)}>
               <Trash2 className="h-4 w-4" aria-hidden /> Delete…
             </button>
@@ -286,7 +290,7 @@ export function CardDialog(props: CardDialogProps) {
             </div>
           </div>
         )}
-      </div>
+      </fieldset>
     </Dialog>
   );
 }

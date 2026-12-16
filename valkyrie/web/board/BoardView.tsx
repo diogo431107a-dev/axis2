@@ -7,7 +7,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from "react";
-import { Keyboard, Menu as MenuIcon, Plus, Settings, Tag, X } from "lucide-react";
+import { Keyboard, LogOut, Menu as MenuIcon, Plus, Settings, Share2, Tag, Users, X } from "lucide-react";
 import {
   LIMITS,
   type Board,
@@ -22,7 +22,8 @@ import { CardDialog } from "../card/CardDialog.tsx";
 import { BoardDialog } from "../dialogs/BoardDialog.tsx";
 import { ConfirmDialog } from "../dialogs/ConfirmDialog.tsx";
 import { LabelsDialog } from "../dialogs/LabelsDialog.tsx";
-import { count } from "../format.ts";
+import { ShareDialog } from "../dialogs/ShareDialog.tsx";
+import { count, who } from "../format.ts";
 import { go } from "../nav.ts";
 import { iconButton, primaryButton, secondaryButton } from "../ui/buttons.ts";
 import { cardSpotAt, listIndexAt, startDrag } from "./dnd.ts";
@@ -62,6 +63,8 @@ interface BoardViewProps {
   onNotice: (text: string) => void;
   onHelp: () => void;
   onMenu: () => void;
+  /** takes a board shared with the user off their list */
+  onLeave: (board: Board) => void;
 }
 
 type Drag =
@@ -90,7 +93,7 @@ export function BoardView(props: BoardViewProps) {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [addingList, setAddingList] = useState(false);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
-  const [dialog, setDialog] = useState<"board" | "labels" | null>(null);
+  const [dialog, setDialog] = useState<"board" | "labels" | "share" | null>(null);
   const [said, setSaid] = useState("");
 
   // What the handlers read: always the latest, even between renders.
@@ -240,10 +243,20 @@ export function BoardView(props: BoardViewProps) {
 
   function act(intent: Intent, target: Target) {
     const now = dataRef.current!;
+    const viewer = now.board.role === "viewer";
+    if (
+      viewer &&
+      intent.kind !== "focus" &&
+      intent.kind !== "help" &&
+      !(intent.kind === "open" && target.kind === "card")
+    ) {
+      return say("This board is shared with you to read only.");
+    }
     switch (intent.kind) {
       case "focus": {
         const next = moveFocus(now, target, intent.key);
-        if (next) focusTo(next);
+        // A reader's lists have no "Add a card" to go to.
+        if (next && !(viewer && next.kind === "add")) focusTo(next);
         return;
       }
       case "move":
@@ -307,6 +320,11 @@ export function BoardView(props: BoardViewProps) {
   }
 
   function onCardPointerDown(card: CardSummary, e: PointerEvent<HTMLElement>) {
+    if (dataRef.current?.board.role === "viewer") {
+      // Nothing to drag: a press only opens the card.
+      if (e.button === 0) e.currentTarget.addEventListener("pointerup", () => openCard(card.id), { once: true });
+      return;
+    }
     startDrag(e, e.currentTarget, {
       begin: ({ height }) => {
         setHeld(null);
@@ -487,6 +505,7 @@ export function BoardView(props: BoardViewProps) {
         onAdd={(title) => addCard(list.id, title)}
         onMove={(dir) => moveList(list, dir)}
         onDelete={() => askDeleteList(list)}
+        readOnly={d.board.role === "viewer"}
       />,
     );
   }
@@ -500,27 +519,61 @@ export function BoardView(props: BoardViewProps) {
         <button type="button" className={`${iconButton} md:hidden`} aria-label="Menu" onClick={props.onMenu}>
           <MenuIcon className="h-5 w-5" />
         </button>
-        <button
-          type="button"
-          onClick={() => setDialog("board")}
-          title="Name, colour, delete"
-          className="min-w-0 truncate rounded-md px-2 py-1 text-lg font-semibold text-stone-800 hover:bg-stone-100"
-        >
-          {d.board.name}
-        </button>
+        {d.board.role === "owner" ? (
+          <button
+            type="button"
+            onClick={() => setDialog("board")}
+            title="Name, colour, delete"
+            className="min-w-0 truncate rounded-md px-2 py-1 text-lg font-semibold text-stone-800 hover:bg-stone-100"
+          >
+            {d.board.name}
+          </button>
+        ) : (
+          <>
+            <h1 className="min-w-0 truncate px-2 py-1 text-lg font-semibold text-stone-800">{d.board.name}</h1>
+            <span
+              className="hidden shrink-0 items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-xs text-sky-800 sm:flex"
+              title={`${who(d.board.ownerPerson)} shared this board with you`}
+            >
+              <Users className="h-3.5 w-3.5" aria-hidden />
+              {d.board.ownerPerson?.name || d.board.ownerPerson?.username || "someone"}
+              {d.board.role === "viewer" ? " · read only" : ""}
+            </span>
+          </>
+        )}
         <span className="flex-1" />
-        <button type="button" className={secondaryButton} onClick={() => setDialog("labels")}>
-          <Tag className="h-4 w-4" aria-hidden /> <span className="max-sm:sr-only">Labels</span>
-        </button>
-        <button
-          type="button"
-          className={iconButton}
-          aria-label="Board settings"
-          title="Board settings"
-          onClick={() => setDialog("board")}
-        >
-          <Settings className="h-5 w-5" />
-        </button>
+        {d.board.role !== "viewer" && (
+          <button type="button" className={secondaryButton} onClick={() => setDialog("labels")}>
+            <Tag className="h-4 w-4" aria-hidden /> <span className="max-sm:sr-only">Labels</span>
+          </button>
+        )}
+        {d.board.role === "owner" ? (
+          <>
+            <button type="button" className={secondaryButton} onClick={() => setDialog("share")}>
+              <Share2 className="h-4 w-4" aria-hidden />{" "}
+              <span className="max-sm:sr-only">{d.board.shared ? "Shared" : "Share"}</span>
+            </button>
+            <button
+              type="button"
+              className={iconButton}
+              aria-label="Board settings"
+              title="Board settings"
+              onClick={() => setDialog("board")}
+            >
+              <Settings className="h-5 w-5" />
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            className={iconButton}
+            aria-label="Remove from my list"
+            title="Remove from my list"
+            onClick={() => props.onLeave(d.board)}
+          >
+            <LogOut className="h-5 w-5" />
+          </button>
+        )}
         <button
           type="button"
           className={iconButton}
@@ -542,7 +595,9 @@ export function BoardView(props: BoardViewProps) {
       >
         <div className="flex h-full items-start gap-3 p-4">
           {columns}
-          <AddList open={addingList} onOpen={setAddingList} onAdd={addList} full={d.lists.length >= LIMITS.lists} />
+          {d.board.role !== "viewer" && (
+            <AddList open={addingList} onOpen={setAddingList} onAdd={addList} full={d.lists.length >= LIMITS.lists} />
+          )}
         </div>
       </div>
       <div aria-live="polite" className="sr-only">
@@ -611,6 +666,16 @@ export function BoardView(props: BoardViewProps) {
             go({ boardId: null, cardId: null }, true);
           }}
           onError={props.onError}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === "share" && (
+        <ShareDialog
+          board={d.board}
+          onChanged={() => {
+            props.onBoardsChanged();
+            void load();
+          }}
           onClose={() => setDialog(null)}
         />
       )}

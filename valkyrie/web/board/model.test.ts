@@ -19,7 +19,7 @@ function board(layout: string): BoardData {
   const columns = layout.split("|").map((s) => s.trim().split(/\s+/).filter(Boolean));
   const lists = columns.map((_, i) => ({ id: `L${i}`, name: `List ${i}` }));
   return {
-    board: { id: "b", name: "B", color: "blue", cards: 0 },
+    board: { id: "b", name: "B", color: "blue", cards: 0, owner: "odin", role: "owner", shared: false },
     lists,
     labels: [],
     cards: columns.flatMap((ids, i) => ids.map((id) => card(id, `L${i}`))),
