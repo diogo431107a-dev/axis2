@@ -50,6 +50,7 @@ web/
   main.js            start-up
 public/
   angels/            the paintings of Lunaria and Alecta (see docs/credits.md)
+  companions/        each class's painting (.webp) and battle sprite (.png), made by tools/companion-art.py
 deploy/
   axis2-angelsaga.service  systemd unit (sandboxed)
   axis2-angelsaga.caddy    Caddy site: /api and /healthz to the service, everything else from dist/web

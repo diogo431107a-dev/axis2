@@ -85,9 +85,52 @@ export function propLayer(name, tint) {
     y: HAND.y - P.gy,
   };
 }
+/* ---------- companion art: one picture per class, made from the owner's paintings ----------
+   Each class has a battle sprite (public/companions/<class>.png) and a portrait (<class>.webp).
+   loadArt() reads every sprite into the same cells a grid makes, so painting, the hit flash and
+   the dissolve treat it like any other sprite. A sprite that isn't loaded falls back to the grid. */
+export const ART = {};
+export const artUrl = (cls, ext) => `/companions/${cls.toLowerCase()}.${ext}`;
+export function cellsFromImage(img) {
+  const c = document.createElement("canvas");
+  c.width = img.naturalWidth;
+  c.height = img.naturalHeight;
+  const g = c.getContext("2d");
+  g.drawImage(img, 0, 0);
+  const d = g.getImageData(0, 0, c.width, c.height).data;
+  const cells = [];
+  for (let y = 0; y < c.height; y++)
+    for (let x = 0; x < c.width; x++) {
+      const i = (y * c.width + x) * 4;
+      if (d[i + 3] < 128) continue;
+      cells.push([x, y, "#" + ((1 << 24) | (d[i] << 16) | (d[i + 1] << 8) | d[i + 2]).toString(16).slice(1)]);
+    }
+  return { cells, minX: 0, minY: 0, maxX: c.width - 1, maxY: c.height - 1, gw: c.width, gh: c.height, hd: true };
+}
+// Resolves once every class's sprite has loaded or failed, or after a few seconds at most.
+export function loadArt(ms = 4000) {
+  const one = (cls) =>
+    new Promise((res) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          ART[cls] = cellsFromImage(img);
+        } catch {
+          // unreadable: the grid stays
+        }
+        res();
+      };
+      img.onerror = () => res();
+      img.src = artUrl(cls, "png");
+    });
+  return Promise.race([Promise.all(Object.keys(CLASSES).map(one)), new Promise((r) => setTimeout(r, ms))]);
+}
+// Art sprites have about three times a grid's detail, so they are drawn at half a grid's scale.
+export const scaleFor = (sp, s) => (sp.hd ? Math.max(1, Math.floor(s / 2)) : s);
 export function companionSprite(h) {
   const a = ATTR[h.attr],
     cls = CLASSES[a.cls];
+  if (ART[a.cls]) return ART[a.cls];
   const skin = SKINS[hashId(h.id) % SKINS.length];
   const pal = {
     o: "#1b1424",
@@ -126,6 +169,7 @@ export function paint(g, sp, x, y, s, opt) {
 }
 // Place a sprite by the bottom-centre of its base grid (its "feet").
 export function paintAtFeet(g, sp, fx, fy, s, opt) {
+  s = scaleFor(sp, s);
   paint(g, sp, fx - (sp.gw * s) / 2, fy - sp.gh * s, s, opt);
 }
 export function spriteFor(spec) {
@@ -146,7 +190,7 @@ export function hydrate(root) {
   root.querySelectorAll("canvas[data-sprite]").forEach((cv) => {
     const sp = spriteFor(cv.dataset.sprite);
     if (!sp) return;
-    const s = +cv.dataset.s || 2;
+    const s = scaleFor(sp, +cv.dataset.s || 2);
     const w = sp.maxX - sp.minX + 1,
       h = sp.maxY - sp.minY + 1;
     cv.width = w;

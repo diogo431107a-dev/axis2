@@ -12,6 +12,7 @@ import {
   spellLvOf,
 } from "../rules/core.js";
 import { viceNow } from "../rules/vices.js";
+import { artUrl } from "../sprites.js";
 import { state } from "../state.js";
 import { ago, bar, esc, formErr, historyBox, hpBar, mpBar, pct, statusChips, viceConfirm } from "./parts.js";
 
@@ -41,7 +42,7 @@ export function compCard(h) {
   const inParty = s.party.includes(h.id);
   return `<article class="win comp ${inParty ? "in-party" : ""} ${isKO(h) ? "is-ko" : ""}" style="--c:${a.color}">
     <div class="comp-top">
-      <canvas class="px" data-sprite="comp:${h.id}" data-s="3"></canvas>
+      <img class="comp-portrait" src="${artUrl(a.cls, "webp")}" alt="${a.cls}">
       <div class="comp-id">
         ${s.ui.renameFor === h.id ? renameForm(h) : `<h3 class="comp-name">${esc(h.name)}</h3>`}
         <div class="comp-meta"><span class="attr-chip">${a.icon} +${pointsOf(h)} ${a.name}</span><span>${a.cls}</span></div>

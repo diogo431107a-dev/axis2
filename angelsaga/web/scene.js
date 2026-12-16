@@ -1,7 +1,16 @@
 import { ANGELS, ATTR, ENEMY_BY_KEY, STATUSES, TIERS } from "./data.js";
 import { canAct, findHabit, isKO, maxHpOf, maxMpOf } from "./rules/core.js";
 import { angelHere } from "./rules/fight.js";
-import { ambient, angelSprite, companionSprite, enemySprite, makeBg, paintAtFeet, tombSprite } from "./sprites.js";
+import {
+  ambient,
+  angelSprite,
+  companionSprite,
+  enemySprite,
+  makeBg,
+  paintAtFeet,
+  scaleFor,
+  tombSprite,
+} from "./sprites.js";
 import { state } from "./state.js";
 import { RM, hpColor } from "./views/parts.js";
 
@@ -58,12 +67,13 @@ export function tween(ms, fn) {
   });
 }
 // Feet positions on the 320×180 stage, by party slot. The first slot is front and centre.
+// Staggered so the companions' taller art doesn't hide the ones behind.
 export const FORMATION = [
-  [206, 141],
-  [258, 124],
-  [206, 114],
-  [258, 156],
-  [206, 168],
+  [198, 148],
+  [256, 128],
+  [160, 120],
+  [290, 160],
+  [230, 171],
 ];
 export const ENEMY_FEET = [88, 158];
 // The Angel's place: behind the party, off the ground. She never strikes, so she never moves from it.
@@ -159,9 +169,11 @@ export function drawScene(now, dt) {
     const o = BT.offsets[u.id] || { x: 0, y: 0 };
     const done = !canAct(state, u) && !BT.offsets[u.id];
     const b = RM || done ? 0 : Math.round(Math.sin(now / 380 + i * 1.7) * 0.8);
+    const csp = companionSprite(u),
+      top = csp.gh * scaleFor(csp, 2); // the sprite's height above its feet
     groundShadow(g, fx + o.x, fy, 18);
     g.globalAlpha = done ? 0.6 : 1;
-    paintAtFeet(g, companionSprite(u), fx + o.x, fy + o.y + b, 2, { white: (BT.hits[u.id] || 0) > 0.45 });
+    paintAtFeet(g, csp, fx + o.x, fy + o.y + b, 2, { white: (BT.hits[u.id] || 0) > 0.45 });
     g.globalAlpha = 1;
     // guard shield, ward ring, ailment pips, HP and MP bars
     if (u.guardTurn === state.turn) {
@@ -175,9 +187,9 @@ export function drawScene(now, dt) {
     }
     u.statuses.forEach((x, k) => {
       g.fillStyle = "#1b1424";
-      g.fillRect(fx - 9 + k * 5, fy - 37, 5, 5);
+      g.fillRect(fx - 9 + k * 5, fy - top - 7, 5, 5);
       g.fillStyle = STATUSES[x.id].color;
-      g.fillRect(fx - 8 + k * 5, fy - 36, 3, 3);
+      g.fillRect(fx - 8 + k * 5, fy - top - 6, 3, 3);
     });
     const w = 18,
       hmax = maxHpOf(u, state),

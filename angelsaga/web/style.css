@@ -763,6 +763,17 @@ a.btn {
 .comp-top .px {
   flex: none;
 }
+/* the class's painting, standing at the card's left */
+.comp-portrait {
+  flex: none;
+  width: 72px;
+  height: 120px;
+  object-fit: contain;
+  object-position: bottom;
+}
+.comp.is-ko .comp-portrait {
+  filter: grayscale(1);
+}
 .comp-id {
   flex: 1;
   min-width: 0;
