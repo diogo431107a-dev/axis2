@@ -1,0 +1,8 @@
+{
+  "key": "runar",
+  "name": "Runar",
+  "what": "Wiki",
+  "about": "Runar's dev server (pnpm dev): the wiki at http://127.0.0.1:4021/wiki.",
+  "url": "http://127.0.0.1:4021/wiki",
+  "tier": "2"
+}
