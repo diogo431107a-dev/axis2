@@ -2,6 +2,10 @@
 
 Each module has its own changelog in its folder. This file lists the releases of Axis 2 as a whole, with every module's version at the time.
 
+## Unreleased
+
+- **Releases tag themselves.** When a release reaches `main` on GitHub, GitHub now adds its version tags (`axis2-v…` and one per module) by itself, so a release no longer stalls when Claude can't push tags. It also catches up on any recent release that was left without its tags, such as 0.0.192.
+
 ## 0.0.192 — 2026-12-16
 
 - **Angel Saga: a tidier Angels page.** The two Angel cards now share the whole width of the page, so their tables read in full lines instead of a word a line, nothing spills past a card's edge, an Angel at her highest level has no empty column, and Lunaria's name can be read on the light theme. See Angel Saga's changelog.

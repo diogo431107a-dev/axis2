@@ -1,0 +1,46 @@
+# Tags every release on main, so nobody has to push tags by hand.
+# When a commit "Release Axis 2 <version> (...)" reaches main, this adds axis2-v<version> and
+# <module>-v<version> for each module the release changes, as CLAUDE.md describes.
+# It only adds tags that are missing. It never moves or deletes one.
+name: release-tags
+
+on:
+  push:
+    branches: [main]
+  # Run it by hand from the Actions tab to catch up on a release that was not tagged.
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: release-tags
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - name: Add the missing release tags
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # The latest releases on main, so one that was missed earlier is caught up too.
+          releases=$(git log -20 --format=%H --grep='^Release Axis 2 ' HEAD)
+          [ -n "$releases" ] || exit 0
+          new=()
+          while IFS=$'\t' read -r tag commit message; do
+            if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+              continue
+            fi
+            git tag -a "$tag" -m "$message" "$commit"
+            echo "Tagged ${commit:0:7} as $tag ($message)"
+            new+=("refs/tags/$tag")
+          done < <(bash .github/scripts/release-tags.sh $releases)
+          if [ ${#new[@]} -gt 0 ]; then
+            git push origin "${new[@]}"
+          else
+            echo "Every release is already tagged."
+          fi
