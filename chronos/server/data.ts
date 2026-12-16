@@ -108,6 +108,8 @@ const sameSettings = (a: Settings, b: Settings) =>
   a.homeZone === b.homeZone &&
   a.defaultCalendarId === b.defaultCalendarId &&
   a.defaultDuration === b.defaultDuration &&
+  a.dailyEmail === b.dailyEmail &&
+  a.dailyEmailTime === b.dailyEmailTime &&
   a.notifyBefore === b.notifyBefore &&
   a.allDayAt === b.allDayAt;
 

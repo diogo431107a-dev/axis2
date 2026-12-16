@@ -79,7 +79,20 @@ const migrations: ((db: DatabaseSync) => void)[] = [
       CREATE INDEX events_calendar_start_date ON events (calendar_id, start_date);
     `);
   },
-  // v3: browser push notifications. Each device a user turned them on for is a subscription at its
+  // v3: the daily email (settings dailyEmail and dailyEmailTime): the last day each user's was
+  // handled (sent, or there was nothing to send), and a failed attempt's retry.
+  (db) => {
+    db.exec(`
+      CREATE TABLE daily_emails (
+        owner       TEXT PRIMARY KEY,                 -- Heimdall's id for the user
+        last_day    TEXT,                             -- YYYY-MM-DD in their home zone: done for that day
+        failed_day  TEXT,                             -- the day of the attempts below
+        attempts    INTEGER NOT NULL DEFAULT 0,
+        retry_at    TEXT                              -- not before this instant
+      );
+    `);
+  },
+  // v4: browser push notifications. Each device a user turned them on for is a subscription at its
   // browser's push service; push_sent remembers what was sent, so nothing goes twice; push_keys holds
   // Chronos's own VAPID key pair, made on first start.
   (db) => {

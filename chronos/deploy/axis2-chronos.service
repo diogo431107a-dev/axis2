@@ -16,6 +16,11 @@ UMask=0077
 EnvironmentFile=/etc/axis2/suite.env
 EnvironmentFile=/etc/axis2/chronos.env
 Environment=NODE_ENV=production
+# The password of the mailbox chronos@gansoazul.com.br, for the daily email, put there by hand
+# (see Chronos's README): one line, root-only. systemd hands a copy to the service as
+# $CREDENTIALS_DIRECTORY/smtp-password. The installer makes it empty if it is missing; while it is
+# empty, no daily emails are sent.
+LoadCredential=smtp-password:/etc/axis2/chronos-smtp.password
 ExecStart=/usr/bin/node /opt/axis2/chronos/dist/server/index.js
 Restart=on-failure
 RestartSec=2

@@ -182,17 +182,18 @@ if [[ ! -f $CONF_DIR/suite.env || $(<"$CONF_DIR/suite.env") != "$suite_env" ]]; 
 fi
 module_env=("# Written by axis2 deploy/install.sh from deploy/modules.conf."
   "AXIS_MODULE=$MODULE" "HOST=127.0.0.1" "PORT=$PORT" "PUBLIC_URL=$URL")
-# Modules that send mail (Heimdall, Hermod) write it to the journal on localhost or an IP address
-# (WSL): there is no mail server.
-[[ ($MODULE == heimdall || $MODULE == hermod) && -n $LOCAL_MODE ]] && module_env+=("MAIL_MODE=log")
+# Modules that send mail (Heimdall, Hermod, Chronos) write it to the journal on localhost or an IP
+# address (WSL): there is no mail server.
+MAIL_MODULES=" heimdall hermod chronos "
+[[ $MAIL_MODULES == *" $MODULE "* && -n $LOCAL_MODE ]] && module_env+=("MAIL_MODE=log")
 printf '%s\n' "${module_env[@]}" >"$CONF_DIR/$MODULE.env"
 chmod 644 "$CONF_DIR/suite.env" "$CONF_DIR/$MODULE.env"
 
 # The mailbox password of a module that sends mail: put there by hand, never replaced. systemd
 # needs the file, so an empty one stands in until then. Meanwhile Heimdall writes its mail to the
-# journal, and Hermod keeps its letters until it can send them.
+# journal, Hermod keeps its letters until it can send them, and Chronos sends no daily emails.
 SMTP_FILE=$CONF_DIR/$MODULE-smtp.password
-if [[ $MODULE == heimdall || $MODULE == hermod ]]; then
+if [[ $MAIL_MODULES == *" $MODULE "* ]]; then
   [[ -e $SMTP_FILE ]] || (umask 077 && : >"$SMTP_FILE")
   # It holds a password: root only, whoever made it.
   chown root:root "$SMTP_FILE"
@@ -201,9 +202,12 @@ if [[ $MODULE == heimdall || $MODULE == hermod ]]; then
     if [[ $MODULE == heimdall ]]; then
       echo "    Note: $SMTP_FILE is empty, so Heimdall writes its mail to the journal instead of"
       echo "    sending it. See \"Registration and email\" in Heimdall's README."
-    else
+    elif [[ $MODULE == hermod ]]; then
       echo "    Note: $SMTP_FILE is empty, so Hermod sends no letters until it holds the"
       echo "    password of hermod@. See \"Turning on sending\" in Hermod's README."
+    else
+      echo "    Note: $SMTP_FILE is empty, so Chronos sends no daily emails until it holds the"
+      echo "    password of chronos@. See \"Daily email\" in Chronos's README."
     fi
   fi
 fi

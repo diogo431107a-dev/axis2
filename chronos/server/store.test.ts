@@ -134,9 +134,18 @@ describe("settings", () => {
       homeZone: "",
       defaultCalendarId: null,
       defaultDuration: 60,
+      dailyEmail: false,
+      dailyEmailTime: "07:00",
       notifyBefore: 0,
       allDayAt: "08:00",
     });
+    expect(store.putSettings("odin", { dailyEmail: true, dailyEmailTime: "06:30" })).toMatchObject({
+      dailyEmail: true,
+      dailyEmailTime: "06:30",
+    });
+    expect(refusal(() => store.putSettings("odin", { dailyEmailTime: "7:00" })).code).toBe("invalid");
+    expect(refusal(() => store.putSettings("odin", { dailyEmailTime: "24:00" })).code).toBe("invalid");
+    expect(refusal(() => store.putSettings("odin", { dailyEmail: "yes" })).code).toBe("invalid");
     expect(refusal(() => store.putSettings("odin", { notifyBefore: 7 })).code).toBe("invalid");
     expect(refusal(() => store.putSettings("odin", { allDayAt: "8:00" })).code).toBe("invalid");
     expect(store.putSettings("odin", { allDayAt: null }).allDayAt).toBeNull();

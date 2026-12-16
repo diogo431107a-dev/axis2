@@ -1,5 +1,5 @@
 import express, { type ErrorRequestHandler } from "express";
-import { findUser, heimdallAuth, userNames, watchDeletedUsers } from "@axis2/heimdall-client/server";
+import { findUser, heimdallAuth, userEmail, userNames, watchDeletedUsers } from "@axis2/heimdall-client/server";
 import { dataRoutes } from "@axis2/data-exchange/server";
 import {
   USER_HEADER,
@@ -11,8 +11,10 @@ import {
 } from "../shared/protocol.ts";
 import { DB_FILE, openDatabase } from "./db.ts";
 import { createDataExchange } from "./data.ts";
+import { mailerFromEnv } from "./mail.ts";
 import { createPush } from "./push.ts";
 import { StoreError, createStore } from "./store.ts";
+import { createSummaries, startSummarySender } from "./summary.ts";
 
 const HOST = process.env.HOST ?? "127.0.0.1";
 const PORT = Number(process.env.PORT ?? 4005);
@@ -37,6 +39,15 @@ watchDeletedUsers({
     }
     if (removed.length > 0) db.exec("VACUUM");
   },
+});
+
+// The daily email of those who turned it on: whoever's time has come gets theirs now, and then
+// every minute.
+const summaries = startSummarySender({
+  summaries: createSummaries(db),
+  mailer: mailerFromEnv(),
+  findRecipient: (id) => userEmail(id),
+  publicUrl: process.env.PUBLIC_URL,
 });
 
 const auth = heimdallAuth({ module: "chronos" });
@@ -246,11 +257,14 @@ const server = app.listen(PORT, HOST, (err) => {
 });
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  // An email being sent is finished first, so it isn't sent again after the restart.
   process.on(signal, () => {
     pushTimer.stop();
-    server.close(() => {
-      db.close();
-      process.exit(0);
-    });
+    void summaries.stop().then(() =>
+      server.close(() => {
+        db.close();
+        process.exit(0);
+      }),
+    );
   });
 }

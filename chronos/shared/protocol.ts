@@ -159,6 +159,10 @@ export interface Settings {
   defaultCalendarId: string | null;
   /** minutes a new timed event lasts */
   defaultDuration: number;
+  /** a summary of the day's events by email, on days that have any */
+  dailyEmail: boolean;
+  /** when it goes out, HH:MM in the home zone */
+  dailyEmailTime: string;
   /** push notifications: minutes before a timed event starts (0: at its start), one of NOTIFY_BEFORE */
   notifyBefore: number;
   /** push notifications: the HH:MM, on the home zone's clock, on an all-day event's first day; null: none */
@@ -169,6 +173,8 @@ export const DEFAULT_SETTINGS: Settings = {
   homeZone: "",
   defaultCalendarId: null,
   defaultDuration: 60,
+  dailyEmail: false,
+  dailyEmailTime: "07:00",
   notifyBefore: 0,
   allDayAt: "08:00",
 };
