@@ -1,6 +1,6 @@
 # Heimdall 2 changelog
 
-## Unreleased
+## 0.0.62 — 2026-12-16
 
 - **Signing in opens Bifrost**, the page with the apps, instead of Home. Home is still a click away in the menu. A sign-in that came from a module (or another page) still goes back there.
 
