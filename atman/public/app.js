@@ -50,6 +50,7 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
     ["horizons", "Horizons of focus"],
     ["review", "Weekly review"],
     ["done", "Done"],
+    ["stats", "Statistics"],
     ["trash", "Trash"],
     ["data", "Your data"],
   ];
@@ -67,6 +68,8 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
     reference: "Information with no action attached, filed A to Z so you can find it again.",
     horizons: "The higher altitudes that your projects and actions serve.",
     done: "Completed actions and projects.",
+    stats:
+      "Cultivation points measure how you work the method: capture, clarify, organize, reflect and engage. They drain slowly, like an hourglass, so they show how engaged you have been lately.",
   };
   const seed = () => {
     const ws = [
@@ -341,7 +344,8 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
       const r = await fetch("/api/state", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rev, data: S }),
+        // The day is this tab's own, for the server's points (server/points.ts).
+        body: JSON.stringify({ rev, data: S, day: today() }),
       });
       if (r.status === 401) {
         const j = await r.json().catch(() => ({}));
@@ -692,6 +696,311 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
           });
         }
       });
+  };
+
+  // ---- Statistics: cultivation points -------------------------------------------------------
+  // The server scores each save (server/points.ts); GET /api/points gives each day's events by kind.
+  // The drain is worked out here: each day the balance keeps 0.5^(1/30) of the day before, so half a
+  // point is gone in 30 days. The page covers the whole account, not one workspace.
+  const STAGES = [
+    ["capture", "Capture"],
+    ["clarify", "Clarify"],
+    ["organize", "Organize"],
+    ["reflect", "Reflect"],
+    ["engage", "Engage"],
+  ];
+  const RANGES = [
+    ["days", "4 weeks", "day"],
+    ["weeks", "6 months", "week"],
+    ["months", "Everything", "month"],
+  ];
+  const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  let PT = null,
+    ptRange = "days",
+    ptBusy = false,
+    ptAt = 0,
+    ptBins = [];
+  const fmt = (n) => Math.round(n).toLocaleString("en-US");
+  // Days as whole numbers, in UTC, so time zones and summer time never shift them.
+  const dayNum = (d) => Math.round(Date.parse(d + "T00:00:00Z") / 864e5);
+  const numDay = (n) => new Date(n * 864e5).toISOString().slice(0, 10);
+  const isoWk = (d) => {
+    const x = new Date(d + "T00:00:00Z");
+    const dow = (x.getUTCDay() + 6) % 7;
+    x.setUTCDate(x.getUTCDate() - dow + 3);
+    const y = x.getUTCFullYear();
+    return { y, w: Math.ceil(((x - Date.UTC(y, 0, 1)) / 864e5 + 1) / 7), dow: dow + 1 };
+  };
+  const pad2 = (n) => String(n).padStart(2, "0");
+  const weekName = (d) => {
+    const k = isoWk(d);
+    return k.y + "-W" + pad2(k.w);
+  };
+  // "2026-12-15 W51-2 Tue", with the week's year when it isn't the date's.
+  const dayLong = (d) => {
+    const k = isoWk(d);
+    return `${d} ${k.y !== +d.slice(0, 4) ? k.y + "-" : ""}W${pad2(k.w)}-${k.dow} ${DOW[k.dow - 1]}`;
+  };
+  const loadPoints = async () => {
+    if (ptBusy || signedOut) return;
+    ptBusy = true;
+    try {
+      PT = await apiFetch("/api/points?day=" + today());
+    } catch {
+      PT = PT || { error: true };
+    } finally {
+      ptBusy = false;
+      ptAt = Date.now();
+    }
+    if (S && W().view === "stats" && !isLocked(W())) render();
+  };
+  // Each day's points per stage, its counts per kind, and the hourglass balance at each day's end.
+  const ptDays = () => {
+    const T = dayNum(PT.today || today());
+    const by = new Map();
+    let first = T;
+    for (const r of PT.days || []) {
+      const d = dayNum(r.day);
+      if (d > T) continue;
+      first = Math.min(first, d);
+      const o = by.get(d) || { pts: 0, st: {}, n: {} };
+      o.pts += r.pts;
+      o.st[r.stage] = (o.st[r.stage] || 0) + r.pts;
+      o.n[r.kind] = (o.n[r.kind] || 0) + r.n;
+      by.set(d, o);
+    }
+    const keep = Math.pow(0.5, 1 / (PT.halfLifeDays || 30));
+    const bal = new Map();
+    let b = 0;
+    for (let d = first; d <= T; d++) {
+      b = b * keep + ((by.get(d) || {}).pts || 0);
+      bal.set(d, b);
+    }
+    return { T, first, by, bal: (d) => (d < first ? 0 : (bal.get(Math.min(d, T)) ?? 0)) };
+  };
+  // The chart's columns for the chosen range: each a span of days with its points per stage.
+  const ptBinsFor = (P) => {
+    const { T } = P;
+    const spans = [];
+    if (ptRange === "days") for (let d = T - 27; d <= T; d++) spans.push([d, d, numDay(d), dayLong(numDay(d))]);
+    else if (ptRange === "weeks") {
+      const mon = T - (isoWk(numDay(T)).dow - 1);
+      for (let k = 25; k >= 0; k--) {
+        const a = mon - 7 * k;
+        spans.push([a, a + 6, weekName(numDay(a)), `${weekName(numDay(a))}, from ${numDay(a)}`]);
+      }
+    } else {
+      // Months, from the first point's month, and at least six of them.
+      const idx = (d) => +d.slice(0, 4) * 12 + +d.slice(5, 7) - 1;
+      const last = idx(numDay(T));
+      for (let k = Math.min(idx(numDay(P.first)), last - 5); k <= last; k++) {
+        const name = `${Math.floor(k / 12)}-${pad2((k % 12) + 1)}`;
+        const next = `${Math.floor((k + 1) / 12)}-${pad2(((k + 1) % 12) + 1)}`;
+        spans.push([dayNum(name + "-01"), dayNum(next + "-01") - 1, name, name]);
+      }
+    }
+    return spans.map(([a, z, label, tip]) => {
+      const st = {};
+      let pts = 0;
+      for (let d = a; d <= Math.min(z, T); d++) {
+        const o = P.by.get(d);
+        if (!o) continue;
+        pts += o.pts;
+        for (const [k, v] of Object.entries(o.st)) st[k] = (st[k] || 0) + v;
+      }
+      return { a, z, label, tip, st, pts, bal: P.bal(Math.min(z, T)), future: a > T };
+    });
+  };
+  // Four or five round steps from zero up past `high`.
+  const ticks = (high) => {
+    const rough = Math.max(high, 4) / 4;
+    const p = Math.pow(10, Math.floor(Math.log10(rough)));
+    const step = [1, 2, 2.5, 5, 10].map((m) => m * p).find((s) => s >= rough);
+    const out = [];
+    for (let v = 0; v < high + step; v += step) out.push(v);
+    return out;
+  };
+  // A column segment; only the top one of a stack has its far end rounded.
+  const segPath = (x, yTop, yBottom, w, round) => {
+    const h = yBottom - yTop;
+    const r = round ? Math.min(4, h, w / 2) : 0;
+    if (r <= 0) return `M${x},${yBottom}V${yTop}H${x + w}V${yBottom}Z`;
+    return `M${x},${yBottom}V${yTop + r}Q${x},${yTop} ${x + r},${yTop}H${x + w - r}Q${x + w},${yTop} ${x + w},${yTop + r}V${yBottom}Z`;
+  };
+  // Two panels on one time axis: the hourglass above, the points earned per period below. Each has
+  // its own scale, so there is never a second axis on one panel.
+  const drawPoints = () => {
+    const box = $("#ptChart");
+    if (!box || !PT || PT.error) return;
+    const P = ptDays();
+    const bins = (ptBins = ptBinsFor(P));
+    const W0 = Math.max(300, box.clientWidth);
+    const L = 44,
+      R = 12,
+      top1 = 26,
+      h1 = 120,
+      top2 = top1 + h1 + 44,
+      h2 = 150,
+      H = top2 + h2 + 26;
+    const pw = W0 - L - R,
+      band = pw / bins.length,
+      bw = Math.max(2, Math.min(36, band - 2)),
+      cx = (i) => L + band * i + band / 2;
+    const t1 = ticks(Math.max(...bins.map((b) => b.bal), 1)),
+      max1 = t1[t1.length - 1],
+      y1 = (v) => top1 + h1 - (v / max1) * h1;
+    const t2 = ticks(Math.max(...bins.map((b) => b.pts), 1)),
+      max2 = t2[t2.length - 1],
+      y2 = (v) => top2 + h2 - (v / max2) * h2;
+    const grid = (t, y) =>
+      t
+        .map(
+          (v) =>
+            `<line class="pt-grid" x1="${L}" x2="${W0 - R}" y1="${y(v)}" y2="${y(v)}"/><text class="pt-ax" x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${fmt(v)}</text>`,
+        )
+        .join("");
+    const unit = RANGES.find((r) => r[0] === ptRange)[2];
+    let s = `<text class="pt-title" x="${L}" y="${top1 - 12}">Cultivation points</text>`;
+    s += `<text class="pt-title" x="${L}" y="${top2 - 12}">Points earned per ${unit}</text>`;
+    s += grid(t1, y1) + grid(t2, y2);
+    // Columns: the stages stacked from the baseline, a 2px gap between segments.
+    bins.forEach((b, i) => {
+      let base = y2(0);
+      const parts = STAGES.filter(([k]) => b.st[k] > 0);
+      parts.forEach(([k], j) => {
+        const h = (b.st[k] / max2) * h2;
+        const topY = base - h;
+        const last = j === parts.length - 1;
+        const bottom = j === 0 ? base : base - 1;
+        const tY = last ? topY : topY + 1;
+        if (bottom - tY > 0.5) s += `<path class="pt-${k}" d="${segPath(cx(i) - bw / 2, tY, bottom, bw, last)}"/>`;
+        base = topY;
+      });
+    });
+    // The hourglass: a 2px line, the latest value marked with a ringed dot.
+    const live = bins.map((b, i) => [b, i]).filter(([b]) => !b.future);
+    s += `<path class="pt-line" d="${live.map(([b, i], k) => (k ? "L" : "M") + cx(i).toFixed(1) + "," + y1(b.bal).toFixed(1)).join("")}"/>`;
+    const [lb, li] = live[live.length - 1];
+    s += `<circle class="pt-dot" cx="${cx(li)}" cy="${y1(lb.bal)}" r="4.5"/>`;
+    // x labels, spaced so they never touch.
+    const every = Math.max(1, Math.ceil(78 / band));
+    bins.forEach((b, i) => {
+      if ((bins.length - 1 - i) % every === 0)
+        s += `<text class="pt-ax" x="${cx(i)}" y="${H - 6}" text-anchor="middle">${b.label}</text>`;
+    });
+    // Hover and focus: one target per period across both panels, bigger than its column.
+    s += `<line class="pt-cross" id="ptCross" x1="0" x2="0" y1="${top1}" y2="${top2 + h2}"/>`;
+    bins.forEach((b, i) => {
+      s += `<rect class="pt-hit" data-bin="${i}" tabindex="0" x="${L + band * i}" y="${top1}" width="${band}" height="${top2 + h2 - top1}" aria-label="${b.tip}: ${fmt(b.pts)} points earned, ${fmt(b.bal)} cultivation"/>`;
+    });
+    box.innerHTML = `<svg viewBox="0 0 ${W0} ${H}" width="${W0}" height="${H}" role="img" aria-label="Cultivation points over time, and points earned per ${unit} by stage">${s}</svg><div class="pt-tip" id="ptTip" hidden></div>`;
+  };
+  const ptShow = (i) => {
+    const b = ptBins[i],
+      tip = $("#ptTip"),
+      hit = document.querySelector(`.pt-hit[data-bin="${i}"]`),
+      cross = $("#ptCross");
+    if (!b || !tip || !hit) return;
+    const x = +hit.getAttribute("x") + +hit.getAttribute("width") / 2;
+    cross.setAttribute("x1", x);
+    cross.setAttribute("x2", x);
+    cross.classList.add("on");
+    tip.innerHTML =
+      `<div class="pt-tip-h">${esc(b.tip)}</div><div class="pt-tip-r"><b>${fmt(b.bal)}</b> cultivation</div><div class="pt-tip-r"><b>${fmt(b.pts)}</b> earned</div>` +
+      STAGES.filter(([k]) => b.st[k] > 0)
+        .reverse()
+        .map(([k, l]) => `<div class="pt-tip-r"><i class="pt-key pt-${k}"></i><b>${fmt(b.st[k])}</b> ${l}</div>`)
+        .join("");
+    tip.hidden = false;
+    const boxW = $("#ptChart").clientWidth;
+    tip.style.left = Math.min(Math.max(0, x + 12), boxW - tip.offsetWidth) + "px";
+    if (x + 12 + tip.offsetWidth > boxW) tip.style.left = Math.max(0, x - 12 - tip.offsetWidth) + "px";
+  };
+  const ptHide = () => {
+    const tip = $("#ptTip");
+    if (tip) tip.hidden = true;
+    $("#ptCross")?.classList.remove("on");
+  };
+  document.addEventListener("pointerover", (e) => {
+    const h = e.target.closest?.(".pt-hit");
+    if (h) ptShow(+h.dataset.bin);
+  });
+  document.addEventListener("pointerout", (e) => {
+    if (e.target.closest?.(".pt-hit") && !e.relatedTarget?.closest?.(".pt-hit")) ptHide();
+  });
+  document.addEventListener("focusin", (e) => {
+    const h = e.target.closest?.(".pt-hit");
+    if (h) ptShow(+h.dataset.bin);
+  });
+  document.addEventListener("focusout", (e) => {
+    if (e.target.closest?.(".pt-hit")) ptHide();
+  });
+  let ptResize;
+  window.addEventListener("resize", () => {
+    clearTimeout(ptResize);
+    ptResize = setTimeout(() => {
+      if (S && W().view === "stats") drawPoints();
+    }, 150);
+  });
+  const statsView = () => {
+    if (!PT || Date.now() - ptAt > 30_000) loadPoints();
+    if (!PT) return '<div class="empty">Counting…</div>';
+    if (PT.error) return '<div class="empty">Couldn’t load your points. Try again in a moment.</div>';
+    const P = ptDays();
+    const sum = (from, to, f) => {
+      let n = 0;
+      for (let d = from; d <= to; d++) {
+        const o = P.by.get(d);
+        if (o) n += f(o);
+      }
+      return n;
+    };
+    const kind = (k) => (o) => o.n[k] || 0;
+    const doneIn = (from, to) =>
+      S.items.filter((i) => i.list === "done" && i.done && dayNum(i.done) >= from && dayNum(i.done) <= to).length;
+    const T = P.T;
+    const tiles = [
+      ["Actions completed", (a, z) => doneIn(a, z)],
+      ["Items captured", (a, z) => sum(a, z, kind("capture"))],
+      ["Items clarified", (a, z) => sum(a, z, kind("clarify"))],
+      ["Organizing steps", (a, z) => sum(a, z, kind("organize"))],
+      ["Weekly reviews", (a, z) => sum(a, z, kind("review"))],
+      ["Projects completed", (a, z) => sum(a, z, kind("project"))],
+      ["Points earned", (a, z) => sum(a, z, (o) => o.pts)],
+    ]
+      .map(([l, f]) => {
+        const now = f(T - 29, T),
+          before = f(T - 59, T - 30),
+          d = now - before;
+        const delta = d > 0 ? `↑ ${fmt(d)} more than` : d < 0 ? `↓ ${fmt(-d)} fewer than` : "The same as";
+        return `<div class="pt-tile"><span class="pt-tl">${l}</span><b>${fmt(now)}</b><span class="pt-td">${delta} the 30 days before (${fmt(before)})</span></div>`;
+      })
+      .join("");
+    const week = sum(T - 6, T, (o) => o.pts);
+    const started = (PT.days || []).length ? PT.days[0].day : "";
+    const rows = () =>
+      ptBins
+        .filter((b) => !b.future)
+        .map(
+          (b) =>
+            `<tr><th scope="row">${esc(b.tip)}</th><td>${fmt(b.bal)}</td>${STAGES.map(([k]) => `<td>${fmt(b.st[k] || 0)}</td>`).join("")}<td>${fmt(b.pts)}</td></tr>`,
+        )
+        .join("");
+    ptBins = ptBinsFor(P);
+    return `<div class="pt-hero"><b>${fmt(P.bal(T))}</b><span>cultivation points<br><span class="hint2">${week ? `+${fmt(week)} earned in the last 7 days` : "Nothing earned in the last 7 days: points drain slowly, and come back as you work the system"}</span></span></div>
+      <div class="filters" role="group" aria-label="Time range">${RANGES.map(([k, l]) => `<button data-act="ptrange" data-v="${k}" class="${ptRange === k ? "on" : ""}" aria-pressed="${ptRange === k}">${l}</button>`).join("")}</div>
+      <div class="pt-legend">${STAGES.map(([k, l]) => `<span><i class="pt-key box pt-${k}"></i>${l}</span>`).join("")}<span><i class="pt-key line"></i>Cultivation (half drains away in ${PT.halfLifeDays} days)</span></div>
+      <div class="pt-chart" id="ptChart"></div>
+      <details class="pt-table"><summary>Show the chart as a table</summary><table class="counts"><thead><tr><th></th><th>Cultivation</th>${STAGES.map(([, l]) => `<th>${l}</th>`).join("")}<th>Earned</th></tr></thead><tbody>${rows()}</tbody></table></details>
+      <section class="np"><h2>The last 30 days</h2><p class="hint2">Against the 30 days before. Actions completed counts from the Done dates, so it goes back further than points.</p><div class="pt-tiles">${tiles}</div></section>
+      <section class="np"><h2>How points are earned</h2><p class="hint2">${started ? `Counting since ${dayLong(started)}.` : "Points start counting with your next change."} They reward working the method, not being busy: nothing is taken away for a quiet day, and there are no streaks to break.</p>
+      <ul class="pt-rules">
+        <li><b>Capture</b> 1 point for each item added to an Inbox, up to 10 a day.</li>
+        <li><b>Clarify</b> 2 for each item that leaves the Inbox, whatever you decide, up to 40 a day.</li>
+        <li><b>Organize</b> 1 for giving an action a context or project, moving it between lists, planning a project, filing reference, adding agenda topics or horizons, up to 20 a day.</li>
+        <li><b>Reflect</b> 60 for finishing a weekly review (each workspace once a week), 25 for reaching Inbox zero (each workspace once a day), 1 for each review step checked.</li>
+        <li><b>Engage</b> 5 for each of the day’s first 5 completed actions, then 1 for the next 10. A completed project earns 10 plus 5 for each of its completed actions, up to 50.</li>
+      </ul></section>`;
   };
 
   // ---- Workspace lock ------------------------------------------------------------------------
@@ -1460,6 +1769,7 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
             .join("")
         : '<div class="empty">Nothing completed yet.</div>';
     },
+    stats: () => statsView(),
     trash: () => {
       const it = mine(S.items).filter((i) => i.list === "trash" && !i.byProj),
         ps = mine(S.projects).filter((p) => p.status === "trashed"),
@@ -1578,6 +1888,7 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
       .forEach((i) => {
         i.style.setProperty("--c", i.dataset.c);
       });
+    if (v === "stats") drawPoints();
     $("#main").scrollTop = restore ? (w.scroll || {})[v] || 0 : keep;
     const te = $("#tabEdit");
     if (te) {
@@ -1617,7 +1928,10 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
     const a = b.dataset.act,
       i = item(b);
     if (a === "go") go(b.dataset.v);
-    else if (a === "openproj") {
+    else if (a === "ptrange") {
+      ptRange = b.dataset.v;
+      render();
+    } else if (a === "openproj") {
       W().proj = b.dataset.v;
       go("project");
     } else if (a === "filter") {

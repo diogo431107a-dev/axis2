@@ -13,6 +13,7 @@ import { VERSIONS } from "./versions.ts";
 const USERS: Record<string, { id: string; tier: string }> = {
   ana: { id: "id-ana", tier: "2" },
   bob: { id: "id-bob", tier: "3" },
+  cy: { id: "id-cy", tier: "2" },
   fay: { id: "id-fay", tier: "free" },
 };
 const DELETED = [
@@ -337,10 +338,64 @@ describe("capture by email", () => {
   });
 });
 
+describe("cultivation points", () => {
+  const own = { ws: [{ id: "w", name: "Work" }], items: [] as object[], projects: [] };
+  const points = async (user: string) =>
+    (await (await fetch(`${base}/api/points?day=${today}`, as(user))).json()) as {
+      halfLifeDays: number;
+      today: string;
+      days: { day: string; stage: string; kind: string; n: number; pts: number }[];
+    };
+  const today = new Date().toISOString().slice(0, 10);
+
+  test("a save is scored against the stored copy, on the day the page sends", async () => {
+    assert.deepEqual(await points("cy"), { halfLifeDays: 30, today, days: [] });
+    assert.equal((await put("cy", { rev: 0, data: own })).status, 200); // the first save earns nothing
+    const inbox = { ...own, items: [{ id: "a", ws: "w", list: "inbox", title: "Call Ana" }] };
+    assert.equal((await put("cy", { rev: 1, data: inbox, day: today })).status, 200);
+    const done = { ...own, items: [{ id: "a", ws: "w", list: "done", title: "Call Ana", done: today }] };
+    assert.equal((await put("cy", { rev: 2, data: done, day: today })).status, 200);
+    const got = await points("cy");
+    assert.deepEqual(
+      got.days.map((d) => `${d.day} ${d.stage} ${d.kind} ${d.n} ${d.pts}`),
+      [
+        `${today} capture capture 1 1`,
+        `${today} clarify clarify 1 2`,
+        `${today} engage done 1 5`,
+        `${today} reflect zero 1 25`,
+      ],
+    );
+    // A refused save earns nothing.
+    const again = { ...own, items: [...done.items, { id: "b", ws: "w", list: "inbox", title: "x" }] };
+    assert.equal((await put("cy", { rev: 1, data: again, day: today })).status, 409);
+    assert.equal((await points("cy")).days.length, 4);
+  });
+
+  test("an import earns nothing", async () => {
+    const r = await fetch(
+      `${base}/api/data`,
+      as("cy", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", Origin: base },
+        body: JSON.stringify({
+          format: "atman",
+          version: 2,
+          system: { ...own, items: [{ id: "z", ws: "w", list: "done", title: "Imported" }] },
+        }),
+      }),
+    );
+    assert.equal(r.status, 200);
+    assert.equal((await points("cy")).days.length, 4);
+  });
+});
+
 describe("deleted users", () => {
   test("their systems are deleted, and only theirs", async () => {
     await put("bob", { rev: 0, data: SYSTEM });
-    assert.equal(store.get("id-bob").rev, 1);
+    await put("bob", { rev: 1, data: { ...SYSTEM, sample: false } });
+    await put("bob", { rev: 2, data: { ...SYSTEM, sample: false, items: [{ id: "a", ws: "w", list: "inbox" }] } });
+    assert.equal(store.get("id-bob").rev, 3);
+    assert.equal(store.pointsByDay("id-bob").length, 1);
     const watcher = watchDeletedUsers({
       internalUrl: h2Url,
       lastSeq: () => store.lastDeletedSeq(),
@@ -356,6 +411,7 @@ describe("deleted users", () => {
     }
     assert.equal(store.lastDeletedSeq(), 2);
     assert.deepEqual(store.get("id-bob"), { rev: 0, data: null });
+    assert.deepEqual(store.pointsByDay("id-bob"), []);
     assert.notEqual(store.get("id-ana").data, null);
   });
 });

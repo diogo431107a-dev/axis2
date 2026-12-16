@@ -1,13 +1,15 @@
 // Atman's database: one document per user, holding their whole GTD system (workspaces, lists,
 // projects, agendas, reference, horizons and reviews) as JSON, with a revision number so two tabs
 // never overwrite each other's changes unseen. Mail sent to gtd@ waits in its own table until the
-// user's page has put it in their Inbox.
+// user's page has put it in their Inbox. Cultivation points (points.ts) are kept as one row per
+// event, scored as each save goes in.
 //
 // One SQLite file in the default rollback-journal mode (no WAL), so a backup is that one file.
 // Every time is a Unix time in milliseconds (INTEGER).
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { award, KINDS, type Candidate, type Kind, type Ledger, type PointEvent, type Stage } from "./points.ts";
 
 /** systemd sets STATE_DIRECTORY (/var/lib/axis2-atman); locally it falls back to ./data. */
 export function defaultDbFile(): string {
@@ -47,6 +49,22 @@ const migrations: ((db: DatabaseSync) => void)[] = [
       CREATE INDEX mail_user ON mail (user_id, received_at);
     `);
   },
+  // v3: cultivation points, one row per event a save earned (see points.ts).
+  (db) => {
+    db.exec(`
+      CREATE TABLE points (
+        user_id TEXT NOT NULL,     -- Heimdall's id for the user
+        day     TEXT NOT NULL,     -- the user's own day, YYYY-MM-DD
+        at      INTEGER NOT NULL,
+        stage   TEXT NOT NULL,     -- capture, clarify, organize, reflect, engage
+        kind    TEXT NOT NULL,     -- capture, clarify, organize, review, zero, step, done, project
+        key     TEXT NOT NULL,     -- what earned it: each key earns once ("done:<item id>")
+        pts     INTEGER NOT NULL   -- 0 when over a limit: still counted in the statistics
+      );
+      CREATE UNIQUE INDEX points_key ON points (user_id, key);
+      CREATE INDEX points_day ON points (user_id, day, kind);
+    `);
+  },
 ];
 
 /** Opens (and creates or upgrades) the database. ":memory:" gives a throwaway one, for tests. */
@@ -76,7 +94,19 @@ export interface Doc {
   data: string | null;
 }
 
-export type PutResult = { ok: true; rev: number } | { ok: false; current: Doc };
+export type PutResult = { ok: true; rev: number; points?: PointEvent[] } | { ok: false; current: Doc };
+
+/** What a save may have earned, from the stored JSON (null before the first save). */
+export type Scorer = (prevData: string | null) => Candidate[];
+
+/** One kind of point event on one day: how many, and the points they earned. */
+export interface PointDay {
+  day: string;
+  stage: Stage;
+  kind: Kind;
+  n: number;
+  pts: number;
+}
 
 /** The most mails waiting for one user's page; more are dropped until the page takes some. */
 export const MAX_PENDING_MAIL = 200;
@@ -118,21 +148,58 @@ export class Store {
 
   /**
    * Saves `data` if the stored revision is still `rev` (the one the browser last saw), and returns
-   * the new revision. Otherwise saves nothing and returns what is stored now.
+   * the new revision. Otherwise saves nothing and returns what is stored now. With `score`, the
+   * points the save earned on `day` are recorded in the same transaction, and returned.
    */
-  put(userId: string, rev: number, data: string): PutResult {
+  put(userId: string, rev: number, data: string, score?: { day: string; scorer: Scorer }): PutResult {
     return this.transaction(() => {
       const current = this.get(userId);
       if (current.rev !== rev) return { ok: false, current };
       const next = rev + 1;
+      const points = score ? this.addPoints(userId, score.day, score.scorer(current.data)) : undefined;
       this.db
         .prepare(
           `INSERT INTO docs (user_id, rev, data, updated_at) VALUES (?, ?, ?, ?)
            ON CONFLICT (user_id) DO UPDATE SET rev = excluded.rev, data = excluded.data, updated_at = excluded.updated_at`,
         )
         .run(userId, next, data, this.now());
-      return { ok: true, rev: next };
+      return points ? { ok: true, rev: next, points } : { ok: true, rev: next };
     });
+  }
+
+  /** Records what the candidates earn, after each kind's limits. Call inside a transaction. */
+  private addPoints(userId: string, day: string, cands: Candidate[]): PointEvent[] {
+    if (!cands.length) return [];
+    const count = this.db.prepare(
+      "SELECT count(*) AS n FROM points WHERE user_id = ? AND kind = ? AND day >= ? AND day <= ?",
+    );
+    const has = this.db.prepare("SELECT 1 FROM points WHERE user_id = ? AND key = ?");
+    const ledger: Ledger = {
+      count: (kind, since) => (count.get(userId, kind, since, day) as { n: number }).n,
+      has: (key) => has.get(userId, key) !== undefined,
+    };
+    const events = award(cands, ledger, day);
+    const ins = this.db.prepare(
+      "INSERT OR IGNORE INTO points (user_id, day, at, stage, kind, key, pts) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    );
+    const at = this.now();
+    for (const e of events) ins.run(userId, day, at, e.stage, e.kind, e.key, e.pts);
+    return events;
+  }
+
+  /** The user's point events from `fromDay` on (all of them by default), grouped by day and kind. */
+  pointsByDay(userId: string, fromDay = "0000-00-00"): PointDay[] {
+    const rows = this.db
+      .prepare(
+        `SELECT day, kind, count(*) AS n, sum(pts) AS pts FROM points
+         WHERE user_id = ? AND day >= ? GROUP BY day, kind ORDER BY day, kind`,
+      )
+      .all(userId, fromDay) as { day: string; kind: string; n: number; pts: number }[];
+    return rows.flatMap((r) =>
+      r.kind in KINDS
+        ? [{ day: r.day, stage: KINDS[r.kind as Kind].stage, kind: r.kind as Kind, n: r.n, pts: r.pts }]
+        : [],
+    );
   }
 
   /** Saves `data` whatever the stored revision (an import), and returns the new revision. */
@@ -201,9 +268,11 @@ export class Store {
     this.transaction(() => {
       const del = this.db.prepare("DELETE FROM docs WHERE user_id = ?");
       const delMail = this.db.prepare("DELETE FROM mail WHERE user_id = ?");
+      const delPoints = this.db.prepare("DELETE FROM points WHERE user_id = ?");
       for (const id of ids) {
         del.run(id);
         delMail.run(id);
+        delPoints.run(id);
       }
       this.db
         .prepare(

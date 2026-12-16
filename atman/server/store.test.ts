@@ -6,9 +6,9 @@ import { MAX_PENDING_MAIL, openDb, Store } from "./store.ts";
 
 const store = () => new Store(openDb(":memory:"), () => 1_000);
 
-test("a new database is at schema version 2, and a new user has nothing saved", () => {
+test("a new database is at schema version 3, and a new user has nothing saved", () => {
   const s = store();
-  assert.equal((s.db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version, 2);
+  assert.equal((s.db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version, 3);
   assert.deepEqual(s.get("u1"), { rev: 0, data: null });
 });
 
