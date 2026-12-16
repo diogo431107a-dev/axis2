@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Trash2, Plus, Search, Clock, UserRound, X, Menu, Download, RotateCcw } from "lucide-react";
+import { Trash2, Plus, Search, Clock, UserRound, X, Menu, Download, RotateCcw, Share2, Users } from "lucide-react";
 import {
   SignedOutError,
   apiFetch,
@@ -11,6 +11,10 @@ import {
 } from "@axis2/heimdall-client/browser";
 import { AboutButton } from "./About.tsx";
 import { YourDataButton } from "./YourData.tsx";
+import { ShareDialog, who, type Person } from "./Share.tsx";
+
+/** The signed-in user's access to a note: theirs, shared with them to change, or to read. */
+type Role = "owner" | "editor" | "viewer";
 
 /** A note as the list shows it (GET /api/notes). */
 interface NoteSummary {
@@ -20,6 +24,13 @@ interface NoteSummary {
   preview: string;
   createdAt: string;
   updatedAt: string;
+  /** Heimdall's id for its owner. */
+  owner: string;
+  role: Role;
+  /** One of the user's own notes that is shared with someone. */
+  shared: boolean;
+  /** The owner's current names, for a note shared with the user; null when Heimdall doesn't know them. */
+  ownerPerson?: Person | null;
 }
 
 /** A whole note, as GET /api/notes/:id, POST and PUT answer. */
@@ -38,6 +49,9 @@ interface Draft {
   updatedAt?: string;
   /** Changed since it was opened or last saved. */
   dirty: boolean;
+  /** For a note shared with the user: what they may do, and whose it is. A new entry is theirs. */
+  role?: Role;
+  ownerPerson?: Person | null;
 }
 
 const API = "/api/notes";
@@ -51,6 +65,8 @@ const draftOf = (note: Note): Draft => ({
   createdAt: note.createdAt,
   updatedAt: note.updatedAt,
   dirty: false,
+  role: note.role,
+  ownerPerson: note.ownerPerson,
 });
 
 // apiFetch throws an Error holding the response body, which is JSON for the API's own errors.
@@ -126,6 +142,8 @@ export default function Loggbok() {
   const [problem, setProblem] = useState("");
   // On narrow screens the sidebar is a drawer over the editor.
   const [navOpen, setNavOpen] = useState(false);
+  // The share dialog, open for the note on screen.
+  const [sharing, setSharing] = useState(false);
   // The search the list shows, so the same one isn't fetched again.
   const listedQuery = useRef("");
   // The note being opened. A later click, or New Entry, makes its answer stale.
@@ -314,8 +332,11 @@ export default function Loggbok() {
 
   const removeNote = useCallback(
     async (note: NoteSummary) => {
+      const mine = note.role === "owner";
+      if (!mine && !confirm(`Take “${note.title}” off your list? ${who(note.ownerPerson)} can share it again.`)) return;
       try {
-        await apiFetch(`${API}/${note.id}`, { method: "DELETE" });
+        // A note shared with the user only leaves their list; their own is deleted.
+        await apiFetch(mine ? `${API}/${note.id}` : `${API}/${note.id}/shares/me`, { method: "DELETE" });
         setNotes((prev) => prev.filter((n) => n.id !== note.id));
         setKept((prev) => without(prev, note.id));
         setDraft((d) => (d.id === note.id ? newDraft() : d));
@@ -373,6 +394,20 @@ export default function Loggbok() {
       handleError(e);
     }
   }
+
+  // The list again, as searched: after sharing changes which notes are marked shared.
+  const reloadList = useCallback(async () => {
+    try {
+      const q = listedQuery.current;
+      const list = await apiFetch<NoteSummary[]>(q ? `${API}?q=${encodeURIComponent(q)}` : API);
+      setNotes(list ?? []);
+    } catch (e) {
+      handleError(e);
+    }
+  }, [handleError]);
+
+  const role: Role = draft.role ?? "owner";
+  const readOnly = role === "viewer";
 
   // Notes made by importing text files, in "Your data".
   const listAdded = useCallback((added: Note[]) => {
@@ -474,6 +509,7 @@ export default function Loggbok() {
           )}
           <NoteList
             notes={notes}
+            userId={me.id}
             selectedId={draft.id}
             unsavedIds={unsavedIds}
             searching={search !== ""}
@@ -527,11 +563,22 @@ export default function Loggbok() {
           </div>
         )}
 
+        {role !== "owner" && (
+          <div className="flex items-center gap-2 px-4 md:px-10 py-2 bg-sky-50 border-b border-sky-100 text-sm text-sky-800">
+            <Users className="w-4 h-4 shrink-0" />
+            <span className="truncate">
+              Shared by {who(draft.ownerPerson)} ·{" "}
+              {readOnly ? "read only" : "you can change it; only its owner can delete or share it"}
+            </span>
+          </div>
+        )}
+
         <div className="px-4 md:px-10 py-6 border-b border-gray-200 bg-white">
           <input
             type="text"
             placeholder="Entry title"
             value={draft.title}
+            readOnly={readOnly}
             onChange={(e) => patch("title", e.target.value)}
             className="w-full text-3xl font-bold text-gray-800 bg-transparent
                        border-none outline-none placeholder-gray-200"
@@ -542,6 +589,7 @@ export default function Loggbok() {
           <textarea
             placeholder="Start writing…"
             value={draft.content}
+            readOnly={readOnly}
             onChange={(e) => patch("content", e.target.value)}
             className="w-full h-full text-gray-700 text-base leading-relaxed
                        bg-transparent resize-none border-none outline-none
@@ -569,6 +617,17 @@ export default function Loggbok() {
                 {draft.id ? "Revert" : "Discard"}
               </button>
             )}
+            {draft.id && role === "owner" && (
+              <button
+                onClick={() => setSharing(true)}
+                title={savedVersion?.shared ? "Shared: see or change with whom" : "Share with other people"}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm text-gray-500
+                           hover:text-gray-700 hover:bg-gray-50 transition-colors"
+              >
+                <Share2 className="w-4 h-4" />
+                {savedVersion?.shared ? "Shared" : "Share"}
+              </button>
+            )}
             {(draft.title.trim() || draft.content.trim()) && (
               <button
                 onClick={downloadNote}
@@ -579,24 +638,36 @@ export default function Loggbok() {
                 <Download className="w-4 h-4" />
               </button>
             )}
-            <button
-              onClick={() => saveNote()}
-              disabled={!draft.title.trim() && !draft.content.trim()}
-              className="bg-indigo-600 text-white text-sm px-5 py-2 rounded-lg
+            {!readOnly && (
+              <button
+                onClick={() => saveNote()}
+                disabled={!draft.title.trim() && !draft.content.trim()}
+                className="bg-indigo-600 text-white text-sm px-5 py-2 rounded-lg
                          hover:bg-indigo-700 active:bg-indigo-800 transition-colors
                          disabled:bg-gray-200 disabled:text-gray-400 disabled:cursor-not-allowed"
-            >
-              {draft.id ? "Update" : "Save Entry"}
-            </button>
+              >
+                {draft.id ? "Update" : "Save Entry"}
+              </button>
+            )}
           </div>
         </div>
       </div>
+      {sharing && draft.id && (
+        <ShareDialog
+          noteId={draft.id}
+          title={savedVersion?.title ?? draft.title}
+          onChanged={() => void reloadList()}
+          onClose={() => setSharing(false)}
+        />
+      )}
     </div>
   );
 }
 
 interface NoteListProps {
   notes: NoteSummary[];
+  /** The signed-in user, whose own notes come first; those shared with them follow. */
+  userId: string;
   selectedId: string | null;
   /** Notes with unsaved changes. */
   unsavedIds: Set<string>;
@@ -606,41 +677,73 @@ interface NoteListProps {
 }
 
 // Memoized, so typing in the editor doesn't redraw every note in the list.
-const NoteList = memo(function NoteList({ notes, selectedId, unsavedIds, searching, onOpen, onRemove }: NoteListProps) {
+const NoteList = memo(function NoteList({
+  notes,
+  userId,
+  selectedId,
+  unsavedIds,
+  searching,
+  onOpen,
+  onRemove,
+}: NoteListProps) {
   if (notes.length === 0) {
     return (
       <p className="p-6 text-center text-sm text-gray-400">{searching ? "No matching entries." : "No entries yet."}</p>
     );
   }
-  return notes.map((note) => (
-    <div
-      key={note.id}
-      onClick={() => onOpen(note.id)}
-      className={`group p-4 border-b border-gray-100 cursor-pointer transition-colors
+  const own = notes.filter((n) => n.owner === userId);
+  const withMe = notes.filter((n) => n.owner !== userId);
+  const rows = (list: NoteSummary[]) =>
+    list.map((note) => (
+      <div
+        key={note.id}
+        onClick={() => onOpen(note.id)}
+        className={`group p-4 border-b border-gray-100 cursor-pointer transition-colors
       ${selectedId === note.id ? "bg-indigo-50 border-l-2 border-l-indigo-500" : "hover:bg-gray-50"}`}
-    >
-      <div className="flex justify-between items-start gap-2 mb-1">
-        <h3 className="font-medium text-sm text-gray-800 truncate leading-snug">{note.title}</h3>
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            onRemove(note);
-          }}
-          title="Delete entry"
-          className="text-gray-200 hover:text-red-400 transition-colors shrink-0
-                   md:opacity-0 md:group-hover:opacity-100"
-        >
-          <Trash2 className="w-3.5 h-3.5" />
-        </button>
+      >
+        <div className="flex justify-between items-start gap-2 mb-1">
+          <h3 className="font-medium text-sm text-gray-800 truncate leading-snug">{note.title}</h3>
+          <span className="flex items-center gap-1 shrink-0">
+            {note.shared && <Users className="w-3.5 h-3.5 text-sky-500" aria-label="Shared" />}
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onRemove(note);
+              }}
+              title={note.role === "owner" ? "Delete entry" : "Remove from my list"}
+              aria-label={note.role === "owner" ? "Delete entry" : "Remove from my list"}
+              className="text-gray-200 hover:text-red-400 transition-colors
+                     md:opacity-0 md:group-hover:opacity-100"
+            >
+              {note.role === "owner" ? <Trash2 className="w-3.5 h-3.5" /> : <X className="w-3.5 h-3.5" />}
+            </button>
+          </span>
+        </div>
+        <p className="text-xs text-gray-400 truncate mb-2 leading-snug">{note.preview || "No content"}</p>
+        <div className="flex items-center gap-1 text-xs text-gray-300">
+          <Clock className="w-3 h-3" />
+          {fmt(note.updatedAt)}
+          {note.role !== "owner" && (
+            <span className="truncate text-sky-600">
+              · {note.ownerPerson?.name || note.ownerPerson?.username || "someone"}
+              {note.role === "viewer" && ", read only"}
+            </span>
+          )}
+          {unsavedIds.has(note.id) && <span className="ml-auto text-amber-600">Unsaved changes</span>}
+        </div>
       </div>
-      <p className="text-xs text-gray-400 truncate mb-2 leading-snug">{note.preview || "No content"}</p>
-      <div className="flex items-center gap-1 text-xs text-gray-300">
-        <Clock className="w-3 h-3" />
-        {fmt(note.updatedAt)}
-        {unsavedIds.has(note.id) && <span className="ml-auto text-amber-600">Unsaved changes</span>}
-      </div>
-    </div>
-  ));
+    ));
+  return (
+    <>
+      {rows(own)}
+      {withMe.length > 0 && (
+        <>
+          <h2 className="px-4 pt-4 pb-1 text-xs font-semibold uppercase tracking-wide text-gray-400">Shared with me</h2>
+          {rows(withMe)}
+        </>
+      )}
+    </>
+  );
 });
 
 interface UnsavedNewListProps {

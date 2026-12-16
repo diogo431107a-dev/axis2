@@ -17,6 +17,8 @@ const USERS: Record<string, { id: string; tier: string }> = {
   bob: { id: "id-bob", tier: "1" },
   dan: { id: "id-dan", tier: "free" },
   eve: { id: "id-eve", tier: "free" },
+  fay: { id: "id-fay", tier: "free" },
+  gil: { id: "id-gil", tier: "free" },
   nan: { id: "id-nan", tier: "none" },
 };
 const DELETED = [
@@ -42,6 +44,22 @@ const heimdall = createServer((req, res) => {
     res.writeHead(200, { "Content-Type": "application/json" });
     const tierLabel = u.tier === "free" ? "Free" : `Tier ${u.tier}`;
     return res.end(JSON.stringify({ id: u.id, username: name, name: name.toUpperCase(), tier: u.tier, tierLabel }));
+  }
+  if (url.pathname === "/internal/user-lookup") {
+    const q = (url.searchParams.get("q") ?? "").toLowerCase();
+    const name = Object.keys(USERS).find((n) => q === n || q === `${n}@example.test`);
+    res.writeHead(name ? 200 : 404, { "Content-Type": "application/json" });
+    if (!name) return res.end(JSON.stringify({ error: "No such user", gone: true }));
+    const u = USERS[name]!;
+    return res.end(JSON.stringify({ id: u.id, username: name, name: name.toUpperCase(), allowed: u.tier !== "none" }));
+  }
+  if (url.pathname === "/internal/names") {
+    const ids = (url.searchParams.get("ids") ?? "").split(",");
+    const users = Object.entries(USERS)
+      .filter(([, u]) => ids.includes(u.id))
+      .map(([name, u]) => ({ id: u.id, username: name, name: name.toUpperCase() }));
+    res.writeHead(200, { "Content-Type": "application/json" });
+    return res.end(JSON.stringify({ users }));
   }
   if (url.pathname === "/internal/deleted") {
     const afterSeq = Number(url.searchParams.get("after"));
@@ -248,6 +266,109 @@ describe("your data", () => {
   });
 });
 
+describe("sharing", () => {
+  type Listed = { id: string; role: string; shared: boolean; ownerPerson?: { username: string } | null };
+  const list = async (user: string) => (await api(user, "GET", "/api/notes")).body as unknown as Listed[];
+
+  test("the owner shares a note by exact username or email; it shows up for them at once", async () => {
+    const id = String((await api("fay", "POST", "/api/notes", { title: "Recipes", content: "soup" })).body?.id);
+    const added = await api("fay", "POST", `/api/notes/${id}/shares`, { q: "GIL", permission: "read" });
+    assert.equal(added.status, 200);
+    assert.deepEqual(added.body?.added, { id: "id-gil", username: "gil", name: "GIL", allowed: true });
+    assert.deepEqual(added.body?.shares, [
+      { username: "id-gil", permission: "read", person: { username: "gil", name: "GIL" } },
+    ]);
+    const theirs = (await list("gil")).find((n) => n.id === id)!;
+    assert.equal(theirs.role, "viewer");
+    assert.equal(theirs.shared, false);
+    assert.deepEqual(theirs.ownerPerson, { username: "fay", name: "FAY" });
+    assert.equal((await list("fay")).find((n) => n.id === id)!.shared, true);
+    assert.equal((await api("gil", "GET", `/api/notes/${id}`)).body?.content, "soup");
+
+    const byEmail = await api("fay", "POST", `/api/notes/${id}/shares`, { q: "nan@example.test", permission: "read" });
+    assert.equal((byEmail.body as unknown as { added: { allowed: boolean } }).added.allowed, false);
+    for (const q of ["gi", "example.test", "nobody"]) {
+      const miss = await api("fay", "POST", `/api/notes/${id}/shares`, { q, permission: "read" });
+      assert.equal(miss.status, 404, q);
+      assert.equal(miss.body?.error, "No user by that name or address.");
+    }
+    assert.equal((await api("fay", "POST", `/api/notes/${id}/shares`, { q: "fay", permission: "read" })).status, 400);
+    assert.equal((await api("fay", "POST", `/api/notes/${id}/shares`, { q: "gil", permission: "all" })).status, 400);
+    assert.equal((await api("dan", "GET", `/api/notes/${id}`)).status, 404);
+    assert.equal(
+      (await list("dan")).some((n) => n.id === id),
+      false,
+    );
+  });
+
+  test("a reader only reads; a writer changes it, with the same conflict check; only the owner deletes or shares", async () => {
+    const made = await api("fay", "POST", "/api/notes", { title: "Plan", content: "one" });
+    const id = String(made.body?.id);
+    await api("fay", "POST", `/api/notes/${id}/shares`, { q: "gil", permission: "read" });
+    const read = await api("gil", "PUT", `/api/notes/${id}`, { title: "Plan", content: "mine" });
+    assert.equal(read.status, 403);
+    assert.equal((await api("gil", "DELETE", `/api/notes/${id}`)).status, 403);
+    assert.equal((await api("gil", "POST", `/api/notes/${id}/shares`, { q: "dan", permission: "read" })).status, 403);
+    assert.equal((await api("gil", "GET", `/api/notes/${id}/shares`)).status, 403);
+
+    const changed = await api("fay", "PUT", `/api/notes/${id}/shares/id-gil`, { permission: "write" });
+    assert.deepEqual(
+      (changed.body as unknown as { permission: string }[]).map((s) => s.permission),
+      ["write"],
+    );
+    const saved = await api("gil", "PUT", `/api/notes/${id}`, {
+      title: "Plan",
+      content: "two",
+      baseUpdatedAt: made.body?.updatedAt,
+    });
+    assert.equal(saved.status, 200);
+    assert.equal(saved.body?.role, "editor");
+    assert.equal(notes.findNote(id, "id-fay")?.content, "two");
+    // The owner's tab still has the first version: their save is refused, with Gil's.
+    const late = await api("fay", "PUT", `/api/notes/${id}`, {
+      title: "Plan",
+      content: "three",
+      baseUpdatedAt: made.body?.updatedAt,
+    });
+    assert.equal(late.status, 409);
+    assert.equal((late.body as unknown as { note: { content: string } }).note.content, "two");
+    assert.equal((await api("fay", "PUT", `/api/notes/${id}/shares/id-dan`, { permission: "read" })).status, 404);
+  });
+
+  test("someone takes a shared note off their list; the owner stops sharing; a deleted note takes its shares", async () => {
+    const id = String((await api("fay", "POST", "/api/notes", { title: "Trip", content: "" })).body?.id);
+    await api("fay", "POST", `/api/notes/${id}/shares`, { q: "gil", permission: "write" });
+    await api("fay", "POST", `/api/notes/${id}/shares`, { q: "dan", permission: "read" });
+    assert.equal((await api("gil", "DELETE", `/api/notes/${id}/shares/me`)).status, 204);
+    assert.equal(
+      (await list("gil")).some((n) => n.id === id),
+      false,
+    );
+    assert.equal((await api("gil", "DELETE", `/api/notes/${id}/shares/me`)).status, 404);
+    assert.equal((await api("dan", "DELETE", `/api/notes/${id}/shares/id-fay`)).status, 403);
+    assert.equal((await api("fay", "DELETE", `/api/notes/${id}/shares/id-dan`)).status, 204);
+    assert.equal((await list("fay")).find((n) => n.id === id)!.shared, false);
+
+    await api("fay", "POST", `/api/notes/${id}/shares`, { q: "dan", permission: "read" });
+    assert.equal((await api("fay", "DELETE", `/api/notes/${id}`)).status, 204);
+    assert.equal(db.prepare("SELECT count(*) AS n FROM note_shares WHERE note_id = ?").get(id)?.n, 0);
+  });
+
+  test("a note is shared with at most 50 people, and the file of Your data holds only one's own notes", async () => {
+    const id = String((await api("fay", "POST", "/api/notes", { title: "Popular", content: "" })).body?.id);
+    for (let i = 0; i < 50; i++) notes.putShare("id-fay", id, `id-many-${i}`, "read");
+    assert.throws(() => notes.putShare("id-fay", id, "id-one-more", "read"), /at most 50/);
+    await api("fay", "POST", `/api/notes/${id}/shares`, { q: "gil", permission: "read" }).then((r) =>
+      assert.equal(r.status, 400),
+    );
+    const file = (await api("gil", "GET", "/api/data")).body as unknown as { notes: { id: string }[] };
+    assert.equal(
+      file.notes.some((n) => n.id === id),
+      false,
+    );
+  });
+});
+
 describe("deleted users", () => {
   test("their notes go, everyone else's stay, and the seq is kept", async () => {
     await api("bob", "POST", "/api/notes", { title: "Bob's", content: "" });
@@ -265,5 +386,12 @@ describe("deleted users", () => {
     assert.equal(notes.lastDeletedSeq(), 2);
     assert.equal((await api("bob", "GET", "/api/notes")).body?.length, 0);
     assert.equal((await api("ana", "GET", "/api/notes")).body?.length, before);
+  });
+
+  test("nothing stays shared with them", async () => {
+    const id = String((await api("ana", "POST", "/api/notes", { title: "For Ivo", content: "" })).body?.id);
+    notes.putShare("id-ana", id, "id-ivo", "read");
+    notes.forgetOwners(["id-ivo"], 3);
+    assert.deepEqual(notes.shares("id-ana", id), []);
   });
 });

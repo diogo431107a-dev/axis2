@@ -22,6 +22,10 @@ export interface AddedNote {
   content: string;
   createdAt: string;
   updatedAt: string;
+  /** Heimdall's id for its owner: the user who imported it. */
+  owner: string;
+  role: "owner";
+  shared: boolean;
 }
 
 /** A text file read for import: its name without the extension becomes the title. */
