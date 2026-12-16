@@ -1,0 +1,19 @@
+{
+  // The page's start-up, bundled by Vite. Type-checked only; Vite does the compiling. The game
+  // (web/game.js) and its engine (shared/engine.js) are the pilot's plain JavaScript, kept as they
+  // were: allowed, but not checked.
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "types": ["vite/client"],
+    "allowJs": true,
+    "checkJs": false,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "tsBuildInfoFile": "node_modules/.tmp/tsconfig.web.tsbuildinfo"
+  },
+  "include": ["web/main.ts"],
+  "references": [{ "path": "../packages/heimdall-client/tsconfig.browser.json" }]
+}

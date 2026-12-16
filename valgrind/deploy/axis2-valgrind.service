@@ -1,0 +1,48 @@
+[Unit]
+Description=Valgrind, the Axis 2 turn-based RPG (its sign-in check)
+After=network.target
+# Started on demand by axis2-valgrind.socket at a visit, never at boot: this unit has no [Install]
+# section. It gets the socket as file descriptor 3.
+Requires=axis2-valgrind.socket
+After=axis2-valgrind.socket
+
+[Service]
+Type=simple
+User=axis2-valgrind
+Group=axis2-valgrind
+WorkingDirectory=/opt/axis2/valgrind
+# Valgrind keeps nothing yet (runs stay in the browser). The state directory is there for the
+# leaderboard to come, and passed to the app as STATE_DIRECTORY.
+StateDirectory=axis2-valgrind
+StateDirectoryMode=0700
+UMask=0077
+# Written by deploy/install.sh: Axis 2's domain and Heimdall's addresses, then this module's
+# HOST, PORT, PUBLIC_URL and AXIS_MODULE. It listens on the socket systemd hands it, not on PORT.
+EnvironmentFile=/etc/axis2/suite.env
+EnvironmentFile=/etc/axis2/valgrind.env
+Environment=NODE_ENV=production
+# The page asks it one question when it opens, so it stops soon after: its memory is free again
+# until the next visit.
+Environment=IDLE_MINUTES=15
+# A game service never gets to crowd out the mail server: past this, the kernel stops it, not
+# something else.
+MemoryMax=256M
+ExecStart=/usr/bin/node /opt/axis2/valgrind/dist/server/index.js
+# A clean stop when idle is not a failure: it stays stopped, and the socket starts it again.
+Restart=on-failure
+RestartSec=2
+
+# Hardening. Keep this block the same in every module's unit.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
