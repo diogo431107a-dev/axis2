@@ -21,6 +21,8 @@ server/
   index.ts           routes, /healthz, deleted users' calendars, graceful shutdown
   db.ts              SQLite schema and migrations (PRAGMA user_version)
   store.ts           the only place calendars and events are read and written, and who may; import, sharing
+  summary.ts         the daily email: who is due, their day's events, the email, and the sender
+  mail.ts            SMTP, or the log (from Hermod's)
 web/
   month/             the month view and how a week is laid out
   agenda/            the days from today on, with their events
@@ -29,7 +31,7 @@ web/
   dialogs/           calendars, import, settings, your data, a day's events
   format.ts          every date and time the page shows is written here
 deploy/
-  axis2-chronos.service  systemd unit (sandboxed)
+  axis2-chronos.service  systemd unit (sandboxed), with the mailbox password as a credential
   axis2-chronos.caddy    Caddy site: /api to the service, everything else from dist/web
 ```
 
@@ -46,6 +48,28 @@ deploy/
 **Saving.** The form saves when you press Create/Save (or Ctrl+S). Closing it with unsaved changes asks first. Every save names the version of the event it was edited from; if the event was saved elsewhere since (another tab, another device), Chronos says so and offers to load that version or to save yours over it.
 
 **Signing out.** If the session ends while someone is editing, a banner asks them to sign in again in a new tab; the form keeps what was typed, ready to save. If a different user signs in (in another tab), the page starts over with that user's calendars: every request names the user the page belongs to, and the API refuses it (409) if someone else is signed in.
+
+## Daily email
+
+**Settings → Daily email** sends you, on each day that has at least one event, a plain-text email listing that day's events, at the time you pick (07:00 unless you choose another) on your home zone's clock. It is off until you turn it on. Days without events send nothing.
+
+- **Which events:** those of the calendars you have shown in the sidebar, your own and those shared with you, that touch the day in the home zone. All-day events come first, then the rest by start time. An event that began the day before or ends the day after says so ("since 2026-12-15 22:00", "until 2026-12-17 06:00"); one over several days says which day it is ("day 2/3").
+- **When:** every minute Chronos looks for users whose time has come today and who haven't had today's yet. Turning it on after today's time sends today's at once. If the server was down at that time, the email goes out when it is back, as long as the day isn't over. Each user gets at most one a day; changing the time doesn't send a second.
+- **Where:** to the account's **current** confirmed address, asked of Heimdall (`GET /internal/email`) right before sending, so Chronos never stores it. An account without a confirmed address gets nothing. The email comes from `chronos@gansoazul.com.br`, with `Auto-Submitted: auto-generated`.
+- **Failures:** when Heimdall can't be reached or sending fails, Chronos tries again after 5 minutes, 15, an hour, then every three hours, until the day is over. That day's email is then dropped; the next day starts afresh.
+
+### Turning on sending
+
+The mailbox `chronos@gansoazul.com.br` is the Linux user `chronos` on the mail server, which signs mailboxes in by their user name (as `hermod@` is the user `hermod`). Make it once, then put its password in a root-only file, never in the repository:
+
+```bash
+sudo vim /etc/axis2/chronos-smtp.password    # one line: the mailbox's password
+sudo chmod 600 /etc/axis2/chronos-smtp.password
+sudo systemctl restart axis2-chronos
+journalctl -u axis2-chronos -n 20            # no "No SMTP password" line
+```
+
+The installer makes the file empty if it is missing and never replaces it. While it is empty, no daily emails are sent. On WSL (`localhost`) and in development, `MAIL_MODE=log` writes them to the journal (the console) instead.
 
 ## Importing .ics files
 
@@ -127,7 +151,7 @@ Every endpoint but `/healthz` requires a Heimdall session on a plan that include
 | GET    | /api/events/:id                   | One event                                                                                                                                                           |
 | PUT    | /api/events/:id                   | Its fields and the `rev` it was edited from → `{ id, rev, updatedAt }`; `409 conflict` with the current `event` if `rev` is old                                     |
 | DELETE | /api/events/:id                   | Delete an event                                                                                                                                                     |
-| GET    | /api/settings                     | `{ homeZone, defaultCalendarId, defaultDuration }`                                                                                                                  |
+| GET    | /api/settings                     | `{ homeZone, defaultCalendarId, defaultDuration, dailyEmail, dailyEmailTime }`                                                                                      |
 | PUT    | /api/settings                     | The same                                                                                                                                                            |
 | POST   | /api/import                       | `{ calendarId \| newCalendar, sourceName, removeMissing, events }` → `{ calendarId, added, updated, unchanged, removed }`                                           |
 | GET    | /api/data                         | Your data: your calendars, their events and your settings, as one JSON file                                                                                         |
@@ -140,13 +164,17 @@ An event's `start` and `end` are instants in UTC (`2026-11-08T17:00:00Z`), or da
 
 Set by `deploy/install.sh` in `/etc/axis2/suite.env` and `/etc/axis2/chronos.env`:
 
-| Variable                | What it is                                   |
-| ----------------------- | -------------------------------------------- |
-| `HOST`, `PORT`          | Where the API listens (127.0.0.1:4005)       |
-| `AXIS_MODULE`           | `chronos`, the name Heimdall checks plans by |
-| `HEIMDALL_INTERNAL_URL` | Where the server reaches Heimdall            |
-| `HEIMDALL_PUBLIC_URL`   | Where the browser signs in                   |
-| `STATE_DIRECTORY`       | The database's folder, set by systemd        |
+| Variable                 | What it is                                                                     |
+| ------------------------ | ------------------------------------------------------------------------------ |
+| `HOST`, `PORT`           | Where the API listens (127.0.0.1:4005)                                         |
+| `AXIS_MODULE`            | `chronos`, the name Heimdall checks plans by                                   |
+| `HEIMDALL_INTERNAL_URL`  | Where the server reaches Heimdall                                              |
+| `HEIMDALL_PUBLIC_URL`    | Where the browser signs in                                                     |
+| `STATE_DIRECTORY`        | The database's folder, set by systemd                                          |
+| `PUBLIC_URL`             | Chronos's address, for the foot of the daily email                             |
+| `MAIL_MODE`              | `log` on localhost or an IP address (WSL): the daily email goes to the journal |
+| `SMTP_HOST`, `SMTP_PORT` | Default `127.0.0.1`, `587`                                                     |
+| `SMTP_USER`, `MAIL_FROM` | Default `chronos`, `Chronos <chronos@gansoazul.com.br>`                        |
 
 ## Installing and data
 

@@ -1,5 +1,10 @@
 # Chronos changelog
 
+## Unreleased
+
+- **A daily email of your day.** In **Settings**, turn on **Daily email** and pick a time (07:00 unless you choose another). On every day with at least one event, Chronos then emails you that day's events at that time in your home zone: times, titles, calendars and places, from the calendars you have shown (your own and those shared with you). Days without events send nothing. It goes to your account's email address, from chronos@gansoazul.com.br. It is off until you turn it on. On WSL the email is written to the journal instead.
+- **By hand**, once, before it can be sent from the VPS: make the mailbox chronos@ on the mail server, the same way as hermod@ (a Linux user `chronos` with a password), and put its password in `/etc/axis2/chronos-smtp.password` (see "Daily email" in the README). Until then no daily emails go out.
+
 ## 0.0.10 — 2026-12-16
 
 - **Sharing is back.** A calendar's pencil → **Share** shares it with other people, each **Read only** or **Read & write**. Type their exact username or email address: Chronos can't list who has an account, so a part of a name finds nobody. It shows up in their sidebar under **Shared with me** right away, with nothing to accept. If their plan doesn't include Chronos yet, the dialog says so, and they see it once it does. Shared calendars show the owner's name, and whoever a calendar is shared with can take it off their list. Single events can't be shared on their own.

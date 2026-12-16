@@ -1,19 +1,12 @@
 // Every date and time the page shows is written here, the ISO 8601 way and nothing else:
 // YYYY-MM-DD, HH:MM on a 24-hour clock, weeks as 2026-W42, days of the week as W42-2 Tue. Never toLocaleString: it follows the
 // browser's language.
-import { addDays, isoWeek, weekdayIndex, weekdayName } from "../shared/dates.ts";
+import { addDays } from "../shared/dates.ts";
 import type { CalEvent, Person } from "../shared/protocol.ts";
 import { daysTouched, fixedZone, msOf, toWall, zoneOffset } from "../shared/zones.ts";
 
-/**
- * "2026-10-13 W42-2 Tue": the date, then its ISO week and day of the week (Monday is 1), then the day's
- * English name. The week has its year when it isn't the date's: "2027-01-01 2026-W53-5 Fri".
- */
-export function dayHeading(date: string): string {
-  const { year, week } = isoWeek(date);
-  const w = `W${String(week).padStart(2, "0")}-${weekdayIndex(date) + 1} ${weekdayName(date)}`;
-  return `${date} ${year === Number(date.slice(0, 4)) ? w : `${year}-${w}`}`;
-}
+/** "2026-10-13 W42-2 Tue" (in shared/dates.ts, so the daily email writes days the same way). */
+export { dayHeading } from "../shared/dates.ts";
 
 /** HH:MM of an instant in a zone. */
 export const timeOf = (instant: string, zone: string) => toWall(instant, zone).time;

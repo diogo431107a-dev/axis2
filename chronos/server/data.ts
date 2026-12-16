@@ -105,7 +105,11 @@ const contentOfRow = (r: EventRow): Content => ({
 });
 
 const sameSettings = (a: Settings, b: Settings) =>
-  a.homeZone === b.homeZone && a.defaultCalendarId === b.defaultCalendarId && a.defaultDuration === b.defaultDuration;
+  a.homeZone === b.homeZone &&
+  a.defaultCalendarId === b.defaultCalendarId &&
+  a.defaultDuration === b.defaultDuration &&
+  a.dailyEmail === b.dailyEmail &&
+  a.dailyEmailTime === b.dailyEmailTime;
 
 export function createDataExchange(db: DatabaseSync) {
   const selectCalendars = db.prepare(
