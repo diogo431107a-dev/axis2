@@ -1,6 +1,6 @@
 # Vinr changelog
 
-## Unreleased
+## 0.0.10 — 2026-12-16
 
 - **Share a group.** A group's pencil → **Share** shares the group, with everyone in it, with other people, each **Read only** or **Read & write**. Type their exact username or email address: Vinr can't list who has an account, so a part of a name finds nobody. The group shows up in their sidebar under **Shared with me** right away, with nothing to accept; its contacts appear only there, never in their All contacts, Favourites or Upcoming. If their plan doesn't include Vinr yet, the dialog says so, and they see it once it does. Someone who can write changes the group's contacts and adds new ones, which stay yours; only you star or delete your contacts, and only you rename, delete or share your groups. A single contact can't be shared on its own. The ✕ on a shared group takes it off the other person's list.
 

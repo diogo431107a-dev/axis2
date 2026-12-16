@@ -1,6 +1,6 @@
 # Chronos changelog
 
-## Unreleased
+## 0.0.10 — 2026-12-16
 
 - **Sharing is back.** A calendar's pencil → **Share** shares it with other people, each **Read only** or **Read & write**. Type their exact username or email address: Chronos can't list who has an account, so a part of a name finds nobody. It shows up in their sidebar under **Shared with me** right away, with nothing to accept. If their plan doesn't include Chronos yet, the dialog says so, and they see it once it does. Shared calendars show the owner's name, and whoever a calendar is shared with can take it off their list. Single events can't be shared on their own.
 

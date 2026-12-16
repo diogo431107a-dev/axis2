@@ -1,6 +1,6 @@
 {
   "name": "chronos",
-  "version": "0.0.8",
+  "version": "0.0.10",
   "private": true,
   "description": "Chronos — calendars for every signed-in user",
   "type": "module",

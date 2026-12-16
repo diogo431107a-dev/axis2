@@ -2,6 +2,18 @@
 
 Each module has its own changelog in its folder. This file lists the releases of Axis 2 as a whole, with every module's version at the time.
 
+## 0.0.178 — 2026-12-16
+
+- **Sharing is back**, in six modules. You share one thing at a time with someone, **Read only** or **Read & write**, by typing their exact username or email address: no module lists or searches the people who have accounts, so a part of a name finds nobody. What you share shows up for them right away under **Shared with me**, with nothing to accept. Your plans still apply: someone whose plan doesn't include the module can be added, and sees it once their plan does. Whatever someone adds to what you shared stays yours, and only you delete it, rename it or share it further. They can take it off their own list. See each module's changelog.
+  - **Loggbok:** a note.
+  - **Vinr:** a group, with every contact in it (never a single contact).
+  - **Chronos:** a calendar, with its events (never a single event).
+  - **Mimir:** a map.
+  - **Valkyrie:** a board (never a list or a card).
+  - **Yggdrasil:** a bullet, with everything under it.
+- **Heimdall** answers the modules' two new questions: who has exactly this username or email address, and what the people with these ids are called now. Nobody can ask it from outside the server. See Heimdall's changelog.
+- Modules: Heimdall 0.0.54, Atman 0.0.19, Angel Saga 0.0.8, Loggbok 0.0.12, Vinr 0.0.10, Chronos 0.0.10, Yggdrasil 0.0.13, Janus 0.0.12, Papyrus 0.0.9, Valkyrie 0.0.9, Mimir 0.0.7, Urd 0.0.8, Every Man is a Star 0.0.5, Fafnir Personal Finances 0.0.8, Tyr 0.0.5, Althing 0.0.5, Valhalla 0.0.9, Hermod 0.0.4, Jörmungandr 0.0.3, Valgrind 0.0.2.
+
 ## 0.0.170 — 2026-12-16
 
 - **Valgrind is new** (Tier 2): a turn-based 3D RPG. Four heroes walk a ring road, open the coffers along it, fight the bands that ambush them, and face the Ashen Wyrm behind the gate. It is the Embergate pilot you played as a Claude artifact, renamed, with the same rules. Every run can be replayed from its seed. Like Jörmungandr it **starts on demand**, and the game itself is served by Caddy, so it takes no memory while nobody plays. See Valgrind's changelog. **By hand**, once, before installing: the DNS record for `valgrind.gansoazul.com.br`.

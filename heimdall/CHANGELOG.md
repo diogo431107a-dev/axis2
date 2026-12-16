@@ -1,6 +1,6 @@
 # Heimdall 2 changelog
 
-## Unreleased
+## 0.0.54 — 2026-12-16
 
 - **Modules can share again.** A module can now ask Heimdall for the one account with exactly the username or email address someone typed, and for the current names of the people something is shared with. There is still no list or search of accounts, so nobody can find out who else has one. Only modules on the server itself can ask, and they keep ids, never names or addresses.
 

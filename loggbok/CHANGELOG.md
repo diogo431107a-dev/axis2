@@ -1,6 +1,6 @@
 # Loggbok changelog
 
-## Unreleased
+## 0.0.12 — 2026-12-16
 
 - **Sharing is back.** A saved note's **Share** button (next to **Update**) shares it with other people, each **Read only** or **Read & write**. Type their exact username or email address: Loggbok can't list who has an account, so a part of a name finds nobody. The note shows up in their list under **Shared with me** right away, with nothing to accept. If their plan doesn't include Loggbok yet, the dialog says so, and they see it once it does. Someone who can write changes the note like you do; if you both change it at once, the second save gets the same "changed somewhere else" choice as two tabs. Only you can delete or share your note, and the ✕ on a shared note takes it off the other person's list.
 

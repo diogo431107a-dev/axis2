@@ -2,7 +2,7 @@
 
 What changed in Yggdrasil, newest first. Each version is tagged in git as `yggdrasil-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
-## Unreleased
+## 0.0.13 — 2026-12-16
 
 - **Sharing is back.** A bullet's menu → **Share…** shares it, with everything under it, with other people, each **Read only** or **Read & write**. Type their exact username or email address: Yggdrasil can't list who has an account, so a part of a name finds nobody. It shows up in their sidebar under **Shared with me** right away, with nothing to accept. If their plan doesn't include Yggdrasil yet, the dialog says so, and they see it once it does. Shared bullets show who shares them by name, and the ✕ next to one in **Shared with me** takes it off your list.
 
