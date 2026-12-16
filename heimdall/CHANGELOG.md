@@ -1,5 +1,10 @@
 # Heimdall 2 changelog
 
+## Unreleased
+
+- **Modules in a folder of a site.** A module can now live at an address with a path, such as `https://www.gansoazul.com.br/blog`, beside others on the same site. Its Bifrost card opens that folder, and signing in from one of its pages comes back to it (or to the plans, if your plan doesn't include it). Modules on their own subdomain work as before.
+- The development server lists Skalds (Tier 2), the blog, too.
+
 ## 0.0.54 — 2026-12-16
 
 - **Modules can share again.** A module can now ask Heimdall for the one account with exactly the username or email address someone typed, and for the current names of the people something is shared with. There is still no list or search of accounts, so nobody can find out who else has one. Only modules on the server itself can ask, and they keep ids, never names or addresses.

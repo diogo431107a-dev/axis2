@@ -92,9 +92,18 @@ test("module entries need a key, an address and a tier", () => {
     name: "Cal",
     what: "",
     about: "",
-    url: "https://cal.example.com",
+    url: "https://cal.example.com/x",
     tier: "free",
   });
+  assert.equal(
+    parseModule({ key: "blog", url: "https://www.example.com/blog/?a=1#b", tier: "2" })?.url,
+    "https://www.example.com/blog",
+    "a module in a folder keeps its path, without the trailing slash, query or fragment",
+  );
+  assert.equal(
+    parseModule({ key: "cal", url: "https://cal.example.com/", tier: "free" })?.url,
+    "https://cal.example.com",
+  );
   assert.equal(parseModule({ key: "cal", url: "javascript:alert(1)", tier: "free" }), null);
   assert.equal(parseModule({ key: "cal", url: "https://x.test", tier: "gold" }), null);
   assert.equal(parseModule({ key: "../x", url: "https://x.test", tier: "1" }), null);

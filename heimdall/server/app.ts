@@ -114,7 +114,9 @@ export function createApp(cfg: AppConfig) {
   const billing = new Billing(cfg.db, clock, cfg.billingTimeZone ?? DEFAULT_TIME_ZONE);
   const paypal = cfg.paypal ?? null;
   const publicOrigin = new URL(cfg.publicUrl).origin;
-  const moduleOrigins = [...new Set([...cfg.modules.values()].map((m) => m.url))];
+  // A module's URL may have a path (a module in a folder of a shared site): pages and forms care
+  // only about its origin.
+  const moduleOrigins = [...new Set([...cfg.modules.values()].map((m) => new URL(m.url).origin))];
 
   // Sign-in (and the admin panel's password prompt): 5 failures per address, then 15 minutes' wait.
   const loginFailures = new Limiter(5, 15 * MINUTE, 15 * MINUTE, clock);
@@ -226,14 +228,27 @@ export function createApp(cfg: AppConfig) {
     }
   }
 
+  /** The module an address belongs to: same origin, and the longest path that holds it. */
   function moduleAt(url: string): ModuleEntry | undefined {
-    let origin: string;
+    let target: URL;
     try {
-      origin = new URL(url).origin;
+      target = new URL(url);
     } catch {
       return undefined;
     }
-    return [...cfg.modules.values()].find((m) => m.url === origin);
+    let found: ModuleEntry | undefined;
+    let foundPath = -1;
+    for (const m of cfg.modules.values()) {
+      const at = new URL(m.url);
+      if (at.origin !== target.origin) continue;
+      const path = at.pathname === "/" ? "" : at.pathname;
+      const holds = path === "" || target.pathname === path || target.pathname.startsWith(`${path}/`);
+      if (holds && path.length > foundPath) {
+        found = m;
+        foundPath = path.length;
+      }
+    }
+    return found;
   }
 
   /** Where to send a signed-in user who asked for `next`: there, or to the plans if it's a module they can't open. */
