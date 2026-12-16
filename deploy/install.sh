@@ -5,13 +5,16 @@
 #
 # The first run on a server needs the domain; later runs reuse it from /etc/axis2/suite.env.
 # The domain decides where every module is served:
-#   example.com     https://<host>.example.com (host from deploy/modules.conf), Let's Encrypt (needs DNS)
+#   example.com     https://<host>.example.com (host from deploy/modules.conf), Let's Encrypt (needs DNS);
+#                   a host like www/blog means the folder /blog of https://www.example.com
 #   localhost       https://localhost:<local_port>, signed by Caddy's local CA (WSL)
 #   203.0.113.10    https://203.0.113.10:<local_port>, self-signed
 #
 # A module is built from this checkout into /opt/axis2/<module>, runs as the systemd service
 # axis2-<module> under its own system user, keeps its data in /var/lib/axis2-<module>, and is
-# served by Caddy through /etc/caddy/sites.d/axis2-<module>.caddy.
+# served by Caddy through /etc/caddy/sites.d/axis2-<module>.caddy. A module in a folder of a site
+# (host www/blog) has only its routes, in /etc/caddy/sites.d/www.d/axis2-<module>.caddy: the site
+# www.<domain> isn't Axis 2's, and must import that folder.
 #
 # A module with deploy/axis2-<module>.socket starts on demand: systemd listens on its port and
 # starts the service at the first request, and the service stops itself once it has been idle.
@@ -53,6 +56,15 @@ dupes=$(registry | awk '{ print $2; print $3 }' | sort | uniq -d | xargs)
 read -r PORT LOCAL_PORT HOST_NAME TIER < <(registry | awk -v m="$MODULE" '$1 == m { print $2, $3, $4, $5 }') || true
 [[ -n ${PORT:-} && -n ${TIER:-} ]] || die "Unknown module '$MODULE'. The modules are listed in deploy/modules.conf."
 [[ $TIER =~ ^(-|free|1|2|3|admin)$ ]] || die "deploy/modules.conf: '$TIER' isn't a tier (free, 1, 2, 3, admin, or - for heimdall)."
+# A host like www/blog: the folder /blog of the site www.<domain>, which isn't the installer's.
+SITE_HOST=$HOST_NAME
+MOUNT_PATH=""
+if [[ ${HOST_NAME:-} == */* ]]; then
+  SITE_HOST=${HOST_NAME%%/*}
+  MOUNT_PATH=/${HOST_NAME#*/}
+  [[ $SITE_HOST =~ ^[a-z0-9-]+$ && $MOUNT_PATH =~ ^/[a-z0-9-]+$ ]] ||
+    die "deploy/modules.conf: '$HOST_NAME' isn't a host (blog) or a host and a folder (www/blog)."
+fi
 read -r HEIMDALL_PORT HEIMDALL_LOCAL_PORT HEIMDALL_HOST < <(registry | awk '$1 == "heimdall" { print $2, $3, $4 }') || true
 for f in "$SERVICE.service" "$SERVICE.caddy"; do
   [[ -f $MODULE_DIR/deploy/$f ]] || die "Missing $MODULE/deploy/$f."
@@ -90,12 +102,13 @@ public_url() {
   fi
 }
 
-URL=$(public_url "$HOST_NAME" "$LOCAL_PORT")
+# Where the module is: the site's address, plus its folder for a module in one (no trailing slash).
+URL=$(public_url "$SITE_HOST" "$LOCAL_PORT")$MOUNT_PATH
 if [[ -n $LOCAL_MODE ]]; then
-  SITE=$URL
+  SITE=$(public_url "$SITE_HOST" "$LOCAL_PORT")
   PUBLIC_PORT=$LOCAL_PORT
 else
-  SITE="$HOST_NAME.$DOMAIN" # a bare host name also gets Caddy's HTTP-to-HTTPS redirect
+  SITE="$SITE_HOST.$DOMAIN" # a bare host name also gets Caddy's HTTP-to-HTTPS redirect
   PUBLIC_PORT=443
 fi
 
@@ -347,8 +360,26 @@ echo "==> Caddy site $URL"
 tls="# automatic HTTPS"
 [[ -n $IS_IP ]] && tls="tls internal"
 mkdir -p /etc/caddy/sites.d
-sed -e "s|@SITE@|$SITE|" -e "s|@PORT@|$PORT|" -e "s|@APP_DIR@|$APP_DIR|" -e "s|@TLS@|$tls|" \
-  "$MODULE_DIR/deploy/$SERVICE.caddy" >"/etc/caddy/sites.d/$SERVICE.caddy"
+caddy_site() {
+  sed -e "s|@SITE@|$SITE|" -e "s|@PORT@|$PORT|" -e "s|@APP_DIR@|$APP_DIR|" -e "s|@TLS@|$tls|" \
+    -e "s|@MOUNT@|$MOUNT_PATH|g" "$MODULE_DIR/deploy/$SERVICE.caddy"
+}
+SNIPPET=""
+if [[ -z $MOUNT_PATH ]]; then
+  caddy_site >"/etc/caddy/sites.d/$SERVICE.caddy"
+else
+  # Only the module's routes, for the site that imports its folder. On localhost or an IP there
+  # is no such site, so the module gets a site of its own around the same routes.
+  mkdir -p "/etc/caddy/sites.d/$SITE_HOST.d"
+  SNIPPET="/etc/caddy/sites.d/$SITE_HOST.d/$SERVICE.caddy"
+  caddy_site >"$SNIPPET"
+  if [[ -n $LOCAL_MODE ]]; then
+    printf '# %s in its folder, on a site of its own. Written by axis2 deploy/install.sh.\n%s {\n\t%s\n\timport %s\n}\n' \
+      "$MODULE" "$SITE" "$tls" "$SNIPPET" >"/etc/caddy/sites.d/$SERVICE.caddy"
+  else
+    rm -f "/etc/caddy/sites.d/$SERVICE.caddy"
+  fi
+fi
 caddy_out=$(caddy validate --config "$CADDYFILE" --adapter caddyfile 2>&1) || die "Caddy refused the configuration:
 $caddy_out"
 systemctl enable caddy >/dev/null
@@ -360,7 +391,7 @@ echo "==> Health check"
 for _ in $(seq 10); do
   if curl -fsS -o /dev/null "http://127.0.0.1:$PORT/healthz" 2>/dev/null; then
     host=${URL#https://}
-    host=${host%%:*}
+    host=${host%%[:/]*}
     code=$(curl -sk -o /dev/null -w '%{http_code}' --resolve "$host:$PUBLIC_PORT:127.0.0.1" "$URL/" || true)
     if [[ $code =~ ^[23] ]]; then
       echo "$MODULE ${VERSION:-} is running. Open: $URL"
@@ -370,6 +401,10 @@ for _ in $(seq 10); do
     else
       # With a real domain, the certificate may still be on its way (or DNS not set up yet).
       echo "$MODULE is running on port $PORT, but $URL answered '$code' through Caddy. Check: journalctl -u caddy -n 50" >&2
+      if [[ -n $SNIPPET && -z $LOCAL_MODE ]] && ! grep -qsF "import ${SNIPPET%/*}/" /etc/caddy/sites.d/*.caddy; then
+        echo "No Caddy site imports ${SNIPPET%/*}/ yet. The site $SITE must have this line in its block:" >&2
+        echo "    import ${SNIPPET%/*}/*.caddy" >&2
+      fi
     fi
     if [[ $MODULE == heimdall ]] && ! runuser -u axis2-heimdall -- env STATE_DIRECTORY=/var/lib/axis2-heimdall \
       /usr/bin/node "$APP_DIR/dist/server/cli.js" list-admins | grep -q $'\t'; then
