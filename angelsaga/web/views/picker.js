@@ -1,4 +1,4 @@
-import { ANGELS, ATTR, ATTRS, ITEMS, SCHOOLS, STATUSES, TIERS } from "../data.js";
+import { ANGELS, ATTR, ATTRS, ITEMS, SCHOOLS, STATUSES, TIERS, TUNE } from "../data.js";
 import { canUse, frontPreview, travelOptions } from "../rules/camp.js";
 import {
   atFront,
@@ -48,7 +48,7 @@ export function pickerHtml() {
     body = openingHtml();
   } else if (p.type === "angel") {
     title = "The Angel's place";
-    sub = "The law gives you the choosing, and only once. Whoever you choose stands there for this hero's whole road.";
+    sub = `The law gives you the choosing. From hero level ${TUNE.angel.switchLevel}, the Angels page can give the place to the other.`;
     body = `<div class="angel-choice">${Object.entries(ANGELS)
       .map(
         ([id, a]) => `<button class="pick angel-pick" style="--c:${a.color}" data-action="pickAngel" data-who="${id}">
@@ -81,13 +81,13 @@ export function pickerHtml() {
     const units = inBattle()
       ? partyUnits(s)
       : [...s.habits].sort((a, b) => s.party.includes(b.id) - s.party.includes(a.id));
-    const eligible = units.filter((u) => canUse(key, u));
+    const eligible = units.filter((u) => canUse(key, u, s));
     body =
       eligible
         .map(
           (u) => `<button class="pick" style="--c:${ATTR[u.attr].color}" data-action="useOn" data-id="${u.id}">
         <canvas class="px ${isKO(u) ? "is-ko" : ""}" data-sprite="comp:${u.id}" data-s="2"></canvas>
-        <span><span class="pk-name">${esc(u.name)}</span><span class="pk-meta">${isKO(u) ? "Knocked out" : `${u.hp}/${maxHpOf(u)} HP · ${u.mp}/${maxMpOf(u)} MP`}${u.statuses.length ? " · " + u.statuses.map((x) => STATUSES[x.id].name).join(", ") : ""} · ${s.party.includes(u.id) ? "in the party" : "on the bench"}</span></span>
+        <span><span class="pk-name">${esc(u.name)}</span><span class="pk-meta">${isKO(u) ? "Knocked out" : `${u.hp}/${maxHpOf(u, state)} HP · ${u.mp}/${maxMpOf(u)} MP`}${u.statuses.length ? " · " + u.statuses.map((x) => STATUSES[x.id].name).join(", ") : ""} · ${s.party.includes(u.id) ? "in the party" : "on the bench"}</span></span>
         <span class="cmd-key">USE</span></button>`,
         )
         .join("") || `<p class="modal-sub">No one needs this right now.</p>`;

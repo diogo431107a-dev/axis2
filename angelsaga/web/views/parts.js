@@ -14,7 +14,7 @@ export const pct = (a, b) => Math.max(0, Math.min(100, (a / b) * 100)).toFixed(1
 export const bar = (p, color, cls = "") =>
   `<div class="bar ${cls}" ${color ? `style="--c:${color}"` : ""}><i style="width:${p}"></i></div>`;
 export const hpColor = (hp, max) => (hp / max > 0.5 ? "#5fbf6a" : hp / max > 0.25 ? "#e9b949" : "#d9534f");
-export const hpBar = (u, cls = "thin") => bar(pct(u.hp, maxHpOf(u)), hpColor(u.hp, maxHpOf(u)), cls);
+export const hpBar = (u, cls = "thin") => bar(pct(u.hp, maxHpOf(u, state)), hpColor(u.hp, maxHpOf(u, state)), cls);
 export const mpBar = (u, cls = "thin") => bar(pct(u.mp, maxMpOf(u)), "var(--mp)", cls);
 export const coin = '<span class="coin" aria-hidden="true"></span>';
 

@@ -40,7 +40,7 @@ export function memberSlot(s, id) {
     <div class="s-meta">${a.icon} LV ${lvOf(u).level}</div>
     ${hpBar(u)}
     ${mpBar(u)}
-    <div class="s-hp">${u.hp}/${maxHpOf(u)} HP · ${u.mp} MP</div>
+    <div class="s-hp">${u.hp}/${maxHpOf(u, state)} HP · ${u.mp} MP</div>
     ${statusChips(u)}
     <span class="state ${st[0]}">${st[1]}</span>
   </div>`;

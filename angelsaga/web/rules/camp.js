@@ -32,8 +32,8 @@ export function buyItem(s, key) {
   addLog(s, `Bought a${/^[AEIOU]/.test(ITEMS[key].name) ? "n" : ""} ${ITEMS[key].name} for ${price} gold.`);
   return true;
 }
-export function canUse(key, u) {
-  if (key === "potion") return !isKO(u) && u.hp < maxHpOf(u);
+export function canUse(key, u, s) {
+  if (key === "potion") return !isKO(u) && u.hp < maxHpOf(u, s);
   if (key === "ether") return !isKO(u) && u.mp < maxMpOf(u);
   if (key === "antidote") return hasStatus(u, "poison");
   if (key === "remedy") return u.statuses.length > 0;
@@ -42,9 +42,9 @@ export function canUse(key, u) {
 // Returns the text and a value (HP, MP or cure worth) used as engagement credit when used in battle.
 export function applyItem(s, key, id) {
   const u = findHabit(s, id);
-  if (!u || !s.bag[key] || !canUse(key, u)) return null;
+  if (!u || !s.bag[key] || !canUse(key, u, s)) return null;
   s.bag[key]--;
-  const max = maxHpOf(u);
+  const max = maxHpOf(u, s);
   let text, value;
   if (key === "potion") {
     value = Math.min(max - u.hp, Math.ceil(max * TUNE.items.potion.heal));
@@ -68,7 +68,7 @@ export function applyItem(s, key, id) {
 // Inns are priced by the region the party is in, so travelling back to an easy region is a cheap way to recover.
 export const innCost = (s) => TUNE.innPerTier * enemyDef(s.enemy).tier;
 export const innNeeded = (s) =>
-  s.habits.some((u) => !isKO(u) && (u.hp < maxHpOf(u) || u.mp < maxMpOf(u) || u.statuses.length));
+  s.habits.some((u) => !isKO(u) && (u.hp < maxHpOf(u, s) || u.mp < maxMpOf(u) || u.statuses.length));
 // The inn restores every standing member's HP and MP and cures their ailments. It never revives.
 export function restAtInn(s) {
   const cost = innCost(s);
@@ -76,7 +76,7 @@ export function restAtInn(s) {
   s.hero.gold -= cost;
   for (const u of s.habits)
     if (!isKO(u)) {
-      u.hp = maxHpOf(u);
+      u.hp = maxHpOf(u, s);
       u.mp = maxMpOf(u);
       u.statuses = [];
     }

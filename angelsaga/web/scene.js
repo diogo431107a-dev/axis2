@@ -180,7 +180,7 @@ export function drawScene(now, dt) {
       g.fillRect(fx - 8 + k * 5, fy - 36, 3, 3);
     });
     const w = 18,
-      hmax = maxHpOf(u),
+      hmax = maxHpOf(u, state),
       mmax = maxMpOf(u);
     g.fillStyle = "#1b1424";
     g.fillRect(fx - w / 2 - 1, fy + 2, w + 2, 6);

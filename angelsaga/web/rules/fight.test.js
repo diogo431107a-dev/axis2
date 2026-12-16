@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { ENEMIES, TIERS, TUNE } from "../data.js";
-import { itemCount } from "./camp.js";
-import { applyStatus, attackPower, isWiped, lvOf, maxHpOf, maxMpOf, spawnEnemy } from "./core.js";
+import { itemCount, travelTo } from "./camp.js";
+import { applyStatus, attackPower, heroInfo, isWiped, lvOf, maxHpOf, maxMpOf, spawnEnemy } from "./core.js";
 import {
   angelFill,
+  angelFx,
   angelHere,
+  angelStay,
   applyDamage,
   attack,
   attemptFlee,
@@ -20,6 +22,7 @@ import {
   nextToPlan,
   strike,
   toPlan,
+  upgradeAngel,
 } from "./fight.js";
 import { finishSession, startSession } from "./progress.js";
 import { addHabit, joinParty } from "./roster.js";
@@ -89,12 +92,24 @@ describe("the Angel's place", () => {
   };
   const bite = { hits: [1, 1], size: "medium", name: "Bite", target: "one" };
 
-  it("is chosen once, and only by name", () => {
-    const { s } = party();
+  it("is chosen by name, and given to the other only from the hero's level 3, at camp, while no one stands there", () => {
+    const { s, units } = party();
     expect(chooseAngel(s, "nobody")).toBe(false);
     expect(chooseAngel(s, "alecta")).toBe(true);
+    expect(heroInfo(s).level).toBeLessThan(TUNE.angel.switchLevel);
     expect(chooseAngel(s, "lunaria")).toBe(false);
-    expect(s.angel.who).toBe("alecta");
+    units[0].xp = 1e5; // far enough for the hero's level 3
+    expect(heroInfo(s).level).toBeGreaterThanOrEqual(TUNE.angel.switchLevel);
+    expect(chooseAngel(s, "alecta")).toBe(false);
+    s.angel.left = 2;
+    expect(chooseAngel(s, "lunaria")).toBe(false);
+    s.angel.left = 0;
+    startSession(s);
+    expect(chooseAngel(s, "lunaria")).toBe(false);
+    s.session = null;
+    s.angel.bar = 40;
+    expect(chooseAngel(s, "lunaria")).toBe(true);
+    expect(s.angel).toMatchObject({ who: "lunaria", bar: 40 });
   });
 
   it("does not fill until she is chosen, or on a turn with no deed", () => {
@@ -222,7 +237,7 @@ describe("the Angel's place", () => {
     const rolls = [0.5, 0.3]; // the spread, then the critical roll: no critical at 10%, a critical at 40%
     const res = attack(s, u.id, () => rolls.shift() ?? 0.5);
     expect(res.crit).toBe(true);
-    expect(res.dmg).toBe(Math.round(Math.round(plain * 1.5) * TUNE.angel.alecta.exposed));
+    expect(res.dmg).toBe(Math.round(Math.round(plain * 1.5) * (1 + TUNE.angel.alecta.exposed)));
     expect(res.echo).toBeUndefined();
     expect(closeTurn(s).regen).toEqual([]);
   });
@@ -406,6 +421,114 @@ describe("the battle log", () => {
   });
 });
 
+describe("angel shards and upgrades", () => {
+  const hero = () => {
+    const s = seed();
+    const u = addHabit(s, { name: "Pilates", attr: "body" });
+    joinParty(s, u.id);
+    return { s, u };
+  };
+  const quiet = () => 0.5;
+
+  it("come from a boss on the road ahead, as many as its tier", () => {
+    const { s } = hero();
+    for (let i = 0; i < 5; i++) expect(defeatEnemy(s, quiet).pay.shards).toBeUndefined();
+    expect(s.angel.shards).toBe(0);
+    expect(defeatEnemy(s, quiet).pay.shards).toBe(1);
+    expect(s.angel.shards).toBe(1);
+    expect(s.log.some((l) => l.text.includes("leaves 1 angel shard."))).toBe(true);
+    for (let i = 6; i < 17; i++) defeatEnemy(s, quiet); // Tier II's boss among them
+    expect(s.angel.shards).toBe(3);
+    expect(defeatEnemy(s, quiet).pay.shards).toBe(3);
+    expect(s.angel.shards).toBe(6);
+  });
+
+  it("make about one upgrade a trip along the road, and more on every lap after it", () => {
+    const { s } = hero();
+    for (let i = 0; i < ENEMIES.length; i++) defeatEnemy(s, quiet);
+    expect(s.angel.shards).toBe(36);
+    expect(s.angel.shards).toBeGreaterThanOrEqual(TUNE.angel.upgrade.cost[1]);
+  });
+
+  it("don't come from a boss faced again after travelling back", () => {
+    const { s } = hero();
+    for (let i = 0; i < 8; i++) defeatEnemy(s, quiet);
+    expect(s.angel.shards).toBe(1);
+    travelTo(s, 5);
+    expect(defeatEnemy(s, quiet).pay.shards).toBeUndefined();
+    expect(s.angel.shards).toBe(1);
+  });
+
+  it("are shown in the battle report", () => {
+    const { s } = hero();
+    s.enemy = spawnEnemy(5);
+    s.frontIndex = 5;
+    startSession(s);
+    s.session.turns = 1;
+    defeatEnemy(s, quiet);
+    expect(finishSession(s).payout.shards).toBe(1);
+  });
+
+  it("buy an upgrade for 30, up to level 5", () => {
+    const { s } = hero();
+    chooseAngel(s, "lunaria");
+    s.angel.shards = 29;
+    expect(upgradeAngel(s, "lunaria")).toBe(false);
+    s.angel.shards = 1000;
+    for (let lv = 2; lv <= 5; lv++) {
+      expect(upgradeAngel(s, "lunaria")).toBe(true);
+      expect(s.angel.levels.lunaria).toBe(lv);
+    }
+    expect(upgradeAngel(s, "lunaria")).toBe(false);
+    expect(upgradeAngel(s, "nobody")).toBe(false);
+    expect(s.angel.shards).toBe(1000 - 4 * 30);
+  });
+
+  it("make the chosen Angel's effects 20% stronger each, and her stay a turn longer", () => {
+    const { s, u } = hero();
+    chooseAngel(s, "lunaria");
+    expect(angelFx(s, "lunaria")).toEqual(TUNE.angel.lunaria);
+    expect(angelStay(s, "lunaria")).toBe(6);
+    s.angel.shards = 30;
+    upgradeAngel(s, "lunaria");
+    expect(angelFx(s, "lunaria").echo).toBeCloseTo(0.6);
+    expect(angelFx(s, "lunaria", 5).shelter).toBeCloseTo(0.45);
+    expect(angelFx(s, "alecta", 5)).toMatchObject({ exposed: expect.closeTo(0.54), crit: expect.closeTo(0.72) });
+    expect(angelStay(s, "lunaria")).toBe(7);
+    // her own upgrades don't lift the party's numbers
+    const lone = hero();
+    expect(attackPower(u, s)).toBe(attackPower(lone.u, lone.s));
+    s.enemy.maxHp = s.enemy.hp = 1e7;
+    s.angel.bar = TUNE.angel.bar - 0.5;
+    attack(s, u.id, quiet);
+    endTurn(s, quiet);
+    expect(s.angel.left).toBe(7);
+    u.hp = maxHpOf(u, s);
+    const res = attack(s, u.id, quiet);
+    expect(res.echo.dmg).toBe(Math.round(attackPower(u, s) * 0.6));
+  });
+
+  it("of the Angel not chosen give every companion 5% more attack and max HP each", () => {
+    const { s, u } = hero();
+    chooseAngel(s, "lunaria");
+    const power = attackPower(u, s),
+      hp = maxHpOf(u, s);
+    s.angel.shards = 60;
+    upgradeAngel(s, "alecta");
+    upgradeAngel(s, "alecta");
+    expect(attackPower(u, s)).toBeCloseTo(power * 1.1);
+    expect(maxHpOf(u, s)).toBe(Math.round(hp * 1.1));
+    expect(angelFx(s, "lunaria")).toEqual(TUNE.angel.lunaria);
+    // given the place, Alecta's favour goes, and HP above the new max comes down to it
+    u.hp = maxHpOf(u, s);
+    u.xp = 1e5;
+    u.hp = maxHpOf(u, s);
+    expect(chooseAngel(s, "alecta")).toBe(true);
+    expect(attackPower(u, s)).toBe(attackPower(u));
+    expect(u.hp).toBe(maxHpOf(u, s));
+  });
+});
+
 describe("a blow against a foe's defense", () => {
   it("always lands for at least 60% of its power", () => {
     const worst = Math.max(...ENEMIES.map(defenseOf));
@@ -423,7 +546,7 @@ describe("a blow against a foe's defense", () => {
     const def = defenseOf(ENEMIES.find((e) => e.key === "frost-giant"));
     const res = attack(s, u.id, () => 0.5);
     expect(res.dmg).toBe(Math.round(Math.round(attackPower(u)) * (1 - def)));
-    expect(blowAgainst(u, s.enemy)).toBeCloseTo(attackPower(u) * (1 - def));
+    expect(blowAgainst(s, u)).toBeCloseTo(attackPower(u) * (1 - def));
   });
 
   it("grows faster than the level: level 10 hits far more than ten times level 1", () => {

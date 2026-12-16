@@ -20,6 +20,7 @@ Items tagged #review or #approved in the owner's notes, and what the owner asked
 | 9     | Falls, feathers and deed spells       | Done     | Asked for by the owner with phases 6 and 7               |
 | 10    | Spells explain themselves             | Done     | Deed spells made spells an everyday choice               |
 | 11    | Planned turns and charging foes       | Done     | Asked for by the owner                                   |
+| 12    | Angel shards and upgrades             | Done     | Asked for by the owner                                   |
 
 ## Done
 
@@ -60,7 +61,7 @@ Items tagged #review or #approved in the owner's notes, and what the owner asked
 
 Like Trance in Final Fantasy IX: a bar fills slowly and, once full, gives benefits for a few turns before resetting to zero. It matches the Angel chosen at the start: Lunaria, whose rightful place it is, or Alecta, who usurps it and loves it. The game has no neutral word such as "patron". Whoever holds the place is the Angel.
 
-- **The choice:** right after the story, and on the next visit for heroes who started earlier. It lasts for the hero's whole road, and the dialog says so.
+- **The choice:** right after the story, and on the next visit for heroes who started earlier. It lasted for the hero's whole road until phase 12.
 - **Build-up:** about 33 turns with one or two companions acting, about 22 with a full party. Only a turn with a deed (an attack or a spell) fills the bar, so it can't be filled by pressing End turn.
 - **Duration:** 6 turns, which carry over between battles. If the party falls, she leaves.
 - **The Angel arrives and delivers the benefits, and doesn't attack.** The lore explains why: angels and devils may not strike a blow.
@@ -120,6 +121,19 @@ Asked for by the owner: a turn like a classic turn-based RPG's.
 - **Run** stays a party action, at once, and drops the plan.
 - **Foes that gather strength:** giants, dragons and every boss from tier II on spend every third of their turns gathering strength, and their next attack lands 2.5× as hard (`TUNE.charge`). A CHARGING chip shows it. Charm takes the turn and the strength with it. The simulation (`tools/balance.js`) shows almost no change in the tiers; a charging turn deals nothing, and many fights end before the blow.
 - The plan lives only in the page (`state.ui.plan`), so the saved game is unchanged.
+
+### Phase 12: Angel shards and upgrades
+
+Asked for by the owner. The choice of an Angel is no longer for the hero's whole road, and the Angels gain levels.
+
+- **Shards** come from bosses, the last foe of each tier, and only on the road ahead: a Tier N boss leaves N, 36 on each lap. A boss faced again after travelling back leaves none, so the easy ones can't be farmed.
+- **Levels:** each Angel goes from 1 to 5. Lunaria and Alecta are Tier I Angels: each upgrade costs 30 shards, about one a lap. An Angel's tier sets her price, for Angels to come.
+- **The chosen Angel's upgrades** make her effects 20% of their level-1 strength stronger each, and her stay a turn longer (6 to 10).
+- **The other Angel's upgrades** give no better effects, but every companion 5% more attack power and max HP each.
+- **Changing the Angel** from the hero's level 3, on the Angels page, at camp, while no one stands in the place. The bar keeps what was put in it.
+- **The Angels page** shows the shards, each Angel's level and her effects at this level and the next. The battle report says when a boss left shards.
+
+The numbers are `TUNE.angel.upgrade` and `TUNE.angel.switchLevel` in `web/data.js`. Older saves upgrade on load with no shards and every Angel at level 1 (`GAME_VERSION` 8).
 
 ## Rejected
 

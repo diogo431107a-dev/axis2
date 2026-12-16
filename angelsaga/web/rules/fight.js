@@ -10,6 +10,7 @@ import {
   fleeLvOf,
   gainXp,
   hasStatus,
+  heroInfo,
   isKO,
   isWiped,
   lvOf,
@@ -89,7 +90,7 @@ export function tickStatuses(s) {
   const ticks = [];
   for (const u of standing(s)) {
     if (hasStatus(u, "poison")) {
-      const dmg = Math.max(1, Math.ceil(maxHpOf(u) * TUNE.status.poison));
+      const dmg = Math.max(1, Math.ceil(maxHpOf(u, s) * TUNE.status.poison));
       addLog(s, `${u.name} takes ${dmg} from poison.`);
       const r = applyDamage(s, u, dmg);
       ticks.push({ id: u.id, name: u.name, dmg, ko: r.ko });
@@ -104,14 +105,65 @@ export function tickStatuses(s) {
 }
 
 /* ---------- the Angel's place ---------- */
-// The hero's one choice of who stands there. It holds for this hero's whole road.
+// The hero chooses who stands there right after the story. Later, from the hero's level
+// TUNE.angel.switchLevel, the place can be given to another Angel, at camp, while no one stands in it.
+// The bar keeps what the deeds have put in it. Returns false when the choice isn't allowed.
 export function chooseAngel(s, who) {
-  if (s.angel.who || !ANGELS[who]) return false;
-  s.angel.who = who;
-  addLog(
-    s,
-    who === "lunaria" ? "Lunaria takes what is hers by right." : "Alecta takes what was never hers, and smiles.",
-  );
+  const a = s.angel;
+  if (!ANGELS[who] || a.who === who) return false;
+  if (a.who && !canSwitchAngel(s)) return false;
+  const first = !a.who;
+  a.who = who;
+  if (first)
+    addLog(
+      s,
+      who === "lunaria" ? "Lunaria takes what is hers by right." : "Alecta takes what was never hers, and smiles.",
+    );
+  else
+    addLog(
+      s,
+      who === "lunaria"
+        ? "Lunaria takes back her place. Alecta steps aside, and doesn't go far."
+        : "Alecta takes the place from Lunaria, and makes herself comfortable.",
+    );
+  // The favour moves with the choice, so a companion's max HP may fall below what it has.
+  for (const u of s.habits) u.hp = Math.min(u.hp, maxHpOf(u, s));
+  return true;
+}
+// Why the place can't be given to another Angel now, or null when it can.
+export function switchBlock(s) {
+  if (s.session) return "battle";
+  if (s.angel.left > 0) return "here";
+  if (heroInfo(s).level < TUNE.angel.switchLevel) return "level";
+  return null;
+}
+export const canSwitchAngel = (s) => !switchBlock(s);
+
+// An Angel's level, from 1 to TUNE.angel.upgrade.max.
+export const angelLevel = (s, who) => (s.angel.levels && s.angel.levels[who]) || 1;
+// Her effects at a level (hers now by default): each upgrade adds `upgrade.effect` of her level-1 numbers.
+export function angelFx(s, who, level = angelLevel(s, who)) {
+  const k = 1 + TUNE.angel.upgrade.effect * (level - 1);
+  return Object.fromEntries(Object.entries(TUNE.angel[who]).map(([key, v]) => [key, v * k]));
+}
+// How many turns she stays at a level.
+export const angelStay = (s, who, level = angelLevel(s, who)) =>
+  TUNE.angel.turns + TUNE.angel.upgrade.turns * (level - 1);
+export const upgradeCost = (who) => TUNE.angel.upgrade.cost[ANGELS[who].tier];
+// Why an Angel can't be upgraded now, or null when she can.
+export function upgradeBlock(s, who) {
+  if (!ANGELS[who]) return "unknown";
+  if (angelLevel(s, who) >= TUNE.angel.upgrade.max) return "max";
+  if ((s.angel.shards || 0) < upgradeCost(who)) return "shards";
+  return null;
+}
+// Spends shards on an Angel, chosen or not. Her stronger effects hold from now on, and the longer
+// stay from her next arrival. Returns false when she can't be upgraded.
+export function upgradeAngel(s, who) {
+  if (upgradeBlock(s, who)) return false;
+  s.angel.shards -= upgradeCost(who);
+  s.angel.levels[who] = angelLevel(s, who) + 1;
+  addLog(s, `${ANGELS[who].name} rises to level ${s.angel.levels[who]}.`);
   return true;
 }
 export const angelHere = (s, who) => s.angel.left > 0 && (!who || s.angel.who === who);
@@ -133,17 +185,18 @@ export function angelTurn(s) {
     a.bar = Math.min(A.bar, a.bar + gain);
     if (a.bar === A.bar) {
       a.bar = 0;
-      a.left = A.turns;
+      a.left = angelStay(s, a.who);
       a.arriving = true;
       addLog(s, ANGELS[a.who].arrives);
     }
     return [];
   }
-  const regen = [];
-  if (a.who === "lunaria")
+  const regen = [],
+    share = a.who === "lunaria" ? angelFx(s, "lunaria").regen : 0;
+  if (share)
     for (const u of standing(s)) {
-      const hp = Math.min(maxHpOf(u) - u.hp, Math.ceil(maxHpOf(u) * A.lunaria.regen));
-      const mp = Math.min(maxMpOf(u) - u.mp, Math.ceil(maxMpOf(u) * A.lunaria.regen));
+      const hp = Math.min(maxHpOf(u, s) - u.hp, Math.ceil(maxHpOf(u, s) * share));
+      const mp = Math.min(maxMpOf(u) - u.mp, Math.ceil(maxMpOf(u) * share));
       u.hp += hp;
       u.mp += mp;
       if (hp || mp) regen.push({ id: u.id, hp, mp });
@@ -166,7 +219,7 @@ export function angelTurn(s) {
 // not done again, so it records nothing and raises no mastery.
 export function angelEcho(s, u, res, rng) {
   if (!angelHere(s, "lunaria") || res.kill || res.gameOver || isKO(u)) return res;
-  let dmg = attackPower(u) * TUNE.angel.lunaria.echo * (0.9 + rng() * 0.2);
+  let dmg = attackPower(u, s) * angelFx(s, "lunaria").echo * (0.9 + rng() * 0.2);
   if (hasStatus(u, "shock")) dmg /= 2;
   const target = enemyName(s.enemy);
   const hit = hitFoe(s, u, Math.round(dmg), rng, {
@@ -213,8 +266,8 @@ export function strike(s, u, move, rng, insight, power = 1) {
   if (s.ward && s.ward.turn === s.turn) shave(s.ward.share, s.ward.by);
   const guarded = u.guardTurn === s.turn;
   if (guarded) shave(TUNE.guardShare, u.id);
-  if (angelHere(s, "lunaria")) shave(1 - TUNE.angel.lunaria.shelter);
-  if (angelHere(s, "alecta")) shave(1 - TUNE.angel.alecta.unnerved);
+  if (angelHere(s, "lunaria")) shave(1 - angelFx(s, "lunaria").shelter);
+  if (angelHere(s, "alecta")) shave(1 - angelFx(s, "alecta").unnerved);
   const r = applyDamage(s, u, dmg);
   if (s.session) s.session.dmgTaken += dmg;
   return { id: u.id, name: u.name, move: move.name, hits, dmg, ko: r.ko, guarded };
@@ -344,7 +397,7 @@ export const itemsLeft = (s, plans, key, exceptId) =>
 export function spendAction(s, u) {
   u.lastActedTurn = s.turn;
   if (!hasStatus(u, "burn")) return 0;
-  const burn = Math.max(1, Math.ceil(maxHpOf(u) * TUNE.status.burn));
+  const burn = Math.max(1, Math.ceil(maxHpOf(u, s) * TUNE.status.burn));
   addLog(s, `${u.name} burns for ${burn}.`);
   applyDamage(s, u, burn);
   return burn;
@@ -356,14 +409,14 @@ export function defenseOf(def) {
   return Math.min(F.cap, (F.family[def.base] || 0) + (def.idx === 5 ? F.boss : 0));
 }
 // About how hard a companion hits the foe in front of it, after its defense.
-export const blowAgainst = (u, e) => attackPower(u) * (1 - defenseOf(enemyDef(e)));
+export const blowAgainst = (s, u) => attackPower(u, s) * (1 - defenseOf(enemyDef(s.enemy)));
 // Damage landing on the foe: its defense, Alecta's attention, Anthem bonus, first/last-hit credit, then victory or a counter.
 // `say` turns the damage dealt into the log line, written as it lands, before any victory or counter.
 export function hitFoe(s, u, dmg, rng, { counters = true, say } = {}) {
   const e = s.enemy,
     hpBefore = e.hp;
   dmg = Math.max(1, Math.round(dmg * (1 - defenseOf(enemyDef(e)))));
-  if (angelHere(s, "alecta")) dmg = Math.round(dmg * TUNE.angel.alecta.exposed);
+  if (angelHere(s, "alecta")) dmg = Math.round(dmg * (1 + angelFx(s, "alecta").exposed));
   if (s.anthem && s.anthem.turn === s.turn) {
     const extra = Math.round(dmg * s.anthem.bonus);
     dmg += extra;
@@ -399,8 +452,8 @@ export function attack(s, id, rng = Math.random, now = Date.now()) {
   const u = findHabit(s, id);
   if (!u || !s.party.includes(id) || !canAct(s, u)) return null;
   const m0 = masteryOf(u).level;
-  let dmg = attackPower(u) * (0.9 + rng() * 0.2);
-  const crit = rng() < (angelHere(s, "alecta") ? TUNE.angel.alecta.crit : TUNE.crit);
+  let dmg = attackPower(u, s) * (0.9 + rng() * 0.2);
+  const crit = rng() < (angelHere(s, "alecta") ? angelFx(s, "alecta").crit : TUNE.crit);
   if (crit) dmg *= 1.5;
   if (hasStatus(u, "shock")) dmg /= 2;
   const miss = hasStatus(u, "blind") && rng() < TUNE.status.blindMiss;
@@ -458,7 +511,7 @@ export function payout(s, e) {
     const share = F / earners.length + (1 - F) * (total ? (e.eng[u.id] || 0) / total : 1 / earners.length);
     const amt = Math.round(xp * share);
     const lv0 = lvOf(u).level;
-    gainXp(u, amt);
+    gainXp(u, amt, s);
     return { id: u.id, name: u.name, xp: amt, lv0, lv1: lvOf(u).level };
   });
   s.hero.gold += gold;
@@ -504,6 +557,13 @@ export function defeatEnemy(s, rng = Math.random) {
     s.frontSaved = null;
     addLog(s, `Back to the front: ${enemyName(s.enemy)} is waiting.`);
   } else {
+    // A boss on the road ahead leaves angel shards, as many as its tier. One faced again after
+    // travelling back leaves none.
+    if (def.idx === 5) {
+      pay.shards = def.tier;
+      s.angel.shards = (s.angel.shards || 0) + def.tier;
+      addLog(s, `${def.name} leaves ${def.tier} angel shard${def.tier === 1 ? "" : "s"}.`);
+    }
     if (killed.index % ENEMIES.length === ENEMIES.length - 1) s.loops++;
     s.frontIndex = killed.index + 1;
     s.enemy = spawnEnemy(s.frontIndex);

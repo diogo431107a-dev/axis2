@@ -2012,6 +2012,85 @@ kbd {
 .angel-gift {
   color: var(--muted);
 }
+/* the Angels page */
+.angel-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+.angel-card {
+  display: flex;
+  gap: 14px;
+  border-color: var(--c);
+}
+.angel-card > img {
+  width: 120px;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  flex: none;
+  align-self: flex-start;
+}
+.angel-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+.angel-card .angel-name {
+  color: var(--c);
+}
+.angel-meta {
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.angel-fx {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.angel-fx th,
+.angel-fx td {
+  padding: 3px 6px 3px 0;
+  text-align: left;
+  font-weight: normal;
+}
+.angel-fx thead th {
+  color: var(--muted);
+  border-bottom: 1px solid var(--edge-dim);
+}
+.angel-fx td {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.angel-fx td:last-child {
+  color: var(--accent);
+}
+.angel-favour th,
+.angel-favour td {
+  border-top: 1px solid var(--edge-dim);
+  color: var(--muted);
+}
+.angel-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+@media (max-width: 480px) {
+  .angel-cards {
+    grid-template-columns: 1fr;
+  }
+  .angel-card {
+    flex-direction: column;
+  }
+  .angel-card > img {
+    width: 100%;
+    max-width: 200px;
+  }
+}
 .angel-arrival {
   position: fixed;
   inset: 0;

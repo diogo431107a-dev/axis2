@@ -40,6 +40,7 @@ export function rewardsView() {
             )}</div>`
           : ""
       }
+      ${pay && pay.shards ? `<div class="r-banner"><b>Angel shards</b>The boss leaves ${pay.shards} shard${pay.shards === 1 ? "" : "s"}. You have ${state.angel.shards}; the Angels page spends them.</div>` : ""}
       ${r.vices.length ? `<div class="r-banner bad"><b>Tithes paid</b>${esc(r.vices.join(", "))}</div>` : ""}
       <div class="r-stats">
         <div class="r-stat"><span class="r-label">XP shared</span><span class="r-num">${pay ? "+" + pay.xp : "0"}</span><span class="r-note">${pay ? "shared" : "no spoils"}</span></div>

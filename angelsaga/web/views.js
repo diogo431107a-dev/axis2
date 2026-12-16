@@ -4,6 +4,7 @@ import { startScene, stopScene } from "./scene.js";
 import { hydrate } from "./sprites.js";
 import { state } from "./state.js";
 import { accountView, startOverView, troubleView, welcomeView } from "./views/account.js";
+import { angelsView } from "./views/angels.js";
 import { bestiaryView } from "./views/bestiary.js";
 import { campView } from "./views/camp.js";
 import { fameView, showRanking } from "./views/fame.js";
@@ -25,6 +26,7 @@ export function header() {
     ["camp", "Camp"],
     ["roster", "Roster"],
     ["spellbook", "Spellbook"],
+    ["angels", "Angels"],
     ["shop", "Shop"],
     ["bestiary", "Bestiary"],
     ["fame", "Hall of Fame"],
@@ -61,6 +63,7 @@ export function debugStrip() {
     <button class="btn small" data-action="skipTier">Skip to next tier</button>
     <button class="btn small" data-action="wipe">Wipe party</button>
     <button class="btn small" data-action="fillAngel">Fill the Angel's bar</button>
+    <button class="btn small" data-action="shards">+30 angel shards</button>
   </footer>`;
 }
 
@@ -72,6 +75,7 @@ export const VIEWS = {
   camp: campView,
   roster: rosterView,
   spellbook: spellbookView,
+  angels: angelsView,
   shop: shopView,
   bestiary: bestiaryView,
   fame: fameView,

@@ -16,7 +16,7 @@ import { openInn } from "./inn.js";
 import { account, createHero, startOver } from "./net.js";
 import { applyItem, buyItem, skipTier } from "./rules/camp.js";
 import { addLog, isWiped, partyUnits } from "./rules/core.js";
-import { applyDamage, chooseAngel, defeatEnemy, gameOver } from "./rules/fight.js";
+import { applyDamage, chooseAngel, defeatEnemy, gameOver, upgradeAngel } from "./rules/fight.js";
 import {
   addHabit,
   benchMember,
@@ -138,6 +138,19 @@ export const ACTIONS = {
   pickAngel: (d) => {
     if (chooseAngel(state, d.who)) play("angel");
     closePicker();
+    render();
+  },
+  // The Angels page: shards spent on an Angel, and the place given to another.
+  upgradeAngel: (d) => {
+    if (upgradeAngel(state, d.who)) play("angel");
+    render();
+  },
+  switchAngel: (d) => {
+    if (chooseAngel(state, d.who)) play("angel");
+    render();
+  },
+  shards: () => {
+    state.angel.shards += 30;
     render();
   },
   fillAngel: () => {

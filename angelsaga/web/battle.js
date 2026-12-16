@@ -109,7 +109,7 @@ export function rowStatus(s, u) {
   if (isKO(u)) return "knocked out";
   if (hasStatus(u, "freeze")) return "frozen this turn";
   if (actedThisTurn(s, u)) return u.guardTurn === s.turn ? "guarding" : "acted this turn";
-  return `about ${Math.round(blowAgainst(u, s.enemy))} damage`;
+  return `about ${Math.round(blowAgainst(s, u))} damage`;
 }
 // A decision, in a word or two, for the chip on a companion's row.
 export function planWords(s, act) {
@@ -144,7 +144,7 @@ export function updateCmd() {
         return `<div class="cmd-row ${ko ? "is-ko" : ""} ${!canAct(s, u) ? "is-off" : ""} ${asked ? "is-asked" : ""} ${acting ? "is-acting" : ""}" style="--c:${a.color}" data-action="ask" data-id="${id}">
       <canvas class="px" data-sprite="comp:${u.id}" data-s="2"></canvas>
       <span><span class="cmd-name">${esc(u.name)}</span><span class="cmd-meta">${a.icon} ${a.cls} · LV ${lvOf(u).level} · ${rowStatus(s, u)}</span>
-        <span class="cmd-bars">${hpBar(u)}<span>${u.hp}/${maxHpOf(u)}</span>${mpBar(u)}<span>${u.mp} MP</span></span>${chip}${statusChips(u, effectChips(s, u))}</span>
+        <span class="cmd-bars">${hpBar(u)}<span>${u.hp}/${maxHpOf(u, state)}</span>${mpBar(u)}<span>${u.mp} MP</span></span>${chip}${statusChips(u, effectChips(s, u))}</span>
       <span class="row-cmds">
         <button class="btn small primary" data-action="plan" data-kind="attack" data-id="${id}" title="A deed done (A)" ${off ? "disabled" : ""}>Attack</button>
         <button class="btn small magic" data-action="openSpells" data-user="${id}" title="${SCHOOLS[sc].name} LV ${spellLvOf(u).level} (S)" ${off ? "disabled" : ""}>Spell</button>

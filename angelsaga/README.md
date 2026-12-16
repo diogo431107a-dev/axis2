@@ -37,9 +37,9 @@ web/
   rules.js           every file in rules/ in one import, for tools/balance.js
   state.js           the game in play: the one state object the page works on
   views.js           draws the page: the top bar and whichever screen is open
-  views/             each screen as HTML strings (camp, roster, spellbook, shop, bestiary,
-                     rewards, account and hero creation, fame), the picker dialog, and the
-                     parts they share
+  views/             each screen as HTML strings (camp, roster, spellbook, angels, shop,
+                     bestiary, rewards, account and hero creation, fame), the picker dialog,
+                     and the parts they share
   battle.js          the battle screen: the command list, the turn's plan and its choreography
   scene.js           the battle's canvas: the loop, sprites in place, damage numbers
   inn.js             the inn's scene

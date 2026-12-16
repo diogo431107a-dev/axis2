@@ -52,6 +52,7 @@ export function addHabit(s, { name, attr }) {
   name = cleanName(name);
   if (nameTaken(s, name)) return null;
   const h = newHabit("h" + s.nextId++, name, attr);
+  h.hp = maxHpOf(h, s);
   s.habits.push(h);
   addLog(s, `${name} answers, and walks with you as a ${ATTR[attr].cls}.`);
   return h;
