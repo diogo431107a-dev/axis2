@@ -2,6 +2,11 @@
 
 Each module has its own changelog in its folder. This file lists the releases of Axis 2 as a whole, with every module's version at the time.
 
+## 0.0.186 — 2026-12-16
+
+- **Draupnir never charges twice for the same month.** A second payment for months already paid (started in another tab, say, and approved at PayPal too) is left untaken, so PayPal charges nothing for it, and Draupnir says why. Moving up still costs only the difference for the months already paid, and the next months are paid at the new plan's full price. See Heimdall's changelog.
+- Modules: Heimdall 0.0.60, Atman 0.0.19, Angel Saga 0.0.8, Loggbok 0.0.12, Vinr 0.0.10, Chronos 0.0.10, Yggdrasil 0.0.13, Janus 0.0.12, Papyrus 0.0.9, Valkyrie 0.0.9, Mimir 0.0.7, Urd 0.0.8, Every Man is a Star 0.0.5, Fafnir Personal Finances 0.0.8, Tyr 0.0.5, Althing 0.0.5, Valhalla 0.0.9, Hermod 0.0.4, Jörmungandr 0.0.3, Valgrind 0.0.2, Skalds 0.0.2, Runar 0.0.2.
+
 ## 0.0.184 — 2026-12-16
 
 - **Runar is new**: Ganso Azul's public wiki, at `https://www.gansoazul.com.br/wiki/`. Anyone reads it without an account; Tier 2, Tier 3 and admins write. Pages link each other with `[[Page name]]`, every version is kept with a public history and line-by-line changes, and only admins delete pages (they can be brought back for 30 days). History shows the display name of the author's first edit, never the username. See Runar's changelog.

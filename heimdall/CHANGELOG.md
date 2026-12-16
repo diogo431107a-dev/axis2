@@ -1,6 +1,6 @@
 # Heimdall 2 changelog
 
-## Unreleased
+## 0.0.60 — 2026-12-16
 
 - **Draupnir never charges twice for the same month.** If someone starts paying in two tabs (or for two plans) and approves both at PayPal, only the first is taken; the other is left untaken, so PayPal charges nothing for it, and Draupnir says why and shows the new price. Should PayPal ever have taken one anyway (its answer lost on the way), it is counted and the recent actions in the admin panel say "paid twice" with the order to refund in PayPal. Moving up still costs only the difference for the months already paid.
 
