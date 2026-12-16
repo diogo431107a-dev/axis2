@@ -1,5 +1,9 @@
 # Angel Saga changelog
 
+## 0.0.12 — 2026-12-16
+
+- **A tidier Angels page.** The two Angel cards now share the whole width of the page instead of leaving an empty space beside them, so their tables no longer squeeze each line into a column of single words or spill past the card's edge. At her highest level an Angel's table drops the empty next-level column, Lunaria's name can be read on the light theme, and each button sits on its own line with its note beside it.
+
 ## 0.0.10 — 2026-12-16
 
 - **Angel shards and upgrades.** The boss at the end of each region now leaves angel shards the first time you beat it on the road: 1 in the Cellar Meadows, up to 8 in the Ember Peaks. A new **Angels** page spends them: 30 shards raise Lunaria or Alecta one level, up to 5. Your own Angel gets stronger and stays a turn longer each level; the one you didn't choose makes every companion hit 5% harder and have 5% more HP each level instead.
