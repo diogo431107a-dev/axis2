@@ -1,5 +1,6 @@
 // The menu of a bullet's dot (right-click the dot, or the ⋯ button on the row). It offers only
-// what the user may do: a bullet shared with them to read can only be zoomed into, starred, exported or linked.
+// what the user may do: a bullet shared with them to read can only be zoomed into, starred, exported or linked,
+// and only the user's own bullets can be shared.
 // Starring is also Alt+S, duplicating Alt+M, moving Alt+Shift+M. Zoom in is here for phones, where
 // the dot is hard to tap. Collapse all / Expand all fold the bullet and everything under it (Alt+Shift+Up
 // / Down do the whole page). Move to…, Duplicate and the folding act on the selected bullets when
@@ -15,6 +16,7 @@ import {
   Download,
   Link,
   Paperclip,
+  Share2,
   Star,
   Trash2,
   ZoomIn,
@@ -107,6 +109,11 @@ export function BulletMenu({ id, onClose }: Props) {
       {role !== "viewer" && (
         <Item icon={<CornerDownRight className="h-4 w-4" />} onClick={act(() => askWhereToMove(o, targets))}>
           Move to…
+        </Item>
+      )}
+      {role === "owner" && (
+        <Item icon={<Share2 className="h-4 w-4" />} onClick={act(() => o.ui.setDialog({ kind: "share", id }))}>
+          Share…
         </Item>
       )}
       <Item icon={<Download className="h-4 w-4" />} onClick={act(() => o.ui.setDialog({ kind: "export", root: id }))}>

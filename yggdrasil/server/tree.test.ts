@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
-import type { Node, Op } from "../shared/protocol.ts";
+import { LIMITS, type Node, type Op } from "../shared/protocol.ts";
 import { openDatabase } from "./db.ts";
 import { AccessError, BatchError, createTree, type Tree } from "./tree.ts";
 
@@ -12,7 +12,6 @@ beforeEach(() => {
 const ODIN = "odin";
 const FREYA = "freya";
 const THOR = "thor";
-const USERS = new Set([ODIN, FREYA, THOR]);
 const NO_SHARES = { byMe: [], withMe: [] };
 
 /** The user's visible tree as "content(children…)" text, siblings in order. */
@@ -280,7 +279,7 @@ describe("sharing", () => {
     ]);
   });
   const share = (permission: "read" | "write", username = FREYA, notify?: Set<string>) =>
-    tree.setShares(ODIN, ids.shared, [{ username, permission }], USERS, notify);
+    tree.putShare(ODIN, ids.shared, username, permission, notify);
   const freyaNode = (id: string) => tree.load(FREYA).nodes.find((n) => n.id === id);
   const READ_ONLY = "shared with you to read only";
   const OWNER_ONLY = "only its owner can move or delete this bullet";
@@ -301,19 +300,39 @@ describe("sharing", () => {
     expect(visible(THOR)).toBe("");
   });
 
-  it("checks the share list and who may change it", () => {
-    const set = (list: unknown, known: ReadonlySet<string> | null = USERS) =>
-      tree.setShares(ODIN, ids.shared, list, known);
-    expect(() => set([{ username: "loki", permission: "read" }])).toThrow("Not a user: loki");
-    expect(() => set([{ username: ODIN, permission: "read" }])).toThrow(AccessError);
-    expect(() => set([{ username: FREYA, permission: "all" }])).toThrow(AccessError);
-    expect(() => set([], null)).toThrow(AccessError);
+  it("checks each share and who may change it", () => {
+    expect(() => tree.putShare(ODIN, ids.shared, ODIN, "read")).toThrow(AccessError);
+    expect(() => tree.putShare(ODIN, ids.shared, FREYA, "all")).toThrow(AccessError);
     share("write");
     // Freya can see it but not share it; Thor can't see it at all.
-    expect(() => tree.setShares(FREYA, ids.shared, [], USERS)).toThrow("Only its owner can share this bullet");
-    expect(() => tree.setShares(THOR, ids.shared, [], USERS)).toThrow("No such bullet");
+    expect(() => tree.putShare(FREYA, ids.shared, THOR, "read")).toThrow("Only its owner can share this bullet");
+    expect(() => tree.shares(FREYA, ids.shared)).toThrow(AccessError);
+    expect(() => tree.putShare(THOR, ids.shared, FREYA, "read")).toThrow("No such bullet");
     expect(() => tree.removeShare(THOR, ids.shared, FREYA)).toThrow("No such bullet");
     expect(() => tree.removeShare(FREYA, ids.shared, THOR)).toThrow(AccessError);
+  });
+
+  it("adds people one at a time, changes what they may do, and stops at 50", () => {
+    share("read");
+    const notify = new Set<string>();
+    expect(share("write", THOR, notify)).toEqual(
+      [
+        { username: FREYA, permission: "read" },
+        { username: THOR, permission: "write" },
+      ].sort((a, b) => a.username.localeCompare(b.username)),
+    );
+    expect(notify).toEqual(new Set([ODIN, FREYA, THOR]));
+    const rev = tree.currentRev();
+    const same = new Set<string>();
+    share("write", THOR, same);
+    expect(tree.currentRev()).toBe(rev); // nothing changed, nobody hears of it
+    expect(same.size).toBe(0);
+    share("read", THOR);
+    expect(tree.shares(ODIN, ids.shared).find((s) => s.username === THOR)?.permission).toBe("read");
+    for (let i = 2; i < LIMITS.sharesPerBullet; i++) tree.putShare(ODIN, ids.shared, `user-${i}`, "read");
+    expect(() => tree.putShare(ODIN, ids.shared, "one-more", "read")).toThrow(/at most 50/);
+    // Someone already on the list can still be changed.
+    expect(() => share("write")).not.toThrow();
   });
 
   it("lets a reader collapse and star for themselves, and nothing else", () => {
@@ -478,7 +497,7 @@ describe("sharing", () => {
 
   it("gives nested shares the better permission, and lists only the outer one at the top", () => {
     share("read");
-    tree.setShares(ODIN, ids.one, [{ username: FREYA, permission: "write" }], USERS);
+    tree.putShare(ODIN, ids.one, FREYA, "write");
     const freya = tree.load(FREYA);
     expect(shape(freya.nodes)).toBe("Shared(One(Deep) Two)");
     expect(freya.shares.withMe.map((s) => s.permission).sort()).toEqual(["read", "write"]);
@@ -545,9 +564,9 @@ describe("files", () => {
 
   it("lets only those who may change a bullet upload into it, for its owner's tree", () => {
     expect(status(() => tree.uploadOwner(FREYA, ids.inside))).toBe(404);
-    tree.setShares(ODIN, ids.shared, [{ username: FREYA, permission: "read" }], USERS);
+    tree.putShare(ODIN, ids.shared, FREYA, "read");
     expect(status(() => tree.uploadOwner(FREYA, ids.inside))).toBe(403);
-    tree.setShares(ODIN, ids.shared, [{ username: FREYA, permission: "write" }], USERS);
+    tree.putShare(ODIN, ids.shared, FREYA, "write");
     expect(tree.uploadOwner(FREYA, ids.inside)).toBe(ODIN);
     expect(status(() => tree.uploadOwner(FREYA, ids.private))).toBe(404);
     apply([{ op: "delete", id: ids.private }]);
@@ -559,7 +578,7 @@ describe("files", () => {
     expect(tree.fileFor(ODIN, file)?.name).toBe("photo.png");
     expect(tree.fileFor(FREYA, file)).toBeNull();
 
-    tree.setShares(ODIN, ids.shared, [{ username: FREYA, permission: "read" }], USERS);
+    tree.putShare(ODIN, ids.shared, FREYA, "read");
     expect(tree.fileFor(FREYA, file)).toBeNull(); // nothing refers to it yet
     apply([{ op: "update", id: ids.inside, content: `Look ${image(file)}` }]);
     expect(tree.fileFor(FREYA, file)?.id).toBe(file);
@@ -591,7 +610,7 @@ describe("files", () => {
   });
 
   it("lets an editor see what they uploaded, which belongs to the tree's owner", () => {
-    tree.setShares(ODIN, ids.shared, [{ username: FREYA, permission: "write" }], USERS);
+    tree.putShare(ODIN, ids.shared, FREYA, "write");
     const file = upload(FREYA, ids.inside);
     tree.removeShare(ODIN, ids.shared, FREYA);
     expect(tree.fileFor(FREYA, file)?.owner).toBe(ODIN);

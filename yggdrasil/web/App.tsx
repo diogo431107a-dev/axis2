@@ -13,6 +13,7 @@ import { HelpDialog } from "./outline/HelpDialog.tsx";
 import { OutlinerContext, useNode, useOutliner, useSyncState, useView } from "./outline/hooks.ts";
 import { focusSearch, zoomFromLocation } from "./outline/nav.ts";
 import { MoveDialog } from "./outline/MoveDialog.tsx";
+import { ShareDialog } from "./outline/ShareDialog.tsx";
 import { Outline } from "./outline/Outline.tsx";
 import { SearchBox } from "./outline/SearchBox.tsx";
 import { Sidebar } from "./outline/Sidebar.tsx";
@@ -256,6 +257,7 @@ function Page({ me, notice }: { me: Me; notice: string }) {
         />
       )}
       {dialog?.kind === "move" && <MoveDialog ids={dialog.ids} before={dialog.before} onClose={closeDialog} />}
+      {dialog?.kind === "share" && <ShareDialog id={dialog.id} onClose={closeDialog} />}
     </div>
   );
 }

@@ -9,6 +9,7 @@ import {
   type NodeFields,
   type Op,
   type Role,
+  type Person,
   type Share,
   type SharedWithMe,
   type Shares,
@@ -59,6 +60,8 @@ export class Store {
   #byMe = new Map<string, readonly Share[]>();
   /** The bullets shared with the user, by id. */
   #withMe = new Map<string, SharedWithMe>();
+  /** The names of everyone in #byMe and #withMe, by Heimdall id. */
+  #people = new Map<string, Person>();
   #sharesJson = "";
 
   // A bullet shared with the user comes without its parent: it is listed apart from their own.
@@ -136,6 +139,13 @@ export class Store {
     return best === "write" ? "editor" : best === "read" ? "viewer" : "owner";
   }
 
+  /** Someone in the lists of shares, as Heimdall names them now: "Freya Njord (freya)". */
+  nameOf(id: string): string {
+    const p = this.#people.get(id);
+    if (!p) return "someone";
+    return p.name && p.name !== p.username ? `${p.name} (${p.username})` : p.username;
+  }
+
   /** Takes the server's lists of shares. Returns whether they changed. */
   setShares(shares: Shares): boolean {
     const json = JSON.stringify(shares);
@@ -144,6 +154,7 @@ export class Store {
     const before = [...this.#withMe.keys()].sort().join();
     this.#byMe = new Map(shares.byMe.map((s) => [s.id, s.shares]));
     this.#withMe = new Map(shares.withMe.map((s) => [s.id, s]));
+    this.#people = new Map(Object.entries(shares.people ?? {}));
     // Which bullets are listed apart changed: sort them out again.
     if ([...this.#withMe.keys()].sort().join() !== before) this.load([...this.#nodes.values()]);
     else this.batch(() => (this.#changedAll = true));
@@ -156,6 +167,7 @@ export class Store {
       this.#sharesJson = JSON.stringify(shares);
       this.#byMe = new Map(shares.byMe.map((s) => [s.id, s.shares]));
       this.#withMe = new Map(shares.withMe.map((s) => [s.id, s]));
+      this.#people = new Map(Object.entries(shares.people ?? {}));
     }
     this.#nodes = new Map(nodes.map((n) => [n.id, n]));
     const groups = new Map<string, Node[]>();

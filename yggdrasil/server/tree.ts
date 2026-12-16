@@ -689,58 +689,33 @@ export function createTree(db: DatabaseSync) {
 
     /** Who a bullet of `user`'s own is shared with. */
     shares(user: string, id: string): Share[] {
-      ownLiveNode(user, id, "Only its owner can see who a bullet is shared with");
+      ownLiveNode(user, id, "Only its owner can share this bullet");
       return shareList(id);
     },
 
     /**
-     * Replaces everyone a bullet (and everything under it) is shared with: `[{ username,
-     * permission }]`. Only its owner can; `known` are the usernames it can be shared with
-     * (Heimdall's). `notify` collects whose pages should hear about it.
+     * Shares a bullet of `user`'s own (and everything under it) with one more person, `person`
+     * being Heimdall's id for them, or changes what they may do. `notify` collects whose pages
+     * should hear about it.
      */
-    setShares(
-      user: string,
-      id: string,
-      input: unknown,
-      known: ReadonlySet<string> | null,
-      notify: Set<string> = new Set(),
-    ): Share[] {
-      if (!known) throw new AccessError(400, "Yggdrasil doesn't know the suite's users, so it can't share bullets");
-      if (!Array.isArray(input)) throw new AccessError(400, "Expected a list of { username, permission }");
-      const next = new Map<string, Permission>();
-      for (const item of input as unknown[]) {
-        const { username, permission } = (item ?? {}) as Partial<Record<keyof Share, unknown>>;
-        if (typeof username !== "string" || !known.has(username))
-          throw new AccessError(400, `Not a user: ${String(username)}`);
-        if (username === user) throw new AccessError(400, "A bullet can't be shared with its owner");
-        if (next.has(username)) throw new AccessError(400, `Listed twice: ${username}`);
-        if (permission !== "read" && permission !== "write")
-          throw new AccessError(400, "permission must be 'read' or 'write'");
-        next.set(username, permission);
-      }
+    putShare(user: string, id: string, person: string, permission: unknown, notify: Set<string> = new Set()): Share[] {
+      if (permission !== "read" && permission !== "write")
+        throw new AccessError(400, "permission must be 'read' or 'write'");
+      if (person === user) throw new AccessError(400, "A bullet can't be shared with its owner");
       return transaction(() => {
         ownLiveNode(user, id, "Only its owner can share this bullet");
         const before = new Map(shareList(id).map((s) => [s.username, s.permission]));
-        const resets = new Set<string>();
-        let changed = false;
-        for (const username of before.keys()) {
-          if (next.has(username)) continue;
-          deleteShare.run(id, username);
-          resets.add(username);
-        }
-        for (const [username, permission] of next) {
-          if (!before.has(username)) {
-            insertShare.run(id, username, permission);
-            resets.add(username);
-          } else if (before.get(username) !== permission) {
-            updateShare.run(permission, id, username);
-            changed = true;
-          }
-        }
-        if (changed || resets.size > 0) {
-          newRev(resets);
-          for (const u of [user, ...before.keys(), ...next.keys()]) notify.add(u);
-        }
+        if (!before.has(person)) {
+          if (before.size >= LIMITS.sharesPerBullet)
+            throw new AccessError(400, `A bullet can be shared with at most ${LIMITS.sharesPerBullet} people`);
+          insertShare.run(id, person, permission);
+          // Their page must load the newly shared bullets whole.
+          newRev([person]);
+        } else if (before.get(person) !== permission) {
+          updateShare.run(permission, id, person);
+          newRev();
+        } else return shareList(id);
+        for (const u of [user, ...before.keys(), person]) notify.add(u);
         return shareList(id);
       });
     },

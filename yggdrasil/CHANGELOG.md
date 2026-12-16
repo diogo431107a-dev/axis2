@@ -2,6 +2,10 @@
 
 What changed in Yggdrasil, newest first. Each version is tagged in git as `yggdrasil-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
+## Unreleased
+
+- **Sharing is back.** A bullet's menu → **Share…** shares it, with everything under it, with other people, each **Read only** or **Read & write**. Type their exact username or email address: Yggdrasil can't list who has an account, so a part of a name finds nobody. It shows up in their sidebar under **Shared with me** right away, with nothing to accept. If their plan doesn't include Yggdrasil yet, the dialog says so, and they see it once it does. Shared bullets show who shares them by name, and the ✕ next to one in **Shared with me** takes it off your list.
+
 ## 0.0.11 — 2026-12-15
 
 - **Dates the suite's way.** A date chip further away than a week reads `2026-10-30`, and a day in the coming week reads the ISO way, its week and day of the week with Monday as 1, then its name in English (`W42-3 Wed`), whatever language your browser is set to. Clicking a chip opens a small month, Monday first with ISO week numbers, instead of the browser's own date picker. When a download stays available reads like `2026-12-15 14:30`.
