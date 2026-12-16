@@ -1,6 +1,6 @@
 # Heimdall 2 changelog
 
-## Unreleased
+## 0.0.52 — 2026-12-16
 
 - The development server lists Valgrind (Tier 2) too, so it can be tried with `pnpm dev`.
 

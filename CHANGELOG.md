@@ -2,6 +2,12 @@
 
 Each module has its own changelog in its folder. This file lists the releases of Axis 2 as a whole, with every module's version at the time.
 
+## 0.0.170 — 2026-12-16
+
+- **Valgrind is new** (Tier 2): a turn-based 3D RPG. Four heroes walk a ring road, open the coffers along it, fight the bands that ambush them, and face the Ashen Wyrm behind the gate. It is the Embergate pilot you played as a Claude artifact, renamed, with the same rules. Every run can be replayed from its seed. Like Jörmungandr it **starts on demand**, and the game itself is served by Caddy, so it takes no memory while nobody plays. See Valgrind's changelog. **By hand**, once, before installing: the DNS record for `valgrind.gansoazul.com.br`.
+- Heimdall's development server lists Valgrind too. Nothing changes on the server.
+- Modules: Heimdall 0.0.52, Atman 0.0.19, Angel Saga 0.0.8, Loggbok 0.0.10, Vinr 0.0.8, Chronos 0.0.8, Yggdrasil 0.0.11, Janus 0.0.12, Papyrus 0.0.9, Valkyrie 0.0.7, Mimir 0.0.5, Urd 0.0.8, Every Man is a Star 0.0.5, Fafnir Personal Finances 0.0.8, Tyr 0.0.5, Althing 0.0.5, Valhalla 0.0.9, Hermod 0.0.4, Jörmungandr 0.0.3, Valgrind 0.0.2.
+
 ## 0.0.168 — 2026-12-15
 
 - **Jörmungandr is new** (Tier 2): a card battler. Summon cards, grow them with stars and evolutions, and send a team of five against rivals; your game is saved on the server. It is the first module that **starts on demand**: it runs only once someone opens it and stops after an hour without visits, so it takes no memory while nobody plays. Admins get the **card studio**: change and add cards, write each picture's prompt, have CivitAI make pictures, and use one for everyone; card sets bring cards and prompts in as one file (the twelve zodiac cards come in that way). See Jörmungandr's changelog. **By hand**, once, before installing: the CivitAI key in `/etc/axis2/jormungandr-civitai.key` (Jörmungandr doesn't start without that file); then the checkpoint's CivitAI link in the studio's Settings.
