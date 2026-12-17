@@ -23,8 +23,11 @@ export const iconButton =
   "inline-flex items-center justify-center p-1.5 rounded-md text-gray-400 hover:text-gray-700 hover:bg-gray-100 " +
   "transition-colors disabled:text-gray-200 disabled:hover:bg-transparent";
 
-export const textInput =
-  "w-full px-3 py-2 text-sm border border-gray-200 rounded-lg bg-white text-gray-800 placeholder-gray-300 " +
+/** A text field or menu as wide as it needs to be. */
+export const field =
+  "px-3 py-2 text-sm border border-gray-200 rounded-lg bg-white text-gray-800 placeholder-gray-300 " +
   "focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-transparent";
+
+export const textInput = `w-full ${field}`;
 
 export const label = "block text-xs font-medium text-gray-500 mb-1";

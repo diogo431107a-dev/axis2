@@ -6,7 +6,7 @@ import { Generator } from "../generator/Generator.tsx";
 import { TotpSetup } from "../totp/TotpSetup.tsx";
 import { Dialog } from "../ui/Dialog.tsx";
 import { iconButton, label, primaryButton, secondaryButton, textInput } from "../ui/buttons.ts";
-import { compareText, groupPaths } from "../util.ts";
+import { groupChoices, ownersOf, sharedByMe, who } from "../util.ts";
 import { AttachmentsField } from "./AttachmentsField.tsx";
 import { isDirty, type Draft, type NewFile } from "./draft.ts";
 
@@ -31,12 +31,16 @@ export function EntryEditor({ draft, groups, saving, onChange, onSave, onCancel,
   const [revealed, setRevealed] = useState(draft.id === null);
   const [dialog, setDialog] = useState<"generator" | "totp" | null>(null);
 
-  const groupOptions = useMemo(() => {
-    const paths = groupPaths(groups);
-    return groups
-      .map((g) => ({ id: g.id, path: (paths.get(g.id) ?? [g.name]).join(" › ") }))
-      .sort((a, b) => compareText(a.path, b.path));
-  }, [groups]);
+  const groupOptions = useMemo(() => groupChoices(groups, draft.owner), [groups, draft.owner]);
+  // Who else will see the entry where it goes now.
+  const groupHint = useMemo(() => {
+    const group = groups.find((g) => g.id === draft.groupId);
+    if (!group) return null;
+    if (group.role !== "owner") {
+      return `This group, and every entry in it, belongs to ${who(ownersOf(groups).get(group.owner))}.`;
+    }
+    return sharedByMe(groups).has(group.id) ? "The people this group is shared with see this entry too." : null;
+  }, [groups, draft.groupId]);
 
   const set = (field: keyof EntryFields, value: string) =>
     onChange({ ...draft, fields: { ...draft.fields, [field]: value } });
@@ -74,7 +78,8 @@ export function EntryEditor({ draft, groups, saving, onChange, onSave, onCancel,
         <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
           <p className="flex items-start gap-2">
             <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
-            This entry was changed somewhere else (another tab or device) since you started editing it.
+            This entry was changed somewhere else (another tab or device, or someone it is shared with) since you
+            started editing it.
           </p>
           <div className="mt-2 flex flex-wrap gap-2 pl-6">
             <button type="button" className={secondaryButton} onClick={props.onSaveOver}>
@@ -226,13 +231,14 @@ export function EntryEditor({ draft, groups, saving, onChange, onSave, onCancel,
           onChange={(e) => onChange({ ...draft, groupId: e.target.value || null })}
           className={textInput}
         >
-          <option value="">No group</option>
+          {draft.role === "owner" && <option value="">No group</option>}
           {groupOptions.map((g) => (
             <option key={g.id} value={g.id}>
-              {g.path}
+              {g.label}
             </option>
           ))}
         </select>
+        {groupHint && <p className="mt-1 text-xs text-gray-500">{groupHint}</p>}
       </div>
 
       <div>

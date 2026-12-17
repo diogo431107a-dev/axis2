@@ -344,7 +344,7 @@ describe("vault", () => {
       try {
         let old = openDatabase(path);
         const e = createVault(old, createSealer(key)).createEntry("alice", { groupId: null, title: "Old" });
-        old.exec("DROP TABLE attachments; PRAGMA user_version = 1");
+        old.exec("DROP TABLE group_shares; DROP INDEX groups_parent; DROP TABLE attachments; PRAGMA user_version = 1");
         old.close();
         old = openDatabase(path);
         const again = createVault(old, createSealer(key));
@@ -456,6 +456,247 @@ describe("vault", () => {
         refused(Array(21).fill({ name: "x", data: "" })).toThrow(/at most 20 attachments/);
         expect(vault.load("alice").entries[0]!.attachments).toBe(1);
       });
+    });
+  });
+
+  describe("sharing", () => {
+    let data: ReturnType<typeof createDataExchange>;
+    let work: string;
+    let servers: string;
+    let top: Entry;
+    let deep: Entry;
+    const file = (name: string, size = 3) => ({ name, data: Buffer.alloc(size, 7).toString("base64") });
+    const status = (fn: () => unknown) => refusal(fn).status;
+
+    // alice: Private › Work (shared) › Servers, with an entry in each and one at the top level.
+    beforeEach(() => {
+      data = createDataExchange(db, createSealer(key));
+      const priv = vault.createGroup("alice", { name: "Private", parentId: null });
+      work = vault.createGroup("alice", { name: "Work", parentId: priv.id }).id;
+      servers = vault.createGroup("alice", { name: "Servers", parentId: work }).id;
+      newEntry("alice", { title: "loose" });
+      newEntry("alice", { title: "private", groupId: priv.id });
+      top = newEntry("alice", { title: "top", groupId: work, totp: SECRET, attachments: { add: [file("k")] } });
+      deep = newEntry("alice", { title: "deep", groupId: servers });
+      vault.deleteEntry("alice", newEntry("alice", { title: "binned", groupId: work }).id);
+    });
+
+    it("shows the group with everything in it, and nothing else of the owner's", () => {
+      newEntry("bob", { title: "bob's" });
+      expect(vault.putShare("alice", work, "bob", "read")).toEqual([{ id: "bob", permission: "read" }]);
+      const seen = vault.load("bob");
+      expect(seen.groups.map((g) => [g.name, g.parentId, g.owner, g.role, g.shared])).toEqual(
+        expect.arrayContaining([
+          ["Work", null, "alice", "viewer", true],
+          ["Servers", work, "alice", "viewer", false],
+        ]),
+      );
+      expect(seen.groups).toHaveLength(2);
+      expect(seen.entries.map((e) => [e.title, e.role]).sort()).toEqual([
+        ["bob's", "owner"],
+        ["deep", "viewer"],
+        ["top", "viewer"],
+      ]);
+      expect(seen.entries.find((e) => e.title === "top")).toMatchObject({ attachments: 1, hasTotp: true });
+      expect(JSON.stringify(seen)).not.toContain("hunter2");
+      expect(vault.load("carol")).toEqual({ groups: [], entries: [] });
+      const mine = vault.load("alice");
+      expect(mine.groups.find((g) => g.id === work)).toMatchObject({ role: "owner", shared: true });
+      expect(mine.groups.filter((g) => g.shared)).toHaveLength(1);
+    });
+
+    it("read only: passwords, codes and files, but no setup link and no changes", async () => {
+      vault.putShare("alice", work, "bob", "read");
+      expect(vault.getEntry("bob", deep.id)).toMatchObject({ password: "hunter2", role: "viewer", owner: "alice" });
+      expect((await vault.totpCode("bob", top.id)).code).toMatch(/^\d{6}$/);
+      expect(vault.attachment("bob", top.id, top.files[0]!.id).bytes).toHaveLength(3);
+      for (const fn of [
+        () => vault.totpUri("bob", top.id),
+        () => vault.updateEntry("bob", top.id, { title: "x" }),
+        () => vault.deleteEntry("bob", top.id),
+        () => vault.purgeEntry("bob", top.id),
+        () => newEntry("bob", { groupId: work }),
+        () => vault.createGroup("bob", { name: "x", parentId: work }),
+        () => vault.updateGroup("bob", servers, { name: "x" }),
+        () => vault.deleteGroup("bob", servers),
+      ]) {
+        expect(status(fn)).toBe(403);
+      }
+      expect(vault.getEntry("alice", top.id)).toMatchObject({ title: "top", rev: top.rev });
+    });
+
+    it("read & write: adds and changes, all of it the owner's", () => {
+      vault.putShare("alice", work, "bob", "write");
+      const made = newEntry("bob", {
+        title: "made",
+        groupId: servers,
+        totp: SECRET,
+        attachments: { add: [file("a")] },
+      });
+      expect(made).toMatchObject({ owner: "alice", role: "editor" });
+      expect(vault.getEntry("alice", made.id)).toMatchObject({ title: "made", role: "owner", attachments: 1 });
+      expect(vault.attachment("alice", made.id, made.files[0]!.id).name).toBe("a");
+      vault.updateEntry("bob", top.id, { password: "new", groupId: servers, rev: top.rev });
+      expect(vault.getEntry("alice", top.id)).toMatchObject({ password: "new", groupId: servers, username: "me" });
+      expect(refusal(() => vault.updateEntry("alice", top.id, { title: "x", rev: top.rev })).code).toBe("conflict");
+      expect(vault.totpUri("bob", top.id)).toContain(SECRET);
+
+      const sub = vault.createGroup("bob", { name: "Sub", parentId: work });
+      expect(sub).toMatchObject({ owner: "alice", role: "editor", parentId: work, shared: false });
+      expect(vault.updateGroup("bob", sub.id, { name: "Sub2", parentId: servers })).toMatchObject({ name: "Sub2" });
+      vault.deleteGroup("bob", sub.id);
+      expect(
+        vault
+          .load("alice")
+          .groups.map((g) => g.name)
+          .sort(),
+      ).toEqual(["Private", "Servers", "Work"]);
+      expect(data.exportData("bob")).toMatchObject({ entries: [], groups: [] });
+    });
+
+    it("leaves the shared group itself, its shares and removing attachments to the owner", () => {
+      vault.putShare("alice", work, "bob", "write");
+      vault.putShare("alice", servers, "carol", "read");
+      for (const fn of [
+        () => vault.updateGroup("bob", work, { name: "x" }),
+        () => vault.updateGroup("bob", servers, { name: "x" }), // shared itself, with carol
+        () => vault.deleteGroup("bob", servers),
+        () => vault.shares("bob", work),
+        () => vault.putShare("bob", work, "dave", "read"),
+        () => vault.putShare("bob", servers, "dave", "read"),
+        () => vault.removeShare("bob", servers, "carol"),
+        () => vault.updateEntry("bob", top.id, { title: "x", attachments: { remove: [top.files[0]!.id] } }),
+      ]) {
+        expect(status(fn)).toBe(403);
+      }
+      expect(vault.getEntry("alice", top.id)).toMatchObject({ title: "top", attachments: 1 });
+      expect(status(() => vault.putShare("alice", work, "alice", "read"))).toBe(400);
+      expect(status(() => vault.putShare("alice", work, "dave", "admin"))).toBe(400);
+      expect(status(() => vault.shares("carol", work))).toBe(404);
+    });
+
+    it("moves nothing between two people's vaults, nor out of what is shared", () => {
+      vault.putShare("alice", work, "bob", "write");
+      const own = vault.createGroup("bob", { name: "Bob's", parentId: null });
+      const mine = newEntry("bob", { groupId: own.id });
+      const priv = vault.load("alice").groups.find((g) => g.name === "Private")!.id;
+      expect(status(() => vault.updateEntry("bob", top.id, { groupId: own.id }))).toBe(400);
+      expect(status(() => vault.updateEntry("bob", top.id, { groupId: null }))).toBe(403);
+      expect(status(() => vault.updateEntry("bob", top.id, { groupId: priv }))).toBe(400);
+      expect(status(() => vault.updateEntry("bob", mine.id, { groupId: work }))).toBe(400);
+      expect(status(() => vault.updateGroup("bob", own.id, { parentId: work }))).toBe(400);
+      expect(status(() => vault.updateGroup("bob", servers, { parentId: null }))).toBe(403);
+      expect(status(() => vault.updateGroup("bob", servers, { parentId: own.id }))).toBe(400);
+      expect(status(() => vault.updateGroup("bob", servers, { parentId: servers }))).toBe(400);
+      expect(vault.getEntry("bob", mine.id).groupId).toBe(own.id);
+      expect(vault.getEntry("alice", top.id).groupId).toBe(work);
+    });
+
+    it("bins to the owner's bin, which nobody else sees; whoever could bin it can undo", () => {
+      vault.putShare("alice", work, "bob", "write");
+      vault.putShare("alice", work, "carol", "read");
+      expect(vault.deleteEntry("bob", deep.id).deletedAt).not.toBeNull();
+      expect(vault.load("alice").entries.find((e) => e.id === deep.id)!.deletedAt).not.toBeNull();
+      expect(vault.load("bob").entries.some((e) => e.deletedAt || e.id === deep.id)).toBe(false);
+      for (const fn of [
+        () => vault.getEntry("bob", deep.id),
+        () => vault.updateEntry("bob", deep.id, { title: "x" }),
+        () => vault.purgeEntry("bob", deep.id),
+        () => vault.restoreEntry("carol", deep.id),
+      ]) {
+        expect(status(fn)).toBe(404);
+      }
+      expect(vault.restoreEntry("bob", deep.id)).toMatchObject({ deletedAt: null, groupId: servers, role: "editor" });
+      vault.deleteEntry("bob", deep.id);
+      vault.deleteGroup("bob", servers);
+      expect(status(() => vault.restoreEntry("bob", deep.id))).toBe(404);
+      expect(vault.restoreEntry("alice", deep.id)).toMatchObject({ deletedAt: null, groupId: null });
+    });
+
+    it("takes the better permission where shares nest", () => {
+      vault.putShare("alice", work, "bob", "read");
+      vault.putShare("alice", servers, "bob", "write");
+      expect(status(() => vault.updateEntry("bob", top.id, { title: "x" }))).toBe(403);
+      expect(vault.updateEntry("bob", deep.id, { title: "x" }).role).toBe("editor");
+      const roles = () => Object.fromEntries(vault.load("bob").groups.map((g) => [g.name, [g.role, g.parentId]]));
+      expect(roles()).toEqual({ Work: ["viewer", null], Servers: ["editor", work] });
+      vault.putShare("alice", work, "bob", "write");
+      vault.putShare("alice", servers, "bob", "read");
+      expect(roles()).toEqual({ Work: ["editor", null], Servers: ["editor", work] });
+      vault.removeShare("alice", work, "bob");
+      expect(roles()).toEqual({ Servers: ["viewer", null] });
+      expect(vault.load("bob").entries).toHaveLength(1);
+    });
+
+    it("ends at once when the owner stops it, the person leaves, or the group moves out or goes", () => {
+      vault.putShare("alice", work, "bob", "write");
+      vault.putShare("alice", work, "carol", "read");
+      vault.removeShare("alice", work, "bob");
+      expect(vault.load("bob")).toEqual({ groups: [], entries: [] });
+      expect(status(() => vault.getEntry("bob", top.id))).toBe(404);
+      expect(status(() => vault.removeShare("alice", work, "bob"))).toBe(404);
+      vault.updateGroup("alice", servers, { parentId: null });
+      expect(status(() => vault.getEntry("carol", deep.id))).toBe(404);
+      vault.removeShare("carol", work, "carol");
+      expect(status(() => vault.getEntry("carol", top.id))).toBe(404);
+      vault.putShare("alice", servers, "carol", "read");
+      vault.deleteEntry("alice", deep.id);
+      vault.deleteGroup("alice", servers);
+      expect(db.prepare("SELECT count(*) AS n FROM group_shares").get()).toEqual({ n: 0 });
+    });
+
+    it("holds to the limits: people, and the owner's room for attachments", () => {
+      for (let i = 0; i < LIMITS.sharesPerGroup; i++) vault.putShare("alice", work, `p${i}`, "write");
+      expect(refusal(() => vault.putShare("alice", work, "bob", "read")).message).toMatch(/at most 50 people/);
+      expect(vault.putShare("alice", work, "p0", "read")[0]).toEqual({ id: "p0", permission: "read" });
+      const big = Array.from({ length: 5 }, (_, i) => file(`f${i}`, LIMITS.fileBytes - 10));
+      for (let i = 0; i < 4; i++) newEntry("p1", { groupId: work, attachments: { add: big } });
+      const full = refusal(() => newEntry("p1", { groupId: work, attachments: { add: [file("x", 1000)] } }));
+      expect(full.message).toMatch(/^The owner's attachments/);
+      newEntry("p1", { attachments: { add: [file("x", 1000)] } });
+    });
+
+    it("keeps shares through an import while the group stays, and imports nobody else's ids", () => {
+      vault.putShare("alice", work, "bob", "write");
+      const mine = structuredClone(data.exportData("alice"));
+      mine.groups[0]!.groups[0]!.name = "Office";
+      data.importData("alice", mine, false);
+      expect(vault.load("bob").groups.find((g) => g.id === work)!.name).toBe("Office");
+      expect(() => data.importData("bob", mine, false)).toThrow(/belongs to someone else/);
+      mine.groups = [];
+      data.importData("alice", mine, false);
+      expect(vault.load("bob")).toEqual({ groups: [], entries: [] });
+    });
+
+    it("forgets deleted users' shares, both ways", () => {
+      const bobs = vault.createGroup("bob", { name: "Bob's", parentId: null });
+      vault.putShare("alice", work, "bob", "write");
+      vault.putShare("alice", work, "carol", "read");
+      vault.putShare("bob", bobs.id, "alice", "read");
+      vault.forgetOwners(["bob"], 1);
+      expect(vault.shares("alice", work)).toEqual([{ id: "carol", permission: "read" }]);
+      expect(vault.load("alice").groups.some((g) => g.role !== "owner")).toBe(false);
+      expect(db.prepare("SELECT count(*) AS n FROM group_shares").get()).toEqual({ n: 1 });
+    });
+
+    it("comes to a database from before sharing, keeping what is in it", () => {
+      const path = join(mkdtempSync(join(tmpdir(), "janus-")), "janus.db");
+      try {
+        let old = openDatabase(path);
+        const before = createVault(old, createSealer(key));
+        const g = before.createGroup("alice", { name: "Old", parentId: null });
+        const e = before.createEntry("alice", { groupId: g.id, title: "Old", attachments: { add: [file("a")] } });
+        old.exec("DROP TABLE group_shares; DROP INDEX groups_parent; PRAGMA user_version = 2");
+        old.close();
+        old = openDatabase(path);
+        const again = createVault(old, createSealer(key));
+        expect(again.getEntry("alice", e.id)).toMatchObject({ title: "Old", attachments: 1, role: "owner" });
+        again.putShare("alice", g.id, "bob", "read");
+        expect(again.getEntry("bob", e.id).title).toBe("Old");
+        old.close();
+      } finally {
+        rmSync(dirname(path), { recursive: true });
+      }
     });
   });
 

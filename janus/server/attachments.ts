@@ -151,9 +151,10 @@ export function createAttachments(db: DatabaseSync, sealer: Sealer) {
 
     /**
      * Refuses (throws) if these entries, or the owner's whole vault, hold more than LIMITS allow.
-     * Call it inside the transaction that added the files, so they go again.
+     * Call it inside the transaction that added the files, so they go again. `user` is who adds them,
+     * if not the owner.
      */
-    checkLimits(owner: string, entryIds: Iterable<string>): void {
+    checkLimits(owner: string, entryIds: Iterable<string>, user: string = owner): void {
       for (const id of entryIds) {
         const { n, bytes } = sizeOfEntry.get(id, owner) as { n: number; bytes: number };
         if (n > LIMITS.entryFiles) invalid(`An entry can have at most ${LIMITS.entryFiles} attachments`);
@@ -163,8 +164,8 @@ export function createAttachments(db: DatabaseSync, sealer: Sealer) {
       }
       if ((sizeOfAll.get(owner) as { bytes: number }).bytes > LIMITS.userFileBytes) {
         invalid(
-          `Your attachments can take at most ${LIMITS.userFileBytes / MB} MB in all, ` +
-            "those of entries in the recycle bin included",
+          `${user === owner ? "Your" : "The owner's"} attachments can take at most ${LIMITS.userFileBytes / MB} MB ` +
+            "in all, those of entries in the recycle bin included",
         );
       }
     },

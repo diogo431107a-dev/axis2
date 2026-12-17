@@ -11,6 +11,10 @@ export class VaultError extends Error {
   }
 }
 
+export function forbidden(message: string): never {
+  throw new VaultError(403, message, "forbidden");
+}
+
 export function invalid(message: string): never {
   throw new VaultError(400, message, "invalid");
 }

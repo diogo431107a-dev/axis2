@@ -2,6 +2,14 @@
 
 What changed in Janus, newest first. Each version is tagged in git as `janus-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
+## Unreleased
+
+- **Share a group of passwords.** Select one of your groups and press the new **Share** button under the list of groups. Type the person's exact username or email address and choose **Read only** or **Read & write**. They see the group at once under **Shared with me**, with every entry, file and subgroup in it, now and later. Nothing else in your vault is shown to them.
+- **Read only** shows usernames, passwords, URLs, notes, attachments and the current two-factor codes, but not the setup link, which would let them make codes after you stop sharing. **Read & write** shows that too, and lets them add, change and move entries and subgroups and send entries to your recycle bin. What they add is yours. Only you can delete for good, remove an attachment, or share the group.
+- **Stop sharing** at any time with the ✕ beside the person. They may have kept what they saw, so change the passwords that matter.
+- **Search** finds entries shared with you too, marked with whose they are. **All entries**, the recycle bin and Your data stay your own.
+- **Coming back to Janus's tab** loads the vault again, so changes made elsewhere show up without reloading the page.
+
 ## 0.0.14 — 2026-12-17
 
 - **Attach files to an entry**, SSH keys above all. In the editor, **Attach files…** takes any file, and **Paste a key** keeps a key you paste as text as a file. They are encrypted like everything else and come back exactly as they were. Entries with attachments have a paperclip in the list. At most 1 MB a file, 20 files and 5 MB an entry, 20 MB in all.

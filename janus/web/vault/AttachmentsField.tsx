@@ -46,23 +46,31 @@ export function AttachmentsField({ draft, onChange, onAdd }: AttachmentsFieldPro
                 <span className="text-gray-400">({formatBytes(f.size)})</span>
                 {removed && <span className="ml-1 text-xs text-red-700">removed when you save</span>}
               </span>
-              <button
-                type="button"
-                className={iconButton}
-                onClick={() =>
-                  onChange({
-                    ...draft,
-                    removeFiles: removed ? draft.removeFiles.filter((id) => id !== f.id) : [...draft.removeFiles, f.id],
-                  })
-                }
-                aria-label={removed ? `Keep ${f.name}` : `Remove ${f.name}`}
-                title={removed ? "Keep" : "Remove"}
-              >
-                {removed ? <RotateCcw className="w-4 h-4" /> : <X className="w-4 h-4" />}
-              </button>
+              {/* A removed file is gone for good, so only the entry's owner removes any. */}
+              {draft.role === "owner" && (
+                <button
+                  type="button"
+                  className={iconButton}
+                  onClick={() =>
+                    onChange({
+                      ...draft,
+                      removeFiles: removed
+                        ? draft.removeFiles.filter((id) => id !== f.id)
+                        : [...draft.removeFiles, f.id],
+                    })
+                  }
+                  aria-label={removed ? `Keep ${f.name}` : `Remove ${f.name}`}
+                  title={removed ? "Keep" : "Remove"}
+                >
+                  {removed ? <RotateCcw className="w-4 h-4" /> : <X className="w-4 h-4" />}
+                </button>
+              )}
             </div>
           );
         })}
+        {draft.role !== "owner" && draft.files.length > 0 && (
+          <p className="text-xs text-gray-400">Only the entry's owner can remove these.</p>
+        )}
         {draft.addFiles.map((f) => (
           <div key={f.key} className={row}>
             <Paperclip className="w-4 h-4 text-gray-400 shrink-0" />

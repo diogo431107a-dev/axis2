@@ -9,13 +9,15 @@ import {
   KeyRound,
   Layers,
   Pencil,
+  Share2,
   Trash2,
   UserRound,
   WandSparkles,
+  X,
 } from "lucide-react";
 import type { Me } from "@axis2/heimdall-client/browser";
 import type { EntrySummary, Group } from "../../shared/protocol.ts";
-import { compareText } from "../util.ts";
+import { compareText, ownersOf, who } from "../util.ts";
 import { iconButton } from "../ui/buttons.ts";
 import { AboutButton } from "../ui/About.tsx";
 
@@ -31,6 +33,9 @@ interface SidebarProps {
   onNewGroup: (parentId: string | null) => void;
   onEditGroup: (group: Group) => void;
   onDeleteGroup: (group: Group) => void;
+  onShareGroup: (group: Group) => void;
+  /** takes a group shared with the user off their list */
+  onLeaveGroup: (group: Group) => void;
   onGenerator: () => void;
   onYourData: () => void;
 }
@@ -40,29 +45,44 @@ const itemClass = (selected: boolean) =>
     selected ? "bg-blue-50 text-blue-800 font-medium" : "text-gray-700 hover:bg-gray-100"
   }`;
 
+/** A group of someone else's that the user may rename, move and delete. */
+const isEditable = (g: Group) => g.role === "editor" && !g.shared;
+
 /** The vault's views: all entries, the tree of groups, the recycle bin; and the tools. */
 export const Sidebar = memo(function Sidebar(props: SidebarProps) {
   const { me, groups, entries, view, onView } = props;
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
 
   const children = useMemo(() => {
-    const map = new Map<string | null, Group[]>();
-    for (const g of groups) map.set(g.parentId, [...(map.get(g.parentId) ?? []), g]);
+    // Groups by the one they are in; the top ones under "mine" and "withMe".
+    const map = new Map<string, Group[]>();
+    for (const g of groups) {
+      const parent = g.parentId ?? (g.role === "owner" ? "mine" : "withMe");
+      map.set(parent, [...(map.get(parent) ?? []), g]);
+    }
     for (const list of map.values()) list.sort((a, b) => compareText(a.name, b.name));
     return map;
   }, [groups]);
+  const owners = useMemo(() => ownersOf(groups), [groups]);
 
   const counts = useMemo(() => {
     const map = new Map<string | null, number>();
     let bin = 0;
+    let all = 0;
     for (const e of entries) {
       if (e.deletedAt) bin++;
-      else map.set(e.groupId, (map.get(e.groupId) ?? 0) + 1);
+      else {
+        map.set(e.groupId, (map.get(e.groupId) ?? 0) + 1);
+        if (e.role === "owner") all++;
+      }
     }
-    return { map, bin, all: entries.length - bin };
+    return { map, bin, all };
   }, [entries]);
 
   const selectedGroup = view.kind === "group" ? groups.find((g) => g.id === view.id) : undefined;
+  // A group that is shared itself is its owner's to rename, move and delete.
+  const canChange = selectedGroup && (selectedGroup.role === "owner" || isEditable(selectedGroup));
+  const newGroupIn = selectedGroup?.role === "viewer" ? undefined : selectedGroup;
 
   const toggle = (id: string) =>
     setCollapsed((prev) => {
@@ -71,7 +91,7 @@ export const Sidebar = memo(function Sidebar(props: SidebarProps) {
       return next;
     });
 
-  const renderGroups = (parentId: string | null, depth: number) =>
+  const renderGroups = (parentId: string, depth: number) =>
     children.get(parentId)?.map((g) => {
       const hasChildren = children.has(g.id);
       const open = !collapsed.has(g.id);
@@ -93,9 +113,31 @@ export const Sidebar = memo(function Sidebar(props: SidebarProps) {
               ) : (
                 <Folder className="w-4 h-4 shrink-0 text-gray-400" />
               )}
-              <span className="truncate flex-1">{g.name}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate">{g.name}</span>
+                {parentId === "withMe" && (
+                  <span className="block truncate text-xs font-normal text-gray-400">
+                    {who(owners.get(g.owner))}
+                    {g.role === "viewer" && " · read only"}
+                  </span>
+                )}
+              </span>
+              {g.role === "owner" && g.shared && (
+                <Share2 className="w-3 h-3 shrink-0 text-gray-400" aria-label="Shared" />
+              )}
               <span className="text-xs text-gray-400 tabular-nums">{counts.map.get(g.id) || ""}</span>
             </button>
+            {parentId === "withMe" && (
+              <button
+                type="button"
+                className={iconButton}
+                onClick={() => props.onLeaveGroup(g)}
+                aria-label={`Take ${g.name} off my list`}
+                title="Take it off my list"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
           {hasChildren && open && <ul>{renderGroups(g.id, depth + 1)}</ul>}
         </li>
@@ -133,21 +175,38 @@ export const Sidebar = memo(function Sidebar(props: SidebarProps) {
           <button
             type="button"
             className={iconButton}
-            onClick={() => props.onNewGroup(selectedGroup?.id ?? null)}
-            aria-label={selectedGroup ? `New group in ${selectedGroup.name}` : "New group"}
-            title={selectedGroup ? `New group in ${selectedGroup.name}` : "New group"}
+            onClick={() => props.onNewGroup(newGroupIn?.id ?? null)}
+            aria-label={newGroupIn ? `New group in ${newGroupIn.name}` : "New group"}
+            title={newGroupIn ? `New group in ${newGroupIn.name}` : "New group"}
           >
             <FolderPlus className="w-4 h-4" />
           </button>
         </div>
-        {groups.length === 0 ? (
+        {!children.has("mine") ? (
           <p className="px-2 py-1 text-xs text-gray-400">No groups yet.</p>
         ) : (
-          <ul>{renderGroups(null, 0)}</ul>
+          <ul>{renderGroups("mine", 0)}</ul>
+        )}
+        {children.has("withMe") && (
+          <>
+            <h2 className="mt-4 mb-1 pl-2 text-xs font-medium uppercase tracking-wide text-gray-400">Shared with me</h2>
+            <ul>{renderGroups("withMe", 0)}</ul>
+          </>
         )}
 
-        {selectedGroup && (
+        {selectedGroup && canChange && (
           <div className="mt-2 flex gap-1 pl-2">
+            {selectedGroup.role === "owner" && (
+              <button
+                type="button"
+                className={iconButton}
+                onClick={() => props.onShareGroup(selectedGroup)}
+                aria-label={`Share ${selectedGroup.name}`}
+                title="Share"
+              >
+                <Share2 className="w-4 h-4" />
+              </button>
+            )}
             <button
               type="button"
               className={iconButton}
