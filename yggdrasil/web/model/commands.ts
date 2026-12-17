@@ -31,12 +31,15 @@ export interface Result {
   caret?: Caret;
 }
 
-/** A bullet to insert, with its subtree: from pasted text or an OPML file. */
+/** A bullet to insert, with its subtree: from pasted text or an imported file. */
 export interface Draft {
+  /** Its id, when something refers to it already (a link to it, say). Otherwise it gets a new one. */
+  id?: string;
   content: string;
   note?: string;
   completed?: boolean;
   collapsed?: boolean;
+  starred?: boolean;
   children: Draft[];
 }
 
@@ -374,12 +377,13 @@ export function insertDrafts(
   const ops: Op[] = [];
   const now = ctx.now();
   const add = (draft: Draft, parent: string | null, rank: string): string => {
-    const id = ctx.newId();
+    const id = draft.id ?? ctx.newId();
     const op: Op = { op: "create", id, parentId: parent, rank };
     if (draft.content) op.content = draft.content;
     if (draft.note) op.note = draft.note;
     if (draft.completed) op.completedAt = now;
     if (draft.collapsed) op.collapsed = true;
+    if (draft.starred) op.starred = true;
     ops.push(op);
     addAll(draft.children, id, generateNKeysBetween(null, null, draft.children.length));
     return id;

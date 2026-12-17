@@ -19,6 +19,8 @@ export interface CommitOptions {
   before?: Focus;
   /** The focus after the change, when the result has no caret. */
   after?: Focus;
+  /** false: no undo step, for what belongs to an earlier one (an import's files as they arrive). */
+  record?: boolean;
 }
 
 export const READ_ONLY = "This bullet is shared with you to read only.";
@@ -199,6 +201,7 @@ export class Outliner {
     if (inverse.length === 0) return false;
     this.sync.push(result.ops);
     if (result.caret) this.ui.setCaret(result.caret.id, result.caret.offset);
+    if (options.record === false) return true;
     const after = result.caret ? this.focus() : (options.after ?? this.focus());
     this.history.record({ ops: result.ops, inverse, before, after, mergeKey: options.mergeKey, at: Date.now() });
     return true;
