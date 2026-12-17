@@ -1,6 +1,6 @@
 # Atman changelog
 
-## Unreleased
+## 0.0.23 — 2026-12-17
 
 - **To and from Yggdrasil, as an outline (OPML).** **Your data** can now download or copy your workspaces as an OPML outline, all of them or just one, with or without what's completed. In Yggdrasil, import it from its own Your data: lists, projects with their plans and actions, agendas, reference and horizons come in as nested bullets, contexts as `@mentions` and days as date chips. Dynalist reads it too. Trash, PINs and review history stay out, so the JSON file is still your backup.
 - **Import an outline.** The same place takes an OPML file and shows what it would add before adding it. It only adds: what you already have is skipped, and nothing is changed, ticked off or deleted, so an action you reworded in Yggdrasil arrives beside the old one. An outline that came from Atman goes back to its lists and projects, along with what you added. Any other outline goes to the Inbox of the workspace you're in, one item for each top bullet, with the bullets inside it in the note. Clear the sample data first if you still have it. An import can't be undone with Undo.
