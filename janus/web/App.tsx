@@ -14,16 +14,21 @@ import { CLEAR_AFTER_SECONDS, copy } from "./clipboard.ts";
 import { Generator } from "./generator/Generator.tsx";
 import { Dialog } from "./ui/Dialog.tsx";
 import { iconButton, primaryButton } from "./ui/buttons.ts";
-import { compareText, groupPaths, matches, openableUrl, searchWords } from "./util.ts";
+import { compareText, groupPaths, matches, openableUrl, ownersOf, searchWords, sharedByMe, who } from "./util.ts";
 import { YourDataDialog } from "./vault/YourDataDialog.tsx";
 import { EntryEditor } from "./vault/EntryEditor.tsx";
 import { EntryList } from "./vault/EntryList.tsx";
 import { EntryView, type CopyKind } from "./vault/EntryView.tsx";
 import { GroupDialog } from "./vault/GroupDialog.tsx";
+import { ShareDialog } from "./vault/ShareDialog.tsx";
 import { Sidebar, type View } from "./vault/Sidebar.tsx";
 import { createBody, draftOf, isDirty, newDraft, patchBody, type Draft } from "./vault/draft.ts";
 
-type DialogState = { kind: "group"; group?: Group; parentId: string | null } | { kind: "generator" } | { kind: "data" };
+type DialogState =
+  | { kind: "group"; group?: Group; parentId: string | null }
+  | { kind: "share"; group: Group }
+  | { kind: "generator" }
+  | { kind: "data" };
 
 interface Notice {
   text: string;
@@ -41,6 +46,10 @@ function upsert(entries: EntrySummary[], summary: EntrySummary): EntrySummary[] 
     ? entries.map((e) => (e.id === summary.id ? summary : e))
     : [...entries, summary];
 }
+
+/** Something isn't there any more, or the user may do less with it: what the page shows is out of date. */
+const isOutdated = (err: unknown) =>
+  err instanceof ApiFailure && (err.code === "not-found" || err.code === "forbidden");
 
 const SECRET_KINDS: ReadonlySet<CopyKind> = new Set(["password", "code", "setup link", "private key"]);
 
@@ -65,12 +74,40 @@ export default function App() {
   const code = useRef<string | null>(null);
   const searchInput = useRef<HTMLInputElement>(null);
 
-  const handleError = useCallback((err: unknown) => {
+  const showError = useCallback((err: unknown) => {
     if (err instanceof SignedOutError) setSignedOut(signInUrl(err.loginUrl));
     else setNotice({ text: describeError(err), tone: "error" });
   }, []);
 
-  const loadVault = useCallback(async () => setVault(await api<Vault>("/api/vault")), []);
+  // Counts the changes made here, to notice one that happened while the vault was loading: what
+  // was loaded may not have it yet.
+  const changes = useRef(0);
+  const changeVault = useCallback((change: (vault: Vault) => Vault) => {
+    changes.current++;
+    setVault((v) => v && change(v));
+  }, []);
+
+  const loadVault = useCallback(async () => {
+    for (;;) {
+      const before = changes.current;
+      const loaded = await api<Vault>("/api/vault");
+      if (changes.current !== before) continue;
+      setVault(loaded);
+      // A group that is gone, or not shared with the user any more, can't stay on screen.
+      setView((v) => (v.kind === "group" && !loaded.groups.some((g) => g.id === v.id) ? { kind: "all" } : v));
+      return;
+    }
+  }, []);
+
+  const handleError = useCallback(
+    (err: unknown) => {
+      showError(err);
+      if (!isOutdated(err)) return;
+      setReload((r) => r + 1);
+      loadVault().catch(showError);
+    },
+    [showError, loadVault],
+  );
 
   useEffect(() => {
     fetchMe()
@@ -95,16 +132,35 @@ export default function App() {
     });
   }, [signedOut, me, loadVault, handleError]);
 
+  // Other people change what is shared, so coming back to this tab loads everything again. It
+  // doesn't ask while hidden: that would keep the session of a forgotten tab alive.
+  useEffect(() => {
+    if (!me || signedOut) return;
+    const onVisibility = () => {
+      if (document.hidden) return;
+      setReload((r) => r + 1);
+      loadVault().catch(showError);
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [me, signedOut, loadVault, showError]);
+
   useEffect(() => {
     if (!selectedId) return setEntry(null);
     let stale = false;
     api<Entry>(`/api/entries/${selectedId}`)
       .then((e) => !stale && setEntry(e))
-      .catch((err) => !stale && handleError(err));
+      .catch((err) => {
+        if (stale) return;
+        showError(err);
+        if (!isOutdated(err)) return;
+        setSelectedId(null);
+        loadVault().catch(showError);
+      });
     return () => {
       stale = true;
     };
-  }, [selectedId, reload, handleError]);
+  }, [selectedId, reload, showError, loadVault]);
 
   useEffect(() => {
     if (!notice) return;
@@ -123,6 +179,21 @@ export default function App() {
   const paths = useMemo(() => groupPaths(vault?.groups ?? []), [vault?.groups]);
   const words = useMemo(() => searchWords(query), [query]);
   const inBin = view.kind === "bin";
+  const owners = useMemo(() => ownersOf(vault?.groups ?? []), [vault?.groups]);
+  const shared = useMemo(() => sharedByMe(vault?.groups ?? []), [vault?.groups]);
+  const viewGroup = view.kind === "group" ? vault?.groups.find((g) => g.id === view.id) : undefined;
+  // Nothing can be added to a group the user may only read.
+  const canAdd = viewGroup?.role !== "viewer";
+
+  /** Where an entry is: its group's path, and who shares it. */
+  const placeOf = useCallback(
+    (e: EntrySummary) => {
+      const path = e.groupId ? (paths.get(e.groupId) ?? []).join(" › ") : "No group";
+      if (e.role !== "owner") return `${path} · shared by ${who(owners.get(e.owner))}`;
+      return e.groupId && shared.has(e.groupId) ? `${path} · shared` : path;
+    },
+    [paths, owners, shared],
+  );
 
   const list = useMemo(() => {
     if (!vault) return [];
@@ -131,6 +202,9 @@ export default function App() {
       items = items.filter((e) => matches(e, words, e.groupId ? paths.get(e.groupId) : undefined));
     } else if (view.kind === "group") {
       items = items.filter((e) => e.groupId === view.id);
+    } else {
+      // All entries are the user's own; a search finds those shared with them too.
+      items = items.filter((e) => e.role === "owner");
     }
     return inBin
       ? items.sort((a, b) => (b.deletedAt ?? "").localeCompare(a.deletedAt ?? ""))
@@ -140,8 +214,8 @@ export default function App() {
   // Group paths are shown when the list mixes groups.
   const listPaths = useMemo(() => {
     if (view.kind === "group" && words.length === 0) return null;
-    return new Map(list.map((e) => [e.id, e.groupId ? (paths.get(e.groupId) ?? []).join(" › ") : "No group"]));
-  }, [list, view, words, paths]);
+    return new Map(list.map((e) => [e.id, placeOf(e)]));
+  }, [list, view, words, placeOf]);
 
   const copyValue = useCallback(async (kind: CopyKind, value: string) => {
     const secret = SECRET_KINDS.has(kind);
@@ -184,7 +258,7 @@ export default function App() {
   }
 
   function newEntry() {
-    if (!leaveDraft()) return;
+    if (!canAdd || !leaveDraft()) return;
     if (inBin) setView({ kind: "all" });
     setSelectedId(null);
     setDraft(newDraft(view.kind === "group" ? view.id : null));
@@ -205,7 +279,7 @@ export default function App() {
         draft.id === null
           ? await api<Entry>("/api/entries", { method: "POST", body: createBody(draft) })
           : await api<Entry>(`/api/entries/${draft.id}`, { method: "PATCH", body: patchBody(draft, rev) });
-      setVault((v) => v && { ...v, entries: upsert(v.entries, summaryOf(saved)) });
+      changeVault((v) => ({ ...v, entries: upsert(v.entries, summaryOf(saved)) }));
       setEntry(saved);
       setSelectedId(saved.id);
       setDraft(null);
@@ -240,9 +314,19 @@ export default function App() {
   async function moveToBin(id: string) {
     try {
       const summary = await api<EntrySummary>(`/api/entries/${id}`, { method: "DELETE" });
-      setVault((v) => v && { ...v, entries: upsert(v.entries, summary) });
+      // Someone else's entry goes to their recycle bin, which isn't the user's to see.
+      const mine = summary.role === "owner";
+      changeVault((v) => ({
+        ...v,
+        entries: mine ? upsert(v.entries, summary) : v.entries.filter((e) => e.id !== id),
+      }));
       setSelectedId((s) => (s === id ? null : s));
-      setNotice({ text: "Moved to the recycle bin.", tone: "info", action: { label: "Undo", run: () => restore(id) } });
+      const bin = mine ? "the recycle bin" : `the recycle bin of ${who(owners.get(summary.owner))}`;
+      setNotice({
+        text: `Moved to ${bin}.`,
+        tone: "info",
+        action: { label: "Undo", run: () => restore(id) },
+      });
     } catch (err) {
       handleError(err);
     }
@@ -251,7 +335,7 @@ export default function App() {
   async function restore(id: string) {
     try {
       const summary = await api<EntrySummary>(`/api/entries/${id}/restore`, { method: "POST" });
-      setVault((v) => v && { ...v, entries: upsert(v.entries, summary) });
+      changeVault((v) => ({ ...v, entries: upsert(v.entries, summary) }));
       if (view.kind === "bin") setSelectedId((s) => (s === id ? null : s));
       setNotice({ text: "Restored.", tone: "info" });
     } catch (err) {
@@ -263,7 +347,7 @@ export default function App() {
     if (!confirm("Delete this entry for good? It can't be brought back.")) return;
     try {
       await api(`/api/entries/${id}?purge=1`, { method: "DELETE" });
-      setVault((v) => v && { ...v, entries: v.entries.filter((e) => e.id !== id) });
+      changeVault((v) => ({ ...v, entries: v.entries.filter((e) => e.id !== id) }));
       setSelectedId((s) => (s === id ? null : s));
     } catch (err) {
       handleError(err);
@@ -274,10 +358,10 @@ export default function App() {
     try {
       if (state.group) {
         const group = await api<Group>(`/api/groups/${state.group.id}`, { method: "PATCH", body: { name, parentId } });
-        setVault((v) => v && { ...v, groups: v.groups.map((g) => (g.id === group.id ? group : g)) });
+        changeVault((v) => ({ ...v, groups: v.groups.map((g) => (g.id === group.id ? group : g)) }));
       } else {
         const group = await api<Group>("/api/groups", { method: "POST", body: { name, parentId } });
-        setVault((v) => v && { ...v, groups: [...v.groups, group] });
+        changeVault((v) => ({ ...v, groups: [...v.groups, group] }));
         selectView({ kind: "group", id: group.id });
       }
       return true;
@@ -292,6 +376,19 @@ export default function App() {
     try {
       await api(`/api/groups/${group.id}`, { method: "DELETE" });
       selectView({ kind: "all" });
+      await loadVault();
+    } catch (err) {
+      handleError(err);
+    }
+  }
+
+  /** Takes a group someone shares with the user off their list. */
+  async function leaveGroup(group: Group) {
+    if (!leaveDraft()) return;
+    if (!confirm(`Take "${group.name}" off your list? ${who(owners.get(group.owner))} can share it again.`)) return;
+    try {
+      await api(`/api/groups/${group.id}/shares/me`, { method: "DELETE" });
+      setSelectedId(null);
       await loadVault();
     } catch (err) {
       handleError(err);
@@ -334,6 +431,7 @@ export default function App() {
       }
       if (target.matches("input, textarea, select, [contenteditable]") || e.altKey) return;
       const onControl = target.matches("button, a");
+      const canEdit = entry && !entry.deletedAt && entry.role !== "viewer";
 
       if (!ctrl && e.key === "/") {
         e.preventDefault();
@@ -341,13 +439,13 @@ export default function App() {
       } else if (!ctrl && key === "n") {
         e.preventDefault();
         newEntry();
-      } else if (!ctrl && (key === "e" || (e.key === "Enter" && !onControl)) && entry && !entry.deletedAt) {
+      } else if (!ctrl && (key === "e" || (e.key === "Enter" && !onControl)) && canEdit) {
         e.preventDefault();
         setDraft(draftOf(entry));
       } else if (!ctrl && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
         e.preventDefault();
         moveSelection(e.key === "ArrowDown" ? 1 : -1);
-      } else if (!ctrl && e.key === "Delete" && entry && !entry.deletedAt) {
+      } else if (!ctrl && e.key === "Delete" && canEdit) {
         e.preventDefault();
         moveToBin(entry.id);
       } else if (ctrl && key === "b" && entry?.username) {
@@ -389,7 +487,9 @@ export default function App() {
       ? "No matching entries."
       : inBin
         ? "The recycle bin is empty."
-        : "No entries here yet. Press N to add one.";
+        : canAdd
+          ? "No entries here yet. Press N to add one."
+          : "No entries here yet.";
   const showDetail = selectedId !== null || draft !== null;
 
   return (
@@ -412,6 +512,8 @@ export default function App() {
           onNewGroup={(parentId) => setDialog({ kind: "group", parentId })}
           onEditGroup={(group) => setDialog({ kind: "group", group, parentId: group.parentId })}
           onDeleteGroup={deleteGroup}
+          onShareGroup={(group) => setDialog({ kind: "share", group })}
+          onLeaveGroup={leaveGroup}
           onGenerator={() => {
             setNavOpen(false);
             setDialog({ kind: "generator" });
@@ -439,7 +541,13 @@ export default function App() {
               <Menu className="w-5 h-5" />
             </button>
             <h2 className="flex-1 min-w-0 truncate text-sm font-semibold text-gray-700">{viewTitle}</h2>
-            <button type="button" className={`${primaryButton} py-1.5`} onClick={newEntry} title="New entry (N)">
+            <button
+              type="button"
+              className={`${primaryButton} py-1.5`}
+              onClick={newEntry}
+              disabled={!canAdd}
+              title={canAdd ? "New entry (N)" : "This group is shared with you to read only"}
+            >
               <Plus className="w-4 h-4" /> New
             </button>
           </div>
@@ -507,7 +615,7 @@ export default function App() {
             <EntryView
               key={entry.id}
               entry={entry}
-              groupPath={entry.groupId ? (paths.get(entry.groupId) ?? []).join(" › ") : ""}
+              place={placeOf(entry)}
               onEdit={() => setDraft(draftOf(entry))}
               onDelete={() => moveToBin(entry.id)}
               onRestore={() => restore(entry.id)}
@@ -565,6 +673,15 @@ export default function App() {
           group={dialog.group}
           parentId={dialog.parentId}
           onSave={(name, parentId) => saveGroup(dialog, name, parentId)}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === "share" && (
+        <ShareDialog
+          group={dialog.group}
+          inShared={dialog.group.parentId !== null && shared.has(dialog.group.parentId)}
+          onChanged={() => void loadVault().catch(handleError)}
+          onSignedOut={handleError}
           onClose={() => setDialog(null)}
         />
       )}

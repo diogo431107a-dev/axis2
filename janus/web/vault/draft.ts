@@ -6,6 +6,7 @@ import type {
   EntryFields,
   EntryFile,
   EntryPatch,
+  Role,
   TotpInfo,
 } from "../../shared/protocol.ts";
 
@@ -33,6 +34,9 @@ export interface Draft {
   id: string | null;
   /** the rev the editing started from */
   rev: number | null;
+  /** whose the entry is (their id); null for a new one, which is whoever's group it goes in */
+  owner: string | null;
+  role: Role;
   groupId: string | null;
   fields: EntryFields;
   /** undefined: unchanged; null: remove it; a string: the otpauth:// link of a new one */
@@ -56,6 +60,8 @@ export function newDraft(groupId: string | null): Draft {
   return {
     id: null,
     rev: null,
+    owner: null,
+    role: "owner",
     groupId,
     fields: EMPTY,
     totp: undefined,
@@ -79,6 +85,8 @@ export function draftOf(entry: Entry): Draft {
   return {
     id: entry.id,
     rev: entry.rev,
+    owner: entry.owner,
+    role: entry.role,
     groupId: entry.groupId,
     fields,
     totp: undefined,

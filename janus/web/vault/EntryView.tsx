@@ -12,7 +12,8 @@ export type CopyKind = "username" | "password" | "code" | "url" | "setup link" |
 
 interface EntryViewProps {
   entry: Entry;
-  groupPath: string;
+  /** its group, and who shares it */
+  place: string;
   onEdit: () => void;
   onDelete: () => void;
   onRestore: () => void;
@@ -36,7 +37,7 @@ function Row({ name, children, actions }: { name: string; children: ReactNode; a
 }
 
 /** One entry, read-only, with buttons to copy each field. */
-export function EntryView({ entry, groupPath, onCopy, onCode, onError, ...actions }: EntryViewProps) {
+export function EntryView({ entry, place, onCopy, onCode, onError, ...actions }: EntryViewProps) {
   const [revealed, setRevealed] = useState(false);
   const [setupLink, setSetupLink] = useState<string | null>(null);
   const [code, setCode] = useState<string | null>(null);
@@ -46,6 +47,7 @@ export function EntryView({ entry, groupPath, onCopy, onCode, onError, ...action
   };
   const href = openableUrl(entry.url);
   const inBin = entry.deletedAt !== null;
+  const readOnly = entry.role === "viewer";
 
   async function showSetupLink() {
     try {
@@ -60,7 +62,7 @@ export function EntryView({ entry, groupPath, onCopy, onCode, onError, ...action
       <div className="flex items-start justify-between gap-4 mb-2">
         <div className="min-w-0">
           <h2 className="text-2xl font-bold text-gray-800 break-words">{entry.title || "Untitled"}</h2>
-          <p className="text-sm text-gray-400">{groupPath || "No group"}</p>
+          <p className="text-sm text-gray-400">{place}</p>
         </div>
         <div className="flex gap-2 shrink-0">
           {inBin ? (
@@ -72,7 +74,7 @@ export function EntryView({ entry, groupPath, onCopy, onCode, onError, ...action
                 <Trash2 className="w-4 h-4" /> Delete forever
               </button>
             </>
-          ) : (
+          ) : readOnly ? null : (
             <>
               <button type="button" className={primaryButton} onClick={actions.onEdit} title="Edit (E)">
                 <Pencil className="w-4 h-4" /> Edit
@@ -167,15 +169,17 @@ export function EntryView({ entry, groupPath, onCopy, onCode, onError, ...action
                 >
                   <Copy className="w-4 h-4" />
                 </button>
-                <button
-                  type="button"
-                  className={iconButton}
-                  onClick={showSetupLink}
-                  aria-label="Show setup link"
-                  title="Show the setup link, to add this TOTP to another authenticator"
-                >
-                  <KeySquare className="w-4 h-4" />
-                </button>
+                {!readOnly && (
+                  <button
+                    type="button"
+                    className={iconButton}
+                    onClick={showSetupLink}
+                    aria-label="Show setup link"
+                    title="Show the setup link, to add this TOTP to another authenticator"
+                  >
+                    <KeySquare className="w-4 h-4" />
+                  </button>
+                )}
               </>
             )
           }

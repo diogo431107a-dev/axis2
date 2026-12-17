@@ -3,7 +3,7 @@ import { LIMITS, type Group } from "../../shared/protocol.ts";
 import { Dialog } from "../ui/Dialog.tsx";
 import { closeDialog } from "../ui/closeDialog.ts";
 import { label, primaryButton, secondaryButton, textInput } from "../ui/buttons.ts";
-import { compareText, groupPaths } from "../util.ts";
+import { groupChoices } from "../util.ts";
 
 interface GroupDialogProps {
   groups: Group[];
@@ -21,19 +21,15 @@ export function GroupDialog({ groups, group, parentId: initialParent, onSave, on
   const [parentId, setParentId] = useState(group ? group.parentId : initialParent);
   const [saving, setSaving] = useState(false);
 
-  // Where it may go: anywhere but inside itself.
+  // Where it may go: anywhere of its owner's the user may change, but not inside itself.
   const parents = useMemo(() => {
-    const paths = groupPaths(groups);
     const inside = (id: string): boolean => {
       for (let g = groups.find((x) => x.id === id); g; g = groups.find((x) => x.id === g!.parentId)) {
         if (g.id === group?.id) return true;
       }
       return false;
     };
-    return groups
-      .filter((g) => !inside(g.id))
-      .map((g) => ({ id: g.id, path: (paths.get(g.id) ?? [g.name]).join(" › ") }))
-      .sort((a, b) => compareText(a.path, b.path));
+    return groupChoices(groups, group?.owner ?? null).filter((g) => !inside(g.id));
   }, [groups, group]);
 
   return (
@@ -73,10 +69,10 @@ export function GroupDialog({ groups, group, parentId: initialParent, onSave, on
             onChange={(e) => setParentId(e.target.value || null)}
             className={textInput}
           >
-            <option value="">Top level</option>
+            {(!group || group.role === "owner") && <option value="">Top level</option>}
             {parents.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.path}
+                {p.label}
               </option>
             ))}
           </select>

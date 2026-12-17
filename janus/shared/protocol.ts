@@ -24,16 +24,53 @@ export const LIMITS = {
   entryFileBytes: 5 * 1024 ** 2,
   /** all of a user's attachments, recycle bin included: they fit in one import of Your data */
   userFileBytes: 20 * 1024 ** 2,
+  /** people one group can be shared with */
+  sharesPerGroup: 50,
 } as const;
 
 /** How long a deleted entry stays in the recycle bin. */
 export const BIN_DAYS = 30;
 
+/** The signed-in user's access to a group or entry: theirs, shared with them to change, or to read. */
+export type Role = "owner" | "editor" | "viewer";
+
+/** What someone a group is shared with may do with what is in it. */
+export type Permission = "read" | "write";
+
+/** Someone's username and display name as Heimdall has them now. */
+export interface Person {
+  username: string;
+  name: string;
+}
+
+/** Someone a group is shared with. */
+export interface Share {
+  /** Heimdall's id for them */
+  id: string;
+  permission: Permission;
+  /** their current names, added by the server; null when Heimdall doesn't know them */
+  person?: Person | null;
+}
+
+/** What POST /api/groups/:id/shares answers. */
+export interface ShareResult {
+  shares: Share[];
+  /** the person just added or changed, and whether their plan includes Janus */
+  added: Person & { id: string; allowed: boolean };
+}
+
 export interface Group {
   id: string;
-  /** null = top level */
+  /** null = top level, or inside a group of the owner's that isn't shared with the user */
   parentId: string | null;
   name: string;
+  /** Heimdall's id for its owner */
+  owner: string;
+  role: Role;
+  /** whether this group itself is shared with anyone (not just a group it is in) */
+  shared: boolean;
+  /** the owner's current names, for a group shared with the user; null when Heimdall can't tell */
+  ownerPerson?: Person | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -52,6 +89,9 @@ export interface EntrySummary {
   id: string;
   /** null = top level */
   groupId: string | null;
+  /** Heimdall's id for its owner */
+  owner: string;
+  role: Role;
   title: string;
   username: string;
   url: string;
@@ -119,8 +159,9 @@ export interface Entry extends EntrySummary {
 
 /** GET /api/vault */
 export interface Vault {
+  /** the user's own, and those shared with them */
   groups: Group[];
-  /** recycle bin included (deletedAt set) */
+  /** those in the groups; of the user's own, the recycle bin included (deletedAt set) */
   entries: EntrySummary[];
 }
 
@@ -151,7 +192,7 @@ export interface EntryPatch extends Partial<EntryFields> {
   rev?: number;
 }
 
-export type ErrorCode = "invalid" | "not-found" | "conflict" | "not-empty" | "other-user" | "not-in-bin";
+export type ErrorCode = "invalid" | "not-found" | "conflict" | "not-empty" | "other-user" | "not-in-bin" | "forbidden";
 
 /** Every error answer: a sentence for people and, for the ones a page reacts to, a code. */
 export interface ApiError {

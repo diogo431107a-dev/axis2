@@ -54,6 +54,22 @@ const migrations: ((db: DatabaseSync) => void)[] = [
       CREATE INDEX attachments_entry ON attachments (entry_id);
     `);
   },
+  // v3: sharing. The people a group (and so every group and entry in it) is shared with, each to
+  // read or also to change. A share goes with its group.
+  (db) => {
+    db.exec(`
+      CREATE TABLE group_shares (
+        group_id   TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+        person     TEXT NOT NULL,                   -- Heimdall user id of the person it's shared with
+        permission TEXT NOT NULL CHECK (permission IN ('read', 'write')),
+        created_at TEXT NOT NULL,
+        PRIMARY KEY (group_id, person)
+      );
+      CREATE INDEX group_shares_person ON group_shares (person);
+      -- For walking down from a shared group to everything in it.
+      CREATE INDEX groups_parent ON groups (parent_id);
+    `);
+  },
 ];
 
 /** Opens (creating if needed) the database at `file`, or ":memory:", at the latest schema. */

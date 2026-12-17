@@ -1,7 +1,15 @@
 import express, { type ErrorRequestHandler } from "express";
-import { heimdallAuth, watchDeletedUsers } from "@axis2/heimdall-client/server";
+import { findUser, heimdallAuth, userNames, watchDeletedUsers } from "@axis2/heimdall-client/server";
 import { dataFileName, dataRoutes, sendDataFileError, sendDownload } from "@axis2/data-exchange/server";
-import { LIMITS, USER_HEADER, type ApiError } from "../shared/protocol.ts";
+import {
+  LIMITS,
+  USER_HEADER,
+  type ApiError,
+  type Person,
+  type Share,
+  type ShareResult,
+  type Vault,
+} from "../shared/protocol.ts";
 import { readKeepassCsv, toKeepassCsv } from "./csv.ts";
 import { createDataExchange } from "./data.ts";
 import { DB_FILE, openDatabase } from "./db.ts";
@@ -80,9 +88,35 @@ const owner = (req: express.Request) => auth.user(req).id;
 // The signed-in user
 app.get("/api/me", auth.me);
 
-// Groups and entries without their secrets, as the page loads them
-app.get("/api/vault", (req, res) => {
-  res.json(vault.load(owner(req)));
+/**
+ * The current names of these Heimdall ids. When Heimdall can't be asked, nobody's names: the page
+ * then says "someone" rather than failing to show the vault.
+ */
+async function people(ids: Iterable<string>): Promise<Map<string, Person>> {
+  try {
+    return await userNames(ids);
+  } catch (err) {
+    console.error("Could not ask Heimdall for names:", err instanceof Error ? err.message : err);
+    return new Map();
+  }
+}
+
+/** Shares with the current names of the people in them. */
+async function named(shares: Share[]): Promise<Share[]> {
+  const names = await people(shares.map((s) => s.id));
+  return shares.map((s) => ({ ...s, person: names.get(s.id) ?? null }));
+}
+
+// Groups and entries without their secrets, as the page loads them: the user's own, and those
+// shared with them, with their owners' names.
+app.get("/api/vault", async (req, res) => {
+  const { groups, entries } = vault.load(owner(req));
+  const others = groups.filter((g) => g.role !== "owner");
+  const names = others.length > 0 ? await people(others.map((g) => g.owner)) : new Map<string, Person>();
+  res.json({
+    groups: groups.map((g) => (g.role === "owner" ? g : { ...g, ownerPerson: names.get(g.owner) ?? null })),
+    entries,
+  } satisfies Vault);
 });
 
 app.post("/api/groups", (req, res) => {
@@ -93,6 +127,53 @@ app.patch("/api/groups/:id", (req, res) => {
 });
 app.delete("/api/groups/:id", (req, res) => {
   vault.deleteGroup(owner(req), req.params.id);
+  res.status(204).end();
+});
+
+// Sharing a group, and with it everything in it. The owner names someone by their exact username
+// or email address; Heimdall says who that is (never a search), and the group keeps their id.
+app.get("/api/groups/:id/shares", async (req, res) => {
+  res.json(await named(vault.shares(owner(req), req.params.id)));
+});
+app.post("/api/groups/:id/shares", async (req, res) => {
+  const body = (req.body ?? {}) as { q?: unknown; permission?: unknown };
+  const q = typeof body.q === "string" ? body.q.trim() : "";
+  if (!q || q.length > 320) {
+    return void res
+      .status(400)
+      .json({ error: "Type a username or an email address", code: "invalid" } satisfies ApiError);
+  }
+  vault.shares(owner(req), req.params.id); // only the owner gets as far as asking Heimdall
+  let person;
+  try {
+    person = await findUser(q, "janus");
+  } catch (err) {
+    console.error("Could not ask Heimdall who to share with:", err instanceof Error ? err.message : err);
+    return void res
+      .status(503)
+      .json({ error: "Heimdall can't be asked right now. Try again in a moment." } satisfies ApiError);
+  }
+  if (!person) {
+    return void res
+      .status(404)
+      .json({ error: "No user by that name or address.", code: "not-found" } satisfies ApiError);
+  }
+  const shares = vault.putShare(owner(req), req.params.id, person.id, body.permission);
+  res.json({ shares: await named(shares), added: person } satisfies ShareResult);
+});
+app.put("/api/groups/:id/shares/:person", async (req, res) => {
+  const { permission } = (req.body ?? {}) as { permission?: unknown };
+  if (!vault.shares(owner(req), req.params.id).some((s) => s.id === req.params.person)) {
+    return void res
+      .status(404)
+      .json({ error: "The group isn't shared with them", code: "not-found" } satisfies ApiError);
+  }
+  res.json(await named(vault.putShare(owner(req), req.params.id, req.params.person, permission)));
+});
+// "me" takes a group shared with the user off their list.
+app.delete("/api/groups/:id/shares/:person", (req, res) => {
+  const person = req.params.person === "me" ? owner(req) : req.params.person;
+  vault.removeShare(owner(req), req.params.id, person);
   res.status(204).end();
 });
 

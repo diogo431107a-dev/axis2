@@ -1,6 +1,6 @@
 # Janus
 
-A password manager in the style of KeePass: a tree of groups, entries with a username, password, URL, notes and attached files such as SSH keys, a recycle bin, and TOTP codes for two-factor sign-in. Each signed-in user has one vault. Janus has no login of its own: it uses the sessions of [Heimdall](../heimdall/README.md), and whoever is signed in there sees their own vault and nobody else's. It is in the **Tier 1** plan: Heimdall lets in only users on Tier 1 or above.
+A password manager in the style of KeePass: a tree of groups, entries with a username, password, URL, notes and attached files such as SSH keys, a recycle bin, and TOTP codes for two-factor sign-in. Each signed-in user has one vault, and can share groups of it with other users. Janus has no login of its own: it uses the sessions of [Heimdall](../heimdall/README.md), and whoever is signed in there sees their own vault and the groups others share with them, nothing else. It is in the **Tier 1** plan: Heimdall lets in only users on Tier 1 or above.
 
 | Layer    | Technology                                                                   |
 | -------- | ---------------------------------------------------------------------------- |
@@ -19,11 +19,11 @@ server/
   keys.ts            loads the encryption key
   seal.ts            encrypts and decrypts what is stored
   db.ts              SQLite schema and migrations (PRAGMA user_version)
-  vault.ts           the only place vaults are read and written
+  vault.ts           the only place vaults are read and written, and where it is decided who may
   attachments.ts     files attached to entries, and their limits
   sshkey.ts          recognises SSH keys: type, fingerprint, public key
 web/
-  vault/             groups, the entry list, an entry, the editor, Your data
+  vault/             groups, sharing, the entry list, an entry, the editor, Your data
   totp/              codes on screen, the TOTP setup dialog, reading QR codes
   generator/         passwords and passphrases (with the EFF's word list)
 deploy/
@@ -33,19 +33,32 @@ deploy/
 
 ## How it works
 
-**Encryption.** Everything people type (titles, usernames, passwords, URLs, notes, group names and TOTP secrets) and every attached file, name and contents, is stored encrypted with AES-256-GCM under one key. Only ids, owners, links between rows and times are plain, and the size of an attachment can be seen. Each value is bound to its user and row, so a value copied to another row, or another user's row, can't be opened there. The key is kept outside the database: on a server, systemd hands `/etc/axis2/janus.key` to the service as a credential that only the service can read.
+**Encryption.** Everything people type (titles, usernames, passwords, URLs, notes, group names and TOTP secrets) and every attached file, name and contents, is stored encrypted with AES-256-GCM under one key. Only ids, owners, links between rows and times are plain, and the size of an attachment can be seen. Each value is bound to its user and row, so a value copied to another row, or another user's row, can't be opened there. A shared entry is not copied or encrypted again: it stays its owner's, and the server opens it for the people who may see it. The key is kept outside the database: on a server, systemd hands `/etc/axis2/janus.key` to the service as a credential that only the service can read.
 
 **What that protects, and what it doesn't.** A copy of `janus.db` alone, such as a stolen backup, reveals nothing. But the server holds the key, so it can read every vault:
 
 - Anyone with root on the server can read the key, and with it every password.
-- Anyone who has a Heimdall session (or a Heimdall password) can open that user's vault. There is no separate master password.
+- Anyone who has a Heimdall session (or a Heimdall password) can open that user's vault, and every group shared with that user. There is no separate master password.
 - **Losing the key loses every vault.** Back it up once, apart from the server (see below).
 
 **The page never holds more than it needs.** The vault list has no passwords, notes, TOTP secrets or attachments. An entry's password and notes are fetched when it is opened, an attachment's contents only when you download or copy it. TOTP codes are made on the server, so after setup a secret only leaves it when you ask for the setup link explicitly ("Show setup link", to move a TOTP to another app). The page stops asking for codes while its tab is hidden, so a forgotten tab doesn't keep the Heimdall session alive.
 
-**Saving.** Each entry has a revision number. If an entry changed in another tab or on another device after you started editing it, saving says so. You can then save your changes over it (only the fields you changed replace the others) or discard yours.
+**Saving.** Each entry has a revision number. If an entry changed in another tab, on another device, or by someone it is shared with after you started editing it, saving says so. You can then save your changes over it (only the fields you changed replace the others) or discard yours.
 
 **Deleting.** Entries go to the recycle bin first, and are deleted for good after 30 days (at start-up and daily) or when deleted from the bin. Only an empty group can be deleted.
+
+**Sharing.** Select a group of yours and press **Share** under the list of groups. You can share it with up to 50 people, each **Read only** or **Read & write**. That shares everything in it, subgroups included, now and later; an entry is never shared on its own.
+
+- **Who:** you type the person's exact username or email address. Janus asks Heimdall for that one account (`findUser`); there is no list or search of the people who have accounts. The group keeps their Heimdall id.
+- **At once:** the group appears in their sidebar under **Shared with me**, with nothing to accept. Search finds its entries, marked with whose they are; **All entries** and the recycle bin stay their own. Someone whose plan doesn't include Janus can be added; the dialog says so, and they see it once their plan includes it.
+- **Read only** shows entries whole: passwords, notes, attachments (private keys too) and the current TOTP codes. It doesn't give the TOTP setup link, whose secret would make codes for ever.
+- **Read & write** also gives the setup link, and lets them add, change and move entries, send them to the owner's recycle bin (and undo that), and make, rename, move and delete subgroups. What they add is the owner's and counts against the owner's limits. Nothing moves between two people's vaults.
+- **The owner's alone:** renaming, moving, deleting and sharing the shared group itself (and any subgroup shared on its own), the recycle bin, and removing attachments, because a removed one is gone for good.
+- **Groups in groups:** where a group and one inside it are both shared with someone, the better permission counts. They don't see which group of the owner's a shared one is in.
+- **Ending it:** the owner takes someone off the list, or they leave with the ✕ beside the group; a deleted group takes its shares with it, and a user deleted in Heimdall drops out of every share within the hour. It works at once, but they may have kept what they saw: change the passwords that matter.
+- **Your data** holds only your own vault, without the people it is shared with. Importing it keeps the shares of the groups that stay.
+
+The page loads the vault again whenever you come back to its tab, which is when other people's changes appear.
 
 **Signing out.** If the session ends while someone is editing, a banner asks them to sign in again in a new tab; the changes wait. If a different user signs in (in another tab), the page starts over with that user's vault: every request names the user the page belongs to, and the API refuses it (409) if someone else is signed in.
 
@@ -114,28 +127,32 @@ On first run Janus makes `data/janus.key` and `data/janus.db`. Both are ignored 
 
 Every endpoint but `/healthz` requires a Heimdall session on Tier 1 or above (`401 { error, loginUrl }` without one). Writes must be `application/json` and come from Janus's own origin (`403` otherwise). Responses are never cached. Errors are `{ error, code? }`.
 
-| Method | Path                                 | Description                                                                                                                 |
-| ------ | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| GET    | /api/me                              | The signed-in user: `{ id, username, name, tier, tierLabel, accountUrl }`                                                   |
-| GET    | /api/vault                           | `{ groups, entries }`: every group, and every entry without its password, notes, TOTP or attachments (recycle bin included) |
-| POST   | /api/groups                          | `{ name, parentId }` → the new group                                                                                        |
-| PATCH  | /api/groups/:id                      | `{ name?, parentId? }`: rename or move (never inside itself)                                                                |
-| DELETE | /api/groups/:id                      | Delete an empty group (`409 not-empty` otherwise)                                                                           |
-| POST   | /api/entries                         | `{ groupId, title, username, password, url, notes, totp?, attachments? }` → the new entry                                   |
-| GET    | /api/entries/:id                     | The whole entry: password, notes, the TOTP's settings (not its secret), and its files without their contents                |
-| PATCH  | /api/entries/:id                     | The fields that change, with `rev` (`409 conflict` if the entry changed since); `totp: null` removes the TOTP               |
-| DELETE | /api/entries/:id                     | Move to the recycle bin; with `?purge=1`, delete from the bin for good                                                      |
-| POST   | /api/entries/:id/restore             | Take out of the recycle bin                                                                                                 |
-| GET    | /api/entries/:id/totp                | `{ code, period, remaining }`: the current code                                                                             |
-| GET    | /api/entries/:id/totp/uri            | `{ uri }`: the TOTP as an `otpauth://` link, secret included                                                                |
-| GET    | /api/entries/:id/attachments/:fileId | An attached file, as a download                                                                                             |
-| GET    | /api/data                            | Your data: the vault as one JSON file (plain text)                                                                          |
-| PUT    | /api/data                            | Replace the vault with such a file (`?preview=1`: only count)                                                               |
-| GET    | /api/data.csv                        | The vault as KeePassXC's CSV (plain text)                                                                                   |
-| POST   | /api/data.csv                        | `{ csv }`: add a KeePassXC CSV's entries (`?preview=1`: only count)                                                         |
-| GET    | /healthz                             | `ok` while the service runs (not served through Caddy)                                                                      |
+| Method | Path                                 | Description                                                                                                                                                                                                                   |
+| ------ | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | /api/me                              | The signed-in user: `{ id, username, name, tier, tierLabel, accountUrl }`                                                                                                                                                     |
+| GET    | /api/vault                           | `{ groups, entries }`: your groups and those shared with you, and their entries without password, notes, TOTP or attachments (your recycle bin included). Each has its `owner` and your `role`: `owner`, `editor` or `viewer` |
+| POST   | /api/groups                          | `{ name, parentId }` → the new group                                                                                                                                                                                          |
+| PATCH  | /api/groups/:id                      | `{ name?, parentId? }`: rename or move (never inside itself)                                                                                                                                                                  |
+| DELETE | /api/groups/:id                      | Delete an empty group (`409 not-empty` otherwise)                                                                                                                                                                             |
+| GET    | /api/groups/:id/shares               | Who the group is shared with: `[{ id, permission, person }]` (owner only)                                                                                                                                                     |
+| POST   | /api/groups/:id/shares               | `{ q, permission }`: share with the account whose username or email is exactly `q`, to `read` or `write` → `{ shares, added: { id, username, name, allowed } }`; `404` when there is none                                     |
+| PUT    | /api/groups/:id/shares/:person       | `{ permission }` for someone it is already shared with                                                                                                                                                                        |
+| DELETE | /api/groups/:id/shares/:person       | Stop sharing with them (owner); `me` takes it off your own list                                                                                                                                                               |
+| POST   | /api/entries                         | `{ groupId, title, username, password, url, notes, totp?, attachments? }` → the new entry                                                                                                                                     |
+| GET    | /api/entries/:id                     | The whole entry: password, notes, the TOTP's settings (not its secret), and its files without their contents                                                                                                                  |
+| PATCH  | /api/entries/:id                     | The fields that change, with `rev` (`409 conflict` if the entry changed since); `totp: null` removes the TOTP                                                                                                                 |
+| DELETE | /api/entries/:id                     | Move to the recycle bin; with `?purge=1`, delete from the bin for good                                                                                                                                                        |
+| POST   | /api/entries/:id/restore             | Take out of the recycle bin                                                                                                                                                                                                   |
+| GET    | /api/entries/:id/totp                | `{ code, period, remaining }`: the current code                                                                                                                                                                               |
+| GET    | /api/entries/:id/totp/uri            | `{ uri }`: the TOTP as an `otpauth://` link, secret included                                                                                                                                                                  |
+| GET    | /api/entries/:id/attachments/:fileId | An attached file, as a download                                                                                                                                                                                               |
+| GET    | /api/data                            | Your data: the vault as one JSON file (plain text)                                                                                                                                                                            |
+| PUT    | /api/data                            | Replace the vault with such a file (`?preview=1`: only count)                                                                                                                                                                 |
+| GET    | /api/data.csv                        | The vault as KeePassXC's CSV (plain text)                                                                                                                                                                                     |
+| POST   | /api/data.csv                        | `{ csv }`: add a KeePassXC CSV's entries (`?preview=1`: only count)                                                                                                                                                           |
+| GET    | /healthz                             | `ok` while the service runs (not served through Caddy)                                                                                                                                                                        |
 
-`totp` in a request is an `otpauth://totp/…` link or a bare base32 secret. `attachments` is `{ add?: [{ name, data }], remove?: [id] }`, with `data` in base64; the changes are made together with the entry's others. The page sends `X-Janus-User: <user id>` with every request; the API answers `409 other-user` if someone else is signed in. The types are in [`shared/protocol.ts`](shared/protocol.ts).
+`totp` in a request is an `otpauth://totp/…` link or a bare base32 secret. `attachments` is `{ add?: [{ name, data }], remove?: [id] }`, with `data` in base64; the changes are made together with the entry's others. What isn't there, or isn't shared with you, answers `404`; what is shared with you but takes more than you may do, `403 forbidden`. The page sends `X-Janus-User: <user id>` with every request; the API answers `409 other-user` if someone else is signed in. The types are in [`shared/protocol.ts`](shared/protocol.ts).
 
 ## Installing and data
 
@@ -164,4 +181,4 @@ sudo systemctl start axis2-janus
 
 Keep database backups and the key apart: together they open every vault.
 
-Vaults belong to a Heimdall user **id**, so a user can change their username or email and keep their vault. When a user is deleted in Heimdall, Janus deletes their vault (recycle bin included) within the hour (it asks Heimdall at start-up and then every hour).
+Vaults and shares belong to a Heimdall user **id**, so a user can change their username or email and keep their vault. When a user is deleted in Heimdall, Janus deletes their vault (recycle bin included) within the hour (it asks Heimdall at start-up and then every hour).
