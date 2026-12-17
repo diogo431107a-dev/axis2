@@ -3,31 +3,25 @@ import type { DatabaseSync } from "node:sqlite";
 import {
   BIN_DAYS,
   LIMITS,
+  type AttachmentChanges,
   type Entry,
   type EntryFields,
   type EntrySummary,
-  type ErrorCode,
   type Group,
   type TotpInfo,
   type Vault,
 } from "../shared/protocol.ts";
 import { formatOtpauth, parseTotpInput, totp, type TotpCode, type TotpParams } from "../shared/totp.ts";
+import { createAttachments, fileBytes, fileName, type Attachments } from "./attachments.ts";
+import { VaultError, invalid } from "./errors.ts";
 import { OpenError, type Sealer } from "./seal.ts";
+import { readSshKey } from "./sshkey.ts";
+
+export { VaultError };
 
 // The only place vaults are read and written. Every query names the owner (a Heimdall user id),
 // so nobody reaches another user's groups or entries; a row that belongs to someone else answers
 // exactly like one that doesn't exist.
-
-/** A request the vault refuses, with the HTTP status to answer. */
-export class VaultError extends Error {
-  readonly status: number;
-  readonly code: ErrorCode | undefined;
-  constructor(status: number, message: string, code?: ErrorCode) {
-    super(message);
-    this.status = status;
-    this.code = code;
-  }
-}
 
 /** The database was sealed with another key than the one the service has. */
 export class KeyMismatchError extends Error {}
@@ -63,6 +57,9 @@ export const FIELD_LIMITS: Record<keyof EntryFields, number> = {
 export const FIELD_NAMES = Object.keys(FIELD_LIMITS) as (keyof EntryFields)[];
 export const EMPTY_FIELDS: EntryFields = { title: "", username: "", password: "", url: "", notes: "" };
 
+/** The largest file that is looked at to see whether it is an SSH key. */
+const SSH_KEY_MAX_BYTES = 64 * 1024;
+
 const KEY_CHECK = "key_check";
 const KEY_CHECK_CONTEXT = "meta:key_check";
 
@@ -70,10 +67,6 @@ const KEY_CHECK_CONTEXT = "meta:key_check";
 export const groupContext = (row: { owner: string; id: string }) => `groups:${row.owner}:${row.id}`;
 export const dataContext = (row: { owner: string; id: string }) => `entries.data:${row.owner}:${row.id}`;
 export const totpContext = (row: { owner: string; id: string }) => `entries.totp:${row.owner}:${row.id}`;
-
-function invalid(message: string): never {
-  throw new VaultError(400, message, "invalid");
-}
 
 function objectBody(input: unknown): Record<string, unknown> {
   if (typeof input !== "object" || input === null || Array.isArray(input)) {
@@ -109,12 +102,32 @@ export function totpParams(value: unknown): TotpParams {
   return parsed;
 }
 
+/** The attachment changes in a request body, checked. */
+function attachmentChanges(value: unknown): { add: { name: string; bytes: Buffer }[]; remove: string[] } {
+  if (value === undefined) return { add: [], remove: [] };
+  const b = objectBody(value) as { [K in keyof AttachmentChanges]: unknown };
+  const list = (v: unknown, name: string): unknown[] => {
+    if (v === undefined) return [];
+    if (!Array.isArray(v)) invalid(`attachments.${name} must be a list`);
+    return v;
+  };
+  return {
+    add: list(b.add, "add").map((item) => {
+      const file = objectBody(item);
+      const name = fileName(file.name);
+      return { name, bytes: fileBytes(file.data, name) };
+    }),
+    remove: list(b.remove, "remove").map((id) => text(id, "An attachment's id", 100)),
+  };
+}
+
 const totpInfo = ({ secret: _secret, ...info }: TotpParams): TotpInfo => info;
 
 export const isoOr = (value: unknown, fallback: string) =>
   typeof value === "string" && !Number.isNaN(Date.parse(value)) ? new Date(value).toISOString() : fallback;
 
 export function createVault(db: DatabaseSync, sealer: Sealer) {
+  const files: Attachments = createAttachments(db, sealer);
   // The key check comes first: with the wrong key, nothing below could be read.
   const check = db.prepare("SELECT value FROM meta WHERE key = ?").get(KEY_CHECK) as { value: Uint8Array } | undefined;
   if (!check) {
@@ -169,8 +182,9 @@ export function createVault(db: DatabaseSync, sealer: Sealer) {
       UNION ALL
       SELECT owner, 0 AS entry FROM groups WHERE ${DELETED_OWNER}
     ) GROUP BY owner ORDER BY owner`);
-  // Entries first: they point at the groups. Each group points only at groups of its own owner,
-  // and the foreign keys are checked once the whole statement is done.
+  // Entries first: they point at the groups. Their attachments go with them (ON DELETE CASCADE).
+  // Each group points only at groups of its own owner, and the foreign keys are checked once the
+  // whole statement is done.
   const deleteDeletedEntries = db.prepare(`DELETE FROM entries WHERE ${DELETED_OWNER}`);
   const deleteDeletedGroups = db.prepare(`DELETE FROM groups WHERE ${DELETED_OWNER}`);
   // The last of Heimdall's user deletions handled: meta's 'deleted_seq', 0 until the first.
@@ -206,7 +220,11 @@ export function createVault(db: DatabaseSync, sealer: Sealer) {
     };
   }
 
-  function toSummary(row: EntryRow, fields: EntryFields = openFields(row)): EntrySummary {
+  function toSummary(
+    row: EntryRow,
+    fields: EntryFields = openFields(row),
+    attachments: number = files.count(row.owner, row.id),
+  ): EntrySummary {
     return {
       id: row.id,
       groupId: row.group_id,
@@ -214,6 +232,7 @@ export function createVault(db: DatabaseSync, sealer: Sealer) {
       username: fields.username,
       url: fields.url,
       hasTotp: row.totp !== null,
+      attachments,
       rev: row.rev,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
@@ -229,6 +248,11 @@ export function createVault(db: DatabaseSync, sealer: Sealer) {
       password: fields.password,
       notes: fields.notes,
       totp: params && totpInfo(params),
+      files: files.list(row.owner, row.id).map((file) => ({
+        ...file,
+        // Keys are small: anything bigger isn't opened to look.
+        ssh: file.size <= SSH_KEY_MAX_BYTES ? readSshKey(files.bytes(row.owner, file.id)) : null,
+      })),
     };
   }
 
@@ -264,6 +288,13 @@ export function createVault(db: DatabaseSync, sealer: Sealer) {
       row.id,
       row.owner,
     ) as unknown as EntryRow;
+  }
+
+  /** Makes the changes to an entry's attachments; refuses them (throws) over the limits. */
+  function changeFiles(owner: string, entryId: string, changes: ReturnType<typeof attachmentChanges>): void {
+    for (const id of changes.remove) files.remove(owner, entryId, id);
+    for (const { name, bytes } of changes.add) files.add(owner, entryId, name, bytes);
+    if (changes.add.length > 0) files.checkLimits(owner, [entryId]);
   }
 
   function addEntry(
@@ -303,9 +334,12 @@ export function createVault(db: DatabaseSync, sealer: Sealer) {
   return {
     /** Everything the page shows: groups, and entries without their secrets (recycle bin included). */
     load(owner: string): Vault {
+      const counts = files.counts(owner);
       return {
         groups: (selectGroups.all(owner) as unknown as GroupRow[]).map(toGroup),
-        entries: (selectEntries.all(owner) as unknown as EntryRow[]).map((row) => toSummary(row)),
+        entries: (selectEntries.all(owner) as unknown as EntryRow[]).map((row) =>
+          toSummary(row, openFields(row), counts.get(row.id) ?? 0),
+        ),
       };
     },
 
@@ -357,7 +391,12 @@ export function createVault(db: DatabaseSync, sealer: Sealer) {
       const groupId = groupRef(owner, b.groupId);
       const fields = { ...EMPTY_FIELDS, ...entryFields(b) };
       const params = b.totp === undefined || b.totp === null ? null : totpParams(b.totp);
-      return toEntry(addEntry(owner, groupId, fields, params));
+      const changes = attachmentChanges(b.attachments);
+      return transaction(() => {
+        const row = addEntry(owner, groupId, fields, params);
+        changeFiles(owner, row.id, changes);
+        return toEntry(row);
+      });
     },
 
     /** Changes the fields present in the request. With `rev`, refuses (409) if the entry changed since. */
@@ -376,7 +415,18 @@ export function createVault(db: DatabaseSync, sealer: Sealer) {
       let sealedTotp = row.totp;
       if (b.totp === null) sealedTotp = null;
       else if (b.totp !== undefined) sealedTotp = sealer.seal(totpParams(b.totp), totpContext(row));
-      return toEntry(writeEntry(row, { groupId, fields, totp: sealedTotp, deletedAt: row.deleted_at }));
+      const changes = attachmentChanges(b.attachments);
+      return transaction(() => {
+        changeFiles(owner, id, changes);
+        return toEntry(writeEntry(row, { groupId, fields, totp: sealedTotp, deletedAt: row.deleted_at }));
+      });
+    },
+
+    /** An attached file, as it was given. */
+    attachment(owner: string, entryId: string, fileId: string): { name: string; bytes: Buffer } {
+      const file = files.get(owner, entryId, fileId);
+      if (!file) throw new VaultError(404, "No such attachment", "not-found");
+      return { name: file.name, bytes: files.bytes(owner, fileId) };
     },
 
     /** Moves an entry to the recycle bin. */

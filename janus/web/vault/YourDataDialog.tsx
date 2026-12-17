@@ -18,7 +18,7 @@ import { closeDialog } from "../ui/closeDialog.ts";
 import { dangerButton, primaryButton, secondaryButton } from "../ui/buttons.ts";
 
 /** What each kind in the import's counts is called here. */
-const KINDS: Record<string, string> = { groups: "Groups", entries: "Entries" };
+const KINDS: Record<string, string> = { groups: "Groups", entries: "Entries", attachments: "Attachments" };
 
 interface YourDataDialogProps {
   onError: (err: unknown) => void;
@@ -124,8 +124,8 @@ export function YourDataDialog({ onError, onClose }: YourDataDialogProps) {
       <div className="space-y-5 text-sm">
         <p className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-800">
           <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />
-          Downloaded files are not encrypted: they hold every password and TOTP secret in plain text. Keep them where
-          only you can read them, and delete copies you no longer need.
+          Downloaded files are not encrypted: they hold every password, TOTP secret and attached SSH key in plain text.
+          Keep them where only you can read them, and delete copies you no longer need.
         </p>
         <label className="flex items-center gap-2 text-gray-700">
           <input
@@ -139,7 +139,9 @@ export function YourDataDialog({ onError, onClose }: YourDataDialogProps) {
 
         <section className="space-y-2">
           <h3 className="font-semibold text-gray-800">{WORDS.jsonHeading}</h3>
-          <p className="text-gray-500">{WORDS.jsonText("Janus")}</p>
+          <p className="text-gray-500">
+            {WORDS.jsonText("Janus")} Attachments are in the file too, with their contents.
+          </p>
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
@@ -158,7 +160,8 @@ export function YourDataDialog({ onError, onClose }: YourDataDialogProps) {
           <h3 className="font-semibold text-gray-800">KeePassXC CSV</h3>
           <p className="text-gray-500">
             The CSV that KeePassXC exports (Database → Export → CSV File) and imports. Importing one only adds: groups
-            are matched by name, and entries already here are skipped. Nothing is changed or deleted.
+            are matched by name, and entries already here are skipped. Nothing is changed or deleted. A CSV can't hold
+            attachments, so the downloaded one leaves them out.
           </p>
           <div className="flex flex-wrap gap-2">
             <button

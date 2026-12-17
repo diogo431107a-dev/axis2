@@ -4,6 +4,10 @@
 // file puts it in), those without an id are added, entries the file leaves out go to the recycle
 // bin (one there whose id is in the file comes back), and groups it leaves out are deleted.
 //
+// Attachments are in the file with their contents, unlike in the suite's other modules: a zip of
+// them would leave private keys unencrypted on the server's disk. An entry without a list of
+// attachments keeps the ones it has, so a file exported before there were any deletes none.
+//
 // Also the add-only import that KeePassXC's CSV uses (csv.ts): groups matched by their path of
 // names, entries identical to one already in their group skipped, nothing changed or deleted.
 import { randomUUID } from "node:crypto";
@@ -23,6 +27,7 @@ import {
 } from "@axis2/data-exchange/server";
 import { LIMITS, type EntryFields } from "../shared/protocol.ts";
 import { formatOtpauth, type TotpParams } from "../shared/totp.ts";
+import { createAttachments, fileBytes, fileName, type StoredFile } from "./attachments.ts";
 import type { Sealer } from "./seal.ts";
 import {
   EMPTY_FIELDS,
@@ -43,10 +48,20 @@ const isUuid = (id: string) => UUID.test(id);
 /** How deep groups may nest in a file. */
 const MAX_DEPTH = 100;
 
+export interface DataAttachment {
+  id: string;
+  name: string;
+  /** in bytes; ignored when importing */
+  size: number;
+  /** the contents, in base64; left out, a file that is in the vault keeps what it has */
+  data: string;
+}
+
 export interface DataEntry extends EntryFields {
   id: string;
   /** otpauth:// link, or null; a bare Base32 secret is read too */
   totp: string | null;
+  attachments: DataAttachment[];
   createdAt: string;
   updatedAt: string;
 }
@@ -83,9 +98,20 @@ interface InGroup extends Incoming {
 }
 
 interface InEntry extends Incoming {
+  key: string;
   group: string | null;
   fields: EntryFields;
   totp: TotpParams | null;
+  /** whether the file lists its attachments; if not, they stay as they are */
+  listsFiles: boolean;
+}
+
+interface InFile extends Incoming {
+  /** its entry's key */
+  entry: string;
+  name: string;
+  /** null = not in the file: as it is */
+  bytes: Buffer | null;
 }
 
 /** Runs a vault check, saying where in the file it failed. */
@@ -102,6 +128,7 @@ const otpauth = (p: TotpParams | null) => (p ? formatOtpauth(p) : null);
 const sameFields = (a: EntryFields, b: EntryFields) => FIELD_NAMES.every((f) => a[f] === b[f]);
 
 export function createDataExchange(db: DatabaseSync, sealer: Sealer) {
+  const attachments = createAttachments(db, sealer);
   const selectGroups = db.prepare("SELECT * FROM groups WHERE owner = ? ORDER BY created_at, id");
   const selectEntries = db.prepare("SELECT * FROM entries WHERE owner = ? ORDER BY created_at, id");
   const groupOwner = db.prepare("SELECT owner FROM groups WHERE id = ?");
@@ -120,6 +147,7 @@ export function createDataExchange(db: DatabaseSync, sealer: Sealer) {
     `UPDATE entries SET group_id = ?, data = ?, totp = ?, deleted_at = NULL, rev = rev + 1, updated_at = ?
      WHERE id = ?`,
   );
+  const touchEntry = db.prepare("UPDATE entries SET rev = rev + 1, updated_at = ? WHERE id = ?");
   const binEntry = db.prepare("UPDATE entries SET deleted_at = ?, rev = rev + 1 WHERE id = ?");
 
   function transaction<T>(fn: () => T): T {
@@ -162,6 +190,21 @@ export function createDataExchange(db: DatabaseSync, sealer: Sealer) {
     const body = readDataFile(input, "janus");
     const groups: InGroup[] = [];
     const entries: InEntry[] = [];
+    const files: InFile[] = [];
+    const readFiles = (value: unknown, where: string, entry: string) => {
+      for (const [i, item] of readList(value, where).entries()) {
+        const at_ = `${where}[${i}]`;
+        const o = readObject(item, at_);
+        const name = at(`${at_}.name`, () => fileName(o.name));
+        files.push({
+          id: readId(o.id, `${at_}.id`, isUuid)?.toLowerCase() ?? null,
+          where: at_,
+          entry,
+          name,
+          bytes: o.data === undefined || o.data === null ? null : at(`${at_}.data`, () => fileBytes(o.data, name)),
+        });
+      }
+    };
     const readEntries = (value: unknown, where: string, group: string | null) => {
       for (const [i, item] of readList(value, where, { optional: true }).entries()) {
         const at_ = `${where}[${i}]`;
@@ -169,9 +212,15 @@ export function createDataExchange(db: DatabaseSync, sealer: Sealer) {
         if (entries.length === LIMITS.importEntries) {
           throw new DataFileError(at_, `a file can hold at most ${LIMITS.importEntries} entries`);
         }
+        const id = readId(o.id, `${at_}.id`, isUuid)?.toLowerCase() ?? null;
+        const key = id ?? randomUUID();
+        const listsFiles = o.attachments !== undefined && o.attachments !== null;
+        if (listsFiles) readFiles(o.attachments, `${at_}.attachments`, key);
         entries.push({
-          id: readId(o.id, `${at_}.id`, isUuid)?.toLowerCase() ?? null,
+          id,
           where: at_,
+          key,
+          listsFiles,
           group,
           fields: { ...EMPTY_FIELDS, ...at(at_, () => entryFields(o)) },
           totp:
@@ -202,11 +251,12 @@ export function createDataExchange(db: DatabaseSync, sealer: Sealer) {
       }
     };
     readGroups(body.groups, "groups", null, 1);
-    return { groups, entries };
+    return { groups, entries, files };
   }
 
   return {
-    exportData(owner: string): JanusFile {
+    /** The owner's vault without the recycle bin. `attachments: false` leaves them out (for the CSV). */
+    exportData(owner: string, options: { attachments: boolean } = { attachments: true }): JanusFile {
       const groupRows = selectGroups.all(owner) as unknown as GroupRow[];
       const made = new Map<string, DataGroup>(
         groupRows.map((g) => [g.id, { id: g.id, name: openName(g), entries: [], groups: [] }]),
@@ -220,6 +270,14 @@ export function createDataExchange(db: DatabaseSync, sealer: Sealer) {
           id: row.id,
           ...openFields(row),
           totp: otpauth(openTotp(row)),
+          attachments: options.attachments
+            ? attachments.list(owner, row.id).map(({ id, name, size }) => ({
+                id,
+                name,
+                size,
+                data: attachments.bytes(owner, id).toString("base64"),
+              }))
+            : [],
           createdAt: row.created_at,
           updatedAt: row.updated_at,
         };
@@ -248,7 +306,29 @@ export function createDataExchange(db: DatabaseSync, sealer: Sealer) {
             s.group_id === e.group && sameFields(openFields(s), e.fields) && otpauth(openTotp(s)) === otpauth(e.totp),
           usedElsewhere: usedBy(owner, entryOwner),
         });
-        const summary = { groups: groups.counts, entries: entries.counts };
+        // The attachments the file speaks for: those of the entries that list theirs, and any it
+        // names. Those of an entry that goes to the recycle bin go and come back with it.
+        const listed = new Set(file.entries.filter((e) => e.listsFiles).map((e) => e.key));
+        const named = new Set(file.files.map((f) => f.id));
+        const savedFiles = new Map(
+          attachments
+            .all(owner)
+            .filter((f) => listed.has(f.entryId) || named.has(f.id))
+            .map((f) => [f.id, f]),
+        );
+        const files = mirror<StoredFile & { entryId: string }, InFile>({
+          existing: savedFiles,
+          incoming: file.files,
+          same: (s, f) =>
+            s.entryId === f.entry &&
+            s.name === f.name &&
+            (!f.bytes || (f.bytes.length === s.size && f.bytes.equals(attachments.bytes(owner, s.id)))),
+          usedElsewhere: (id) => attachments.usedElsewhere(owner, id),
+        });
+        for (const f of files.add) {
+          if (!f.bytes) throw new DataFileError(`${f.where}.data`, "is missing: a new attachment needs its contents");
+        }
+        const summary = { groups: groups.counts, entries: entries.counts, attachments: files.counts };
         if (!changesAnything(summary)) return summary;
 
         const now = new Date().toISOString();
@@ -265,12 +345,33 @@ export function createDataExchange(db: DatabaseSync, sealer: Sealer) {
           updateEntry.run(group, data, totp, now, item.id);
         }
         for (const e of entries.add) {
-          const id = e.id ?? randomUUID();
+          const id = e.key;
           const [group, data, totp] = writeEntry(owner, id, e, e.group);
           if (inBin.has(id)) updateEntry.run(group, data, totp, now, id);
           else insertEntry.run(id, owner, group, data, totp, now, now);
         }
         for (const id of entries.remove) binEntry.run(now, id);
+
+        // Attachments, once every entry is there. Their entries get a new rev, so a page that is
+        // editing one notices.
+        const touched = new Set<string>();
+        for (const id of files.remove) {
+          const { entryId } = savedFiles.get(id)!;
+          attachments.remove(owner, entryId, id);
+          touched.add(entryId);
+        }
+        for (const { item, saved } of files.change) {
+          attachments.change(owner, item.id, { entryId: item.entry, name: item.name, bytes: item.bytes });
+          touched.add(saved.entryId).add(item.entry);
+        }
+        for (const f of files.add) {
+          attachments.add(owner, f.entry, f.name, f.bytes!, f.id ?? undefined);
+          touched.add(f.entry);
+        }
+        attachments.checkLimits(owner, touched);
+        const written = new Set([...entries.change.map((c) => c.item.id), ...entries.add.map((e) => e.key)]);
+        for (const id of touched) if (!written.has(id)) touchEntry.run(now, id);
+
         const depth = (id: string): number => {
           let d = 0;
           for (

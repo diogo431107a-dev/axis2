@@ -6,8 +6,9 @@ import { ServerCode } from "../totp/CodeDisplay.tsx";
 import { Dialog } from "../ui/Dialog.tsx";
 import { dangerButton, iconButton, label, primaryButton, secondaryButton } from "../ui/buttons.ts";
 import { formatDate, openableUrl } from "../util.ts";
+import { AttachmentList } from "./AttachmentList.tsx";
 
-export type CopyKind = "username" | "password" | "code" | "url" | "setup link";
+export type CopyKind = "username" | "password" | "code" | "url" | "setup link" | "public key" | "private key";
 
 interface EntryViewProps {
   entry: Entry;
@@ -233,6 +234,12 @@ export function EntryView({ entry, groupPath, onCopy, onCode, onError, ...action
       {entry.notes && (
         <Row name="Notes">
           <p className="text-sm text-gray-800 whitespace-pre-wrap break-words">{entry.notes}</p>
+        </Row>
+      )}
+
+      {entry.files.length > 0 && (
+        <Row name="Attachments">
+          <AttachmentList entryId={entry.id} files={entry.files} onCopy={onCopy} onError={onError} />
         </Row>
       )}
 

@@ -2,6 +2,12 @@
 
 What changed in Janus, newest first. Each version is tagged in git as `janus-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
+## Unreleased
+
+- **Attach files to an entry**, SSH keys above all. In the editor, **Attach files…** takes any file, and **Paste a key** keeps a key you paste as text as a file. They are encrypted like everything else and come back exactly as they were. Entries with attachments have a paperclip in the list. At most 1 MB a file, 20 files and 5 MB an entry, 20 MB in all.
+- **SSH keys are recognised**: OpenSSH, PEM, DER and PuTTY's `.ppk`, and public keys. The entry shows the key's type, its fingerprint and whether it has a passphrase, with buttons to copy the public key and the private one (which is cleared from the clipboard after 90 seconds). Keep the passphrase in the entry's Password.
+- **Your data** has the attachments inside the JSON file, so importing it brings them back. A file you downloaded before this version doesn't mention attachments, and importing it leaves the ones you have alone. The KeePassXC CSV can't hold attachments.
+
 ## 0.0.12 — 2026-12-15
 
 - **Dates the suite's way.** When an entry was created, changed or deleted reads like `2026-12-15 14:30`: year-month-day and a 24-hour clock, whatever language your browser is set to.

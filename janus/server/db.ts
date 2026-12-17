@@ -39,6 +39,21 @@ const migrations: ((db: DatabaseSync) => void)[] = [
       CREATE TABLE meta (key TEXT PRIMARY KEY, value BLOB NOT NULL);
     `);
   },
+  // v2: files attached to entries, such as SSH keys. They go when their entry does.
+  (db) => {
+    db.exec(`
+      CREATE TABLE attachments (
+        id         TEXT PRIMARY KEY,
+        owner      TEXT NOT NULL,                   -- the entry's owner
+        entry_id   TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
+        meta       BLOB NOT NULL,                   -- sealed { name }
+        data       BLOB NOT NULL,                   -- the file's bytes, sealed
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX attachments_owner ON attachments (owner);
+      CREATE INDEX attachments_entry ON attachments (entry_id);
+    `);
+  },
 ];
 
 /** Opens (creating if needed) the database at `file`, or ":memory:", at the latest schema. */

@@ -60,7 +60,8 @@ app.get("/healthz", (_req, res) => {
   res.type("text/plain").set("Cache-Control", "no-store").send("ok");
 });
 
-// A data file holds a whole vault; anything else is at most one entry.
+// A data file holds a whole vault, attachments included; anything else is at most one entry and its
+// attachments. The limits on attachments (LIMITS) are set so that both fit.
 app.use(["/api/data", "/api/data.csv"], express.json({ limit: "64mb" }));
 app.use(express.json({ limit: "10mb" }));
 app.use("/api", auth.sameOriginWrites, auth.requireUser, (req, res, next) => {
@@ -121,6 +122,11 @@ app.get("/api/entries/:id/totp", async (req, res) => {
 app.get("/api/entries/:id/totp/uri", (req, res) => {
   res.json({ uri: vault.totpUri(owner(req), req.params.id) });
 });
+// An attached file. Always a download: nothing a user attached ever opens as a page of Janus's.
+app.get("/api/entries/:id/attachments/:fileId", (req, res) => {
+  const { name, bytes } = vault.attachment(owner(req), req.params.id, req.params.fileId);
+  res.attachment(name).type("application/octet-stream").set("X-Content-Type-Options", "nosniff").send(bytes);
+});
 
 // Your data: the whole vault in plain text as one JSON file, and that file imported back in its
 // place.
@@ -135,7 +141,7 @@ app.use(
 // KeePassXC's CSV: the vault as KeePassXC writes it, and such a file's entries added (nothing
 // changed or deleted). The CSV comes as JSON { csv }, as every write here does.
 app.get("/api/data.csv", (req, res) => {
-  const csv = toKeepassCsv(data.exportData(owner(req)));
+  const csv = toKeepassCsv(data.exportData(owner(req), { attachments: false }));
   sendDownload(res, dataFileName("janus", "csv"), "text/csv; charset=utf-8", csv);
 });
 app.post("/api/data.csv", (req, res) => {

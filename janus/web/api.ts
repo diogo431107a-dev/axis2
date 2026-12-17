@@ -22,7 +22,13 @@ export function setPageUser(userId: string): void {
   pageUser = userId;
 }
 
-export async function api<T>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
+interface RequestOptions {
+  method?: string;
+  body?: unknown;
+}
+
+/** fetch(), answering only what succeeded; throws SignedOutError or ApiFailure. */
+async function request(path: string, options: RequestOptions = {}): Promise<Response> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (pageUser) headers[USER_HEADER] = pageUser;
   let res: Response;
@@ -46,8 +52,23 @@ export async function api<T>(path: string, options: { method?: string; body?: un
     if (err.code === "other-user") location.reload();
     throw new ApiFailure(res.status, err.error || `Error ${res.status}`, err.code);
   }
+  return res;
+}
+
+export async function api<T>(path: string, options?: RequestOptions): Promise<T> {
+  const res = await request(path, options);
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
+}
+
+/** The contents of an attached file. */
+export async function fetchFile(entryId: string, fileId: string): Promise<Blob> {
+  const res = await request(`/api/entries/${entryId}/attachments/${fileId}`);
+  try {
+    return await res.blob();
+  } catch {
+    throw new ApiFailure(0, "The download was cut off. Try again.");
+  }
 }
 
 /** A sentence for an error from api(), for a notice on the page. */

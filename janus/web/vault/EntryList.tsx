@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef } from "react";
-import { KeyRound, Timer } from "lucide-react";
+import { KeyRound, Paperclip, Timer } from "lucide-react";
 import type { EntrySummary } from "../../shared/protocol.ts";
 import { formatDate, hostOf } from "../util.ts";
 
@@ -52,6 +52,9 @@ export const EntryList = memo(function EntryList({
                 <span className="flex items-center gap-1.5">
                   <span className="font-medium text-sm text-gray-800 truncate">{e.title || "Untitled"}</span>
                   {e.hasTotp && <Timer className="w-3.5 h-3.5 shrink-0 text-gray-400" aria-label="Has TOTP" />}
+                  {e.attachments > 0 && (
+                    <Paperclip className="w-3.5 h-3.5 shrink-0 text-gray-400" aria-label="Has attachments" />
+                  )}
                 </span>
                 <span className="block text-xs text-gray-500 truncate">
                   {[e.username, e.url && hostOf(e.url)].filter(Boolean).join(" · ") || " "}
