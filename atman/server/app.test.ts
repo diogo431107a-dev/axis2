@@ -102,6 +102,7 @@ describe("the page", () => {
   test("the script, the style, Heimdall's browser client and the fonts are served", async () => {
     for (const [path, type] of [
       ["/app.js", "text/javascript"],
+      ["/opml.js", "text/javascript"],
       ["/app.css", "text/css"],
       ["/lib/heimdall-client.js", "text/javascript"],
       ["/fonts/archivo-latin-800-normal.woff2", "font/woff2"],

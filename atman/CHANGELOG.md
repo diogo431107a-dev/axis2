@@ -1,5 +1,10 @@
 # Atman changelog
 
+## Unreleased
+
+- **To and from Yggdrasil, as an outline (OPML).** **Your data** can now download or copy your workspaces as an OPML outline, all of them or just one, with or without what's completed. In Yggdrasil, import it from its own Your data: lists, projects with their plans and actions, agendas, reference and horizons come in as nested bullets, contexts as `@mentions` and days as date chips. Dynalist reads it too. Trash, PINs and review history stay out, so the JSON file is still your backup.
+- **Import an outline.** The same place takes an OPML file and shows what it would add before adding it. It only adds: what you already have is skipped, and nothing is changed, ticked off or deleted, so an action you reworded in Yggdrasil arrives beside the old one. An outline that came from Atman goes back to its lists and projects, along with what you added. Any other outline goes to the Inbox of the workspace you're in, one item for each top bullet, with the bullets inside it in the note. Clear the sample data first if you still have it. An import can't be undone with Undo.
+
 ## 0.0.21 — 2026-12-16
 
 - **Cultivation points and a Statistics page.** A new **Statistics** page in the side menu shows how you've been working the GTD method lately, not just how many tasks there are. You earn points as you go for each stage: a little for capturing, more for clarifying and organizing (giving actions contexts and projects, planning, filing), the most for finishing your weekly review (60) and reaching Inbox zero (25). Completing actions is capped each day, so a hundred tiny tasks earn no more than a solid day, and finishing a project earns more than its actions added together. Nothing is ever taken away and there are no streaks to break: points just drain slowly, half in 30 days, like an hourglass.

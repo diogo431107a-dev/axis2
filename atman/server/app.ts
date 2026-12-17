@@ -254,7 +254,7 @@ export function createApp(options: AppOptions) {
     if (path === "/" || path === "/index.html") {
       return sendFile(res, join(publicDir, "index.html"), { ...PAGE_HEADERS, "Cache-Control": "no-cache" });
     }
-    if (path === "/app.css" || path === "/app.js") {
+    if (path === "/app.css" || path === "/app.js" || path === "/opml.js") {
       return sendFile(res, join(publicDir, path.slice(1)), { "Cache-Control": "no-cache" });
     }
     // Atman's version and Axis 2's, for the About box. Public, like Heimdall's.
