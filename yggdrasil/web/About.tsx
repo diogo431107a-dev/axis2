@@ -58,7 +58,9 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
           <img src="/favicon.svg" alt="" className="h-10 w-10" />
           <div>
             <p className="text-lg font-semibold tracking-tight text-green-800">Yggdrasil</p>
-            <p className="text-sm text-gray-500">An outliner: one tree of bullets, with OPML in and out.</p>
+            <p className="text-sm text-gray-500">
+              An outliner: one tree of bullets, with OPML and CherryTree in and out.
+            </p>
           </div>
         </div>
         <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm">

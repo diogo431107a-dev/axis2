@@ -1,6 +1,6 @@
 // Your data, the one place to get data in and out: the whole outline as JSON to edit and import
-// back in its place (see packages/data-exchange); OPML, text and Markdown to and from other
-// outliners; and a zip of the uploaded files that the server keeps for a while.
+// back in its place (see packages/data-exchange); OPML, CherryTree, text and Markdown to and from
+// other outliners; and a zip of the uploaded files that the server keeps for a while.
 import { useEffect, useState } from "react";
 import { Download, Upload, X } from "lucide-react";
 import { SignedOutError, goToSignIn } from "@axis2/heimdall-client/browser";
@@ -20,8 +20,7 @@ import {
   type ImportResult,
 } from "@axis2/data-exchange/browser";
 
-import { OpmlError } from "../io/opml.ts";
-import { importOpml } from "../io/importer.ts";
+import { importCherryTree, importError, importOpml } from "../io/importer.ts";
 import { localDate } from "../text/dates.ts";
 import { useOutliner } from "./hooks.ts";
 
@@ -42,7 +41,7 @@ const when = (iso: string) => {
 
 /**
  * Your data: everything there is to get the outline out and back in, each format's export and
- * import side by side. `onExport` opens the OPML, text and Markdown export.
+ * import side by side. `onExport` opens the export to other outliners.
  */
 export function YourDataDialog({ onClose, onExport }: { onClose: () => void; onExport: () => void }) {
   const o = useOutliner();
@@ -96,15 +95,16 @@ export function YourDataDialog({ onClose, onExport }: { onClose: () => void; onE
       setChosen({ name: file.name, text, result: await previewImport(text) });
     });
 
-  // An OPML file's bullets land under a new bullet in the zoomed-in one, where the page shows them.
-  const addOpml = (file: File) =>
+  // The file's bullets land under a new bullet in the zoomed-in one, where the page shows them. A
+  // CherryTree document's images and files go on uploading, with the page's progress bar.
+  const addFile = (file: File, format: "opml" | "cherrytree") =>
     run(async () => {
-      const xml = await file.text();
       try {
-        importOpml(o, xml, file.name);
+        if (format === "opml") importOpml(o, await file.text(), file.name);
+        else await importCherryTree(o, file);
       } catch (err) {
-        if (err instanceof OpmlError) throw new Error(`${file.name}: ${err.message}`);
-        throw err;
+        const why = importError(file, err);
+        throw why ? new Error(why) : err;
       }
       onClose();
     });
@@ -212,11 +212,12 @@ export function YourDataDialog({ onClose, onExport }: { onClose: () => void; onE
         </section>
 
         <section className="space-y-2">
-          <h3 className="font-medium text-gray-800">OPML, text and Markdown</h3>
+          <h3 className="font-medium text-gray-800">Other outliners</h3>
           <p className="text-gray-500">
-            To read elsewhere, or to move bullets to and from other outliners. Export takes the whole outline or the
-            bullet you are zoomed into. Importing OPML adds what the file holds under a new bullet and replaces nothing;
-            you can also drop an OPML file on the outline.
+            OPML, CherryTree, plain text and Markdown, to read elsewhere or to move bullets between programs. Export
+            takes the whole outline or the bullet you are zoomed into. Importing OPML or a CherryTree document (.ctb or
+            .ctd) adds what the file holds under a new bullet and replaces nothing; you can also drop the file on the
+            outline.
           </p>
           <div className="flex flex-wrap gap-2">
             <button type="button" className={button} disabled={busy} onClick={onExport}>
@@ -232,7 +233,22 @@ export function YourDataDialog({ onClose, onExport }: { onClose: () => void; onE
                 onChange={(e) => {
                   const file = e.currentTarget.files?.[0];
                   e.currentTarget.value = "";
-                  if (file) void addOpml(file);
+                  if (file) void addFile(file, "opml");
+                }}
+              />
+            </label>
+            <label className={`${button} w-fit cursor-pointer`}>
+              <Upload className="h-4 w-4" /> Import CherryTree…
+              <input
+                type="file"
+                // The password-protected ones can't be read, but choosing one says what to do.
+                accept=".ctb,.ctd,.ctz,.ctx"
+                className="sr-only"
+                disabled={busy}
+                onChange={(e) => {
+                  const file = e.currentTarget.files?.[0];
+                  e.currentTarget.value = "";
+                  if (file) void addFile(file, "cherrytree");
                 }}
               />
             </label>

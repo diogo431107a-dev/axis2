@@ -10,6 +10,15 @@ import type { Upload } from "./uploads.ts";
 /** The longest side of an image's preview, in pixels. */
 const PREVIEW_PX = 1200;
 
+/** An upload that didn't work. `status` is the server's answer, or 0 if it can't be reached. */
+export class UploadError extends Error {
+  readonly status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
 const mb = (bytes: number) => `${Math.round(bytes / 1024 / 1024)} MB`;
 
 /** Sends a body to the API with XMLHttpRequest, which (unlike fetch) reports upload progress. */
@@ -30,7 +39,8 @@ function send(o: Outliner, method: string, url: string, body: Blob, progress?: (
       if (xhr.status >= 200 && xhr.status < 300) return resolve(answer);
       const error = (answer as { error?: unknown } | null)?.error;
       reject(
-        new Error(
+        new UploadError(
+          xhr.status,
           xhr.status === 401
             ? "you are signed out"
             : typeof error === "string"
@@ -39,7 +49,7 @@ function send(o: Outliner, method: string, url: string, body: Blob, progress?: (
         ),
       );
     };
-    xhr.onerror = () => reject(new Error("the server can’t be reached"));
+    xhr.onerror = () => reject(new UploadError(0, "the server can’t be reached"));
     xhr.send(body);
   });
 }
@@ -78,7 +88,7 @@ async function makePreview(file: File): Promise<Blob | null> {
 }
 
 /** Uploads one file into bullet `id`, with its preview. Returns what the server saved. */
-async function uploadOne(o: Outliner, id: string, file: File): Promise<UploadedFile> {
+export async function uploadOne(o: Outliner, id: string, file: File): Promise<UploadedFile> {
   const upload: Upload = { name: file.name, loaded: 0, total: file.size };
   o.uploads.add(upload);
   try {
@@ -159,4 +169,4 @@ export function pickFiles(onPick: (files: File[]) => void): void {
 }
 
 /** Whether a dropped file is an outline to import rather than a file to attach. */
-export const isOutlineFile = (file: File): boolean => /\.(opml|xml)$/i.test(file.name);
+export const isOutlineFile = (file: File): boolean => /\.(opml|xml|ctb|ctd)$/i.test(file.name);

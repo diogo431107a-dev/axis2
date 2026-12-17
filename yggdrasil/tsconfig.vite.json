@@ -4,5 +4,5 @@
     "noEmit": true,
     "tsBuildInfoFile": "node_modules/.tmp/tsconfig.vite.tsbuildinfo"
   },
-  "include": ["vite.config.ts", "vitest.config.ts", "server/**/*.test.ts"]
+  "include": ["vite.config.ts", "vitest.config.ts", "server/**/*.test.ts", "web/**/*.node.test.ts"]
 }

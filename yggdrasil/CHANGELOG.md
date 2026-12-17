@@ -2,6 +2,11 @@
 
 What changed in Yggdrasil, newest first. Each version is tagged in git as `yggdrasil-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
+## Unreleased
+
+- **Import from CherryTree.** In **Your data…**, **Import CherryTree…** takes a `.ctb` or `.ctd` document, or drop one on the outline. Everything lands under one new bullet, replacing nothing, and one undo takes it out again. Each node becomes a bullet with the lines of its page inside it, lists nested, followed by its subnodes. Bold, italic, strikethrough and monospace text, links (also between nodes), checked boxes, tags and bookmarks come along; code boxes and tables go into a bullet's note. Images and attached files are uploaded and appear where they were; until then their names stand there. Colours, underlining and text sizes are left out, as Yggdrasil has none. A password-protected document (`.ctz`, `.ctx`) has to be saved without a password in CherryTree first.
+- **Export to CherryTree.** **Export…**, in Your data or a bullet's menu, has a fourth format: a `.ctd` document with its images and files inside, which CherryTree opens and can save as `.ctb`. Bullets with others inside become nodes, and those with none become lines on their node's page.
+
 ## 0.0.13 — 2026-12-16
 
 - **Sharing is back.** A bullet's menu → **Share…** shares it, with everything under it, with other people, each **Read only** or **Read & write**. Type their exact username or email address: Yggdrasil can't list who has an account, so a part of a name finds nobody. It shows up in their sidebar under **Shared with me** right away, with nothing to accept. If their plan doesn't include Yggdrasil yet, the dialog says so, and they see it once it does. Shared bullets show who shares them by name, and the ✕ next to one in **Shared with me** takes it off your list.
