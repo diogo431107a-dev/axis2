@@ -1,6 +1,6 @@
 # Janus
 
-A password manager in the style of KeePass: a tree of groups, entries with a username, password, URL and notes, a recycle bin, and TOTP codes for two-factor sign-in. Each signed-in user has one vault. Janus has no login of its own: it uses the sessions of [Heimdall](../heimdall/README.md), and whoever is signed in there sees their own vault and nobody else's. It is in the **Tier 1** plan: Heimdall lets in only users on Tier 1 or above.
+A password manager in the style of KeePass: a tree of groups, entries with a username, password, URL, notes and attached files such as SSH keys, a recycle bin, and TOTP codes for two-factor sign-in. Each signed-in user has one vault. Janus has no login of its own: it uses the sessions of [Heimdall](../heimdall/README.md), and whoever is signed in there sees their own vault and nobody else's. It is in the **Tier 1** plan: Heimdall lets in only users on Tier 1 or above.
 
 | Layer    | Technology                                                                   |
 | -------- | ---------------------------------------------------------------------------- |
@@ -20,6 +20,8 @@ server/
   seal.ts            encrypts and decrypts what is stored
   db.ts              SQLite schema and migrations (PRAGMA user_version)
   vault.ts           the only place vaults are read and written
+  attachments.ts     files attached to entries, and their limits
+  sshkey.ts          recognises SSH keys: type, fingerprint, public key
 web/
   vault/             groups, the entry list, an entry, the editor, Your data
   totp/              codes on screen, the TOTP setup dialog, reading QR codes
@@ -31,7 +33,7 @@ deploy/
 
 ## How it works
 
-**Encryption.** Everything people type (titles, usernames, passwords, URLs, notes, group names and TOTP secrets) is stored encrypted with AES-256-GCM under one key. Only ids, owners, links between rows and times are plain. Each value is bound to its user and row, so a value copied to another row, or another user's row, can't be opened there. The key is kept outside the database: on a server, systemd hands `/etc/axis2/janus.key` to the service as a credential that only the service can read.
+**Encryption.** Everything people type (titles, usernames, passwords, URLs, notes, group names and TOTP secrets) and every attached file, name and contents, is stored encrypted with AES-256-GCM under one key. Only ids, owners, links between rows and times are plain, and the size of an attachment can be seen. Each value is bound to its user and row, so a value copied to another row, or another user's row, can't be opened there. The key is kept outside the database: on a server, systemd hands `/etc/axis2/janus.key` to the service as a credential that only the service can read.
 
 **What that protects, and what it doesn't.** A copy of `janus.db` alone, such as a stolen backup, reveals nothing. But the server holds the key, so it can read every vault:
 
@@ -39,7 +41,7 @@ deploy/
 - Anyone who has a Heimdall session (or a Heimdall password) can open that user's vault. There is no separate master password.
 - **Losing the key loses every vault.** Back it up once, apart from the server (see below).
 
-**The page never holds more than it needs.** The vault list has no passwords, notes or TOTP secrets. An entry's password and notes are fetched when it is opened. TOTP codes are made on the server, so after setup a secret only leaves it when you ask for the setup link explicitly ("Show setup link", to move a TOTP to another app). The page stops asking for codes while its tab is hidden, so a forgotten tab doesn't keep the Heimdall session alive.
+**The page never holds more than it needs.** The vault list has no passwords, notes, TOTP secrets or attachments. An entry's password and notes are fetched when it is opened, an attachment's contents only when you download or copy it. TOTP codes are made on the server, so after setup a secret only leaves it when you ask for the setup link explicitly ("Show setup link", to move a TOTP to another app). The page stops asking for codes while its tab is hidden, so a forgotten tab doesn't keep the Heimdall session alive.
 
 **Saving.** Each entry has a revision number. If an entry changed in another tab or on another device after you started editing it, saving says so. You can then save your changes over it (only the fields you changed replace the others) or discard yours.
 
@@ -58,9 +60,23 @@ deploy/
 
 The dialog shows the current code before you save, so you can check it against the site. SHA-1, SHA-256 and SHA-512, 6 to 8 digits and any period are supported. HOTP (counter-based) codes, Steam codes and Google Authenticator's export QR codes are not.
 
+**Attachments.** "Attach files…" in an entry's editor takes any file, and "Paste a key" keeps pasted text as a file (with the line ending at the end that `ssh` needs). They are saved, and removed for good, when the entry is. Files come back byte for byte, always as a download. The limits are 1 MB a file, 20 files and 5 MB an entry, and 20 MB a user, recycle bin included (`LIMITS` in `shared/protocol.ts`; they are set so that an entry fits in one request and a vault in one import).
+
+**SSH keys** among the attachments are recognised: the entry shows the key's type, its fingerprint (as `ssh-keygen -l` does) and whether it has a passphrase, and copies its public key or, for text formats, the private key.
+
+| Format                                          | Without a passphrase | With a passphrase    |
+| ----------------------------------------------- | -------------------- | -------------------- |
+| OpenSSH (`-----BEGIN OPENSSH PRIVATE KEY-----`) | everything           | everything           |
+| PuTTY `.ppk`, versions 2 and 3                  | everything           | everything           |
+| PEM (PKCS#1, PKCS#8, SEC1)                      | everything           | only that it has one |
+| DER, the same in binary                         | everything           | kept as a plain file |
+| `.p12`/`.pfx`, certificates, anything else      | kept as a plain file | kept as a plain file |
+
+The passphrase goes in the entry's password. After downloading a private key, `chmod 600` it, or `ssh` refuses to use it. Don't keep the **only** copy of the key that gets you into this server in Janus: you would need it just when Janus is down.
+
 **Generator.** Random passwords (8–64 characters from a–z, A–Z, 0–9 and symbols, optionally without look-alike characters) or passphrases of 3–20 words from the [EFF's long word list](https://www.eff.org/dice) (CC BY 3.0 US, Electronic Frontier Foundation), with the number of bits of randomness shown. It is in the sidebar, and in the editor next to the password.
 
-**Copying** a password, a code or a setup link clears it from the clipboard again after 90 seconds if Janus has the focus then, or else when you come back to Janus. Copying a username or URL doesn't.
+**Copying** a password, a code or a setup link clears it from the clipboard again after 90 seconds if Janus has the focus then, or else when you come back to Janus. So does copying a private key. Copying a username, a URL or a public key doesn't.
 
 | Keys                      | Action                                           |
 | ------------------------- | ------------------------------------------------ |
@@ -77,10 +93,10 @@ The dialog shows the current code before you save, so you can check it against t
 
 KeePass uses Ctrl+N, Ctrl+E and Ctrl+T, but browsers keep those for their own windows and tabs, so Janus uses N, E and T.
 
-**Your data…** (sidebar) is the one place to get the vault in and out. **The files are not encrypted:** they hold every password and TOTP secret in plain text, so the dialog asks you to confirm before downloading.
+**Your data…** (sidebar) is the one place to get the vault in and out. **The files are not encrypted:** they hold every password, TOTP secret and attached key in plain text, so the dialog asks you to confirm before downloading.
 
-- **Everything, as JSON** downloads the whole vault, recycle bin excluded, as `{ "format": "janus", "version": 2, "exportedAt", "entries": [ … ], "groups": [ … ] }`, described by [`@axis2/data-exchange`](../packages/data-exchange/README.md). `entries` are those at the top level; each group has its `id`, `name`, `entries` and nested `groups`; an entry has its `id`, `title`, `username`, `password`, `url`, `notes` and `totp` (an `otpauth://` link, a bare Base32 secret, or null). Importing such a file makes the vault exactly what it says: groups and entries with one of your ids are overwritten (an entry moves to the group it is in), those without an `id` are added, entries it leaves out go to the recycle bin (one there whose id is in the file comes back), and groups it leaves out are deleted.
-- **KeePassXC CSV** downloads the vault as KeePassXC writes its CSV (`Group`, `Title`, `Username`, `Password`, `URL`, `Notes`, `TOTP`, `Icon`, `Last Modified`, `Created`; groups as `Root/Work/Servers`), and imports one: KeePassXC's root group is dropped and its recycle bin skipped. A CSV import only adds: groups are matched by their path of names and made when missing, and an entry identical to one already in its group is skipped, so the same file twice adds nothing.
+- **Everything, as JSON** downloads the whole vault, recycle bin excluded, as `{ "format": "janus", "version": 2, "exportedAt", "entries": [ … ], "groups": [ … ] }`, described by [`@axis2/data-exchange`](../packages/data-exchange/README.md). `entries` are those at the top level; each group has its `id`, `name`, `entries` and nested `groups`; an entry has its `id`, `title`, `username`, `password`, `url`, `notes`, `totp` (an `otpauth://` link, a bare Base32 secret, or null) and `attachments`, each with its `id`, `name`, `size` and contents (`data`, in base64). Importing such a file makes the vault exactly what it says: groups and entries with one of your ids are overwritten (an entry moves to the group it is in), those without an `id` are added, entries it leaves out go to the recycle bin (one there whose id is in the file comes back), and groups it leaves out are deleted. Attachments follow the same rule, and one left out of its entry's list is deleted for good; but an entry with no `attachments` at all keeps those it has, and so does an attachment with no `data` keep its contents. The other modules offer attachments as a separate zip instead; Janus doesn't, because the server would keep your private keys unencrypted on its disk for as long as it keeps the zip.
+- **KeePassXC CSV** downloads the vault as KeePassXC writes its CSV (`Group`, `Title`, `Username`, `Password`, `URL`, `Notes`, `TOTP`, `Icon`, `Last Modified`, `Created`; groups as `Root/Work/Servers`), and imports one: KeePassXC's root group is dropped and its recycle bin skipped. A CSV import only adds: groups are matched by their path of names and made when missing, and an entry identical to one already in its group is skipped, so the same file twice adds nothing. A CSV can't hold attachments: the download leaves them out.
 
 ## Local development
 
@@ -98,27 +114,28 @@ On first run Janus makes `data/janus.key` and `data/janus.db`. Both are ignored 
 
 Every endpoint but `/healthz` requires a Heimdall session on Tier 1 or above (`401 { error, loginUrl }` without one). Writes must be `application/json` and come from Janus's own origin (`403` otherwise). Responses are never cached. Errors are `{ error, code? }`.
 
-| Method | Path                      | Description                                                                                                    |
-| ------ | ------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| GET    | /api/me                   | The signed-in user: `{ id, username, name, tier, tierLabel, accountUrl }`                                      |
-| GET    | /api/vault                | `{ groups, entries }`: every group, and every entry without its password, notes or TOTP (recycle bin included) |
-| POST   | /api/groups               | `{ name, parentId }` → the new group                                                                           |
-| PATCH  | /api/groups/:id           | `{ name?, parentId? }`: rename or move (never inside itself)                                                   |
-| DELETE | /api/groups/:id           | Delete an empty group (`409 not-empty` otherwise)                                                              |
-| POST   | /api/entries              | `{ groupId, title, username, password, url, notes, totp? }` → the new entry                                    |
-| GET    | /api/entries/:id          | The whole entry: password, notes, and the TOTP's settings (not its secret)                                     |
-| PATCH  | /api/entries/:id          | The fields that change, with `rev` (`409 conflict` if the entry changed since); `totp: null` removes the TOTP  |
-| DELETE | /api/entries/:id          | Move to the recycle bin; with `?purge=1`, delete from the bin for good                                         |
-| POST   | /api/entries/:id/restore  | Take out of the recycle bin                                                                                    |
-| GET    | /api/entries/:id/totp     | `{ code, period, remaining }`: the current code                                                                |
-| GET    | /api/entries/:id/totp/uri | `{ uri }`: the TOTP as an `otpauth://` link, secret included                                                   |
-| GET    | /api/data                 | Your data: the vault as one JSON file (plain text)                                                             |
-| PUT    | /api/data                 | Replace the vault with such a file (`?preview=1`: only count)                                                  |
-| GET    | /api/data.csv             | The vault as KeePassXC's CSV (plain text)                                                                      |
-| POST   | /api/data.csv             | `{ csv }`: add a KeePassXC CSV's entries (`?preview=1`: only count)                                            |
-| GET    | /healthz                  | `ok` while the service runs (not served through Caddy)                                                         |
+| Method | Path                                 | Description                                                                                                                 |
+| ------ | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| GET    | /api/me                              | The signed-in user: `{ id, username, name, tier, tierLabel, accountUrl }`                                                   |
+| GET    | /api/vault                           | `{ groups, entries }`: every group, and every entry without its password, notes, TOTP or attachments (recycle bin included) |
+| POST   | /api/groups                          | `{ name, parentId }` → the new group                                                                                        |
+| PATCH  | /api/groups/:id                      | `{ name?, parentId? }`: rename or move (never inside itself)                                                                |
+| DELETE | /api/groups/:id                      | Delete an empty group (`409 not-empty` otherwise)                                                                           |
+| POST   | /api/entries                         | `{ groupId, title, username, password, url, notes, totp?, attachments? }` → the new entry                                   |
+| GET    | /api/entries/:id                     | The whole entry: password, notes, the TOTP's settings (not its secret), and its files without their contents                |
+| PATCH  | /api/entries/:id                     | The fields that change, with `rev` (`409 conflict` if the entry changed since); `totp: null` removes the TOTP               |
+| DELETE | /api/entries/:id                     | Move to the recycle bin; with `?purge=1`, delete from the bin for good                                                      |
+| POST   | /api/entries/:id/restore             | Take out of the recycle bin                                                                                                 |
+| GET    | /api/entries/:id/totp                | `{ code, period, remaining }`: the current code                                                                             |
+| GET    | /api/entries/:id/totp/uri            | `{ uri }`: the TOTP as an `otpauth://` link, secret included                                                                |
+| GET    | /api/entries/:id/attachments/:fileId | An attached file, as a download                                                                                             |
+| GET    | /api/data                            | Your data: the vault as one JSON file (plain text)                                                                          |
+| PUT    | /api/data                            | Replace the vault with such a file (`?preview=1`: only count)                                                               |
+| GET    | /api/data.csv                        | The vault as KeePassXC's CSV (plain text)                                                                                   |
+| POST   | /api/data.csv                        | `{ csv }`: add a KeePassXC CSV's entries (`?preview=1`: only count)                                                         |
+| GET    | /healthz                             | `ok` while the service runs (not served through Caddy)                                                                      |
 
-`totp` in a request is an `otpauth://totp/…` link or a bare base32 secret. The page sends `X-Janus-User: <user id>` with every request; the API answers `409 other-user` if someone else is signed in. The types are in [`shared/protocol.ts`](shared/protocol.ts).
+`totp` in a request is an `otpauth://totp/…` link or a bare base32 secret. `attachments` is `{ add?: [{ name, data }], remove?: [id] }`, with `data` in base64; the changes are made together with the entry's others. The page sends `X-Janus-User: <user id>` with every request; the API answers `409 other-user` if someone else is signed in. The types are in [`shared/protocol.ts`](shared/protocol.ts).
 
 ## Installing and data
 

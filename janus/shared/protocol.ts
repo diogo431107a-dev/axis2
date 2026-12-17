@@ -16,6 +16,14 @@ export const LIMITS = {
   totpInputChars: 2000,
   /** entries in one import (Your data's JSON or a KeePassXC CSV) */
   importEntries: 20_000,
+  fileNameChars: 255,
+  /** one attachment */
+  fileBytes: 1024 ** 2,
+  /** attachments of one entry: all of them, as base64, fit in one request */
+  entryFiles: 20,
+  entryFileBytes: 5 * 1024 ** 2,
+  /** all of a user's attachments, recycle bin included: they fit in one import of Your data */
+  userFileBytes: 20 * 1024 ** 2,
 } as const;
 
 /** How long a deleted entry stays in the recycle bin. */
@@ -48,6 +56,8 @@ export interface EntrySummary {
   username: string;
   url: string;
   hasTotp: boolean;
+  /** how many files are attached */
+  attachments: number;
   /** goes up by one with every change; PATCH sends it back to detect edits made elsewhere */
   rev: number;
   createdAt: string;
@@ -65,11 +75,46 @@ export interface TotpInfo {
   period: number;
 }
 
+/** What Janus can tell about an attachment that is an SSH key. */
+export interface SshKeyInfo {
+  kind: "private" | "public";
+  /** "ED25519", "RSA 3072", "ECDSA 256"; null if it can't be read without the passphrase */
+  type: string | null;
+  /** "SHA256:…", as ssh-keygen -l shows it; null if the public key can't be read */
+  fingerprint: string | null;
+  /** the line for authorized_keys; null if it can't be read */
+  publicKey: string | null;
+  /** a private key with a passphrase */
+  encrypted: boolean;
+  /** the file is text, so it can be copied and pasted (DER is not) */
+  text: boolean;
+}
+
+/** An attached file, without its contents. */
+export interface EntryFile {
+  id: string;
+  name: string;
+  /** in bytes */
+  size: number;
+  createdAt: string;
+  /** null if it isn't an SSH key */
+  ssh: SshKeyInfo | null;
+}
+
+/** Changes to an entry's attachments, made when the entry is saved. */
+export interface AttachmentChanges {
+  /** `data`: the file's bytes in base64 */
+  add?: { name: string; data: string }[];
+  /** ids; one that is already gone is ignored */
+  remove?: string[];
+}
+
 /** A whole entry, as GET /api/entries/:id, POST and PATCH answer. */
 export interface Entry extends EntrySummary {
   password: string;
   notes: string;
   totp: TotpInfo | null;
+  files: EntryFile[];
 }
 
 /** GET /api/vault */
@@ -93,6 +138,7 @@ export interface EntryCreate extends Partial<EntryFields> {
   groupId: string | null;
   /** an otpauth:// link or a bare base32 secret */
   totp?: string | null;
+  attachments?: AttachmentChanges;
 }
 
 /** PATCH /api/entries/:id: only the fields that are present change. */
@@ -100,6 +146,7 @@ export interface EntryPatch extends Partial<EntryFields> {
   groupId?: string | null;
   /** an otpauth:// link or a bare secret sets the TOTP; null removes it */
   totp?: string | null;
+  attachments?: AttachmentChanges;
   /** the rev the page edited; 409 { code: "conflict" } if the entry changed since */
   rev?: number;
 }

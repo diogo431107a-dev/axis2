@@ -7,13 +7,16 @@ import { TotpSetup } from "../totp/TotpSetup.tsx";
 import { Dialog } from "../ui/Dialog.tsx";
 import { iconButton, label, primaryButton, secondaryButton, textInput } from "../ui/buttons.ts";
 import { compareText, groupPaths } from "../util.ts";
-import { isDirty, type Draft } from "./draft.ts";
+import { AttachmentsField } from "./AttachmentsField.tsx";
+import { isDirty, type Draft, type NewFile } from "./draft.ts";
 
 interface EntryEditorProps {
   draft: Draft;
   groups: Group[];
   saving: boolean;
   onChange: (draft: Draft) => void;
+  /** adds files to the draft as it is when they have been read */
+  onAddFiles: (files: NewFile[]) => void;
   onSave: () => void;
   onCancel: () => void;
   /** after a conflict: save the fields changed here over the newer version */
@@ -246,6 +249,8 @@ export function EntryEditor({ draft, groups, saving, onChange, onSave, onCancel,
           className={`${textInput} resize-y`}
         />
       </div>
+
+      <AttachmentsField draft={draft} onChange={onChange} onAdd={props.onAddFiles} />
 
       {dialog === "generator" && (
         <Dialog title="Generate a password" onClose={() => setDialog(null)}>

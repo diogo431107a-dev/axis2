@@ -1,9 +1,12 @@
 import { randomBytes } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
-import type { EntrySummary } from "../shared/protocol.ts";
+import { LIMITS, type Entry, type EntrySummary } from "../shared/protocol.ts";
 import { KEEPASS_COLUMNS, parseCsv, readKeepassCsv, toKeepassCsv } from "./csv.ts";
-import { createDataExchange } from "./data.ts";
+import { createDataExchange, type JanusFile } from "./data.ts";
 import { openDatabase } from "./db.ts";
 import { parseKey } from "./keys.ts";
 import { OpenError, createSealer } from "./seal.ts";
@@ -45,6 +48,12 @@ describe("seal", () => {
   });
   it("hides the plain text", () => {
     expect(Buffer.from(sealer.seal("hunter2-hunter2", "ctx")).includes("hunter2")).toBe(false);
+  });
+  it("round-trips bytes exactly, empty ones too", () => {
+    for (const bytes of [randomBytes(1000), Buffer.alloc(0)]) {
+      expect(sealer.openBytes(sealer.sealBytes(bytes, "ctx"), "ctx").equals(bytes)).toBe(true);
+    }
+    expect(() => sealer.openBytes(sealer.sealBytes(randomBytes(9), "ctx"), "other")).toThrow(OpenError);
   });
   it("uses a new IV every time", () => {
     expect(Buffer.from(sealer.seal("x", "ctx"))).not.toEqual(Buffer.from(sealer.seal("x", "ctx")));
@@ -217,6 +226,239 @@ describe("vault", () => {
     });
   });
 
+  describe("attachments", () => {
+    /** Every byte value: nothing on the way may treat a file as text. */
+    const BINARY = Buffer.from(Array.from({ length: 512 }, (_, i) => i % 256));
+    const b64 = (bytes: Buffer) => bytes.toString("base64");
+    const file = (name: string, bytes: Buffer = BINARY) => ({ name, data: b64(bytes) });
+    const rows = () => (db.prepare("SELECT count(*) AS n FROM attachments").get() as { n: number }).n;
+    const names = (e: Entry) => e.files.map((f) => f.name);
+
+    it("keeps a file byte for byte, and lists it without its contents", () => {
+      const e = newEntry("alice", { attachments: { add: [file("id.der"), file("empty", Buffer.alloc(0))] } });
+      expect(e.files).toMatchObject([
+        { name: "id.der", size: 512, ssh: null },
+        { name: "empty", size: 0, ssh: null },
+      ]);
+      expect(JSON.stringify(e)).not.toContain(b64(BINARY));
+      const got = vault.attachment("alice", e.id, e.files[0]!.id);
+      expect(got.name).toBe("id.der");
+      expect(got.bytes.equals(BINARY)).toBe(true);
+      expect(vault.load("alice").entries[0]!.attachments).toBe(2);
+      expect(newEntry("alice").attachments).toBe(0);
+    });
+
+    it("recognises an SSH key", () => {
+      const blob = Buffer.concat([
+        Buffer.from([0, 0, 0, 11]),
+        Buffer.from("ssh-ed25519"),
+        Buffer.from([0, 0, 0, 32]),
+        randomBytes(32),
+      ]);
+      const line = `ssh-ed25519 ${b64(blob)} me`;
+      const e = newEntry("alice", { attachments: { add: [file("id.pub", Buffer.from(`${line}\n`))] } });
+      expect(e.files[0]!.ssh).toMatchObject({ kind: "public", type: "ED25519", publicKey: line });
+    });
+
+    it("stores neither names nor contents in plain text", () => {
+      newEntry("alice", { attachments: { add: [file("secret-name", Buffer.from("secret-contents"))] } });
+      const row = db.prepare("SELECT meta, data FROM attachments").get() as Record<string, Uint8Array>;
+      for (const blob of Object.values(row)) expect(Buffer.from(blob).includes("secret")).toBe(false);
+    });
+
+    it("adds and removes with the entry's other changes, and keeps the rest", () => {
+      const e = newEntry("alice", { attachments: { add: [file("a"), file("b")] } });
+      const changes = { attachments: { add: [file("c")], remove: [e.files[0]!.id, "gone-already"] } };
+      const after = vault.updateEntry("alice", e.id, { rev: e.rev, title: "New", ...changes });
+      expect(after).toMatchObject({ title: "New", attachments: 2, rev: e.rev + 1 });
+      expect(names(after)).toEqual(["b", "c"]);
+      expect(refusal(() => vault.updateEntry("alice", e.id, { rev: e.rev, ...changes })).code).toBe("conflict");
+      expect(names(vault.updateEntry("alice", e.id, { title: "Again" }))).toEqual(["b", "c"]);
+      expect(rows()).toBe(2);
+    });
+
+    it("is another user's to neither see, remove nor add to", () => {
+      const e = newEntry("alice", { attachments: { add: [file("a")] } });
+      const id = e.files[0]!.id;
+      const mine = newEntry("bob");
+      expect(refusal(() => vault.attachment("bob", e.id, id)).status).toBe(404);
+      expect(refusal(() => vault.attachment("bob", mine.id, id)).status).toBe(404);
+      expect(refusal(() => vault.updateEntry("bob", e.id, { attachments: { remove: [id] } })).status).toBe(404);
+      vault.updateEntry("bob", mine.id, { attachments: { remove: [id] } });
+      expect(vault.attachment("alice", e.id, id).bytes.equals(BINARY)).toBe(true);
+    });
+
+    it("refuses bad names and contents, changing nothing", () => {
+      const e = newEntry("alice");
+      const add = (f: unknown) => () => vault.updateEntry("alice", e.id, { title: "x", attachments: { add: [f] } });
+      for (const name of ["", "  ", "a/b", "a\\b", "a\nb", "\ud800", "x".repeat(256), 5, undefined]) {
+        expect(refusal(add({ name, data: "" })).code).toBe("invalid");
+      }
+      for (const data of ["AAA", "AA==x", "A A=", "AB==", "_-8=", 5, undefined]) {
+        expect(refusal(add({ name: "a", data })).code).toBe("invalid");
+      }
+      for (const attachments of [[], null, { add: {} }, { add: [1] }, { remove: "x" }, { remove: [1] }]) {
+        expect(refusal(() => vault.updateEntry("alice", e.id, { attachments })).code).toBe("invalid");
+      }
+      expect(vault.getEntry("alice", e.id)).toMatchObject({ title: "Mail", rev: 1, attachments: 0 });
+    });
+
+    it("holds to the limits, changing nothing over them", () => {
+      const big = file("big", Buffer.alloc(LIMITS.fileBytes, 7));
+      const e = newEntry("alice");
+      const add = (add: unknown[]) => () => vault.updateEntry("alice", e.id, { title: "x", attachments: { add } });
+      expect(refusal(add([file("huge", Buffer.alloc(LIMITS.fileBytes + 1))])).message).toMatch(/bigger than 1 MB/);
+      expect(refusal(add(Array(6).fill(big))).message).toMatch(/5 MB together/);
+      expect(refusal(add(Array(21).fill(file("s")))).message).toMatch(/at most 20 attachments/);
+      expect(vault.getEntry("alice", e.id)).toMatchObject({ title: "Mail", rev: 1, attachments: 0 });
+
+      const full = [1, 2, 3, 4].map(() => newEntry("alice", { attachments: { add: Array(5).fill(big) } }));
+      vault.deleteEntry("alice", full[0]!.id); // the recycle bin counts
+      expect(refusal(add([file("s")])).message).toMatch(/20 MB in all/);
+      newEntry("bob", { attachments: { add: [big] } });
+      vault.purgeEntry("alice", full[0]!.id);
+      expect(add([file("s")])().attachments).toBe(1);
+    });
+
+    it("goes to the bin and back with its entry, and is gone once that is", () => {
+      const e = newEntry("alice", { attachments: { add: [file("a")] } });
+      expect(vault.deleteEntry("alice", e.id).attachments).toBe(1);
+      expect(vault.restoreEntry("alice", e.id).attachments).toBe(1);
+      vault.deleteEntry("alice", e.id);
+      vault.purgeEntry("alice", e.id);
+      expect(rows()).toBe(0);
+
+      const old = newEntry("alice", { attachments: { add: [file("a")] } });
+      vault.deleteEntry("alice", old.id);
+      vault.purge(Date.now() + 31 * 24 * 60 * 60_000);
+      expect(rows()).toBe(0);
+
+      newEntry("bob", { attachments: { add: [file("b")] } });
+      newEntry("alice", { attachments: { add: [file("a")] } });
+      vault.forgetOwners(["bob"], 1);
+      expect(db.prepare("SELECT owner FROM attachments").all()).toEqual([{ owner: "alice" }]);
+    });
+
+    it("comes to a database from before attachments, keeping its entries", () => {
+      const path = join(mkdtempSync(join(tmpdir(), "janus-")), "janus.db");
+      try {
+        let old = openDatabase(path);
+        const e = createVault(old, createSealer(key)).createEntry("alice", { groupId: null, title: "Old" });
+        old.exec("DROP TABLE attachments; PRAGMA user_version = 1");
+        old.close();
+        old = openDatabase(path);
+        const again = createVault(old, createSealer(key));
+        expect(again.getEntry("alice", e.id)).toMatchObject({ title: "Old", attachments: 0, files: [] });
+        again.updateEntry("alice", e.id, { attachments: { add: [file("a")] } });
+        expect(again.load("alice").entries[0]!.attachments).toBe(1);
+        old.close();
+      } finally {
+        rmSync(dirname(path), { recursive: true });
+      }
+    });
+
+    describe("in your data", () => {
+      let data: ReturnType<typeof createDataExchange>;
+      beforeEach(() => {
+        data = createDataExchange(db, createSealer(key));
+      });
+      const exported = () => structuredClone(data.exportData("alice"));
+      const apply = (f: unknown, preview = false) =>
+        data.importData("alice", f, preview).summary.attachments as unknown;
+      const counts = (added: number, changed: number, deleted: number, unchanged: number) => ({
+        added,
+        changed,
+        deleted,
+        unchanged,
+      });
+      const entry = (f: JanusFile, title: string) => f.entries.find((e) => e.title === title)!;
+
+      it("exports contents, and the same file changes nothing", () => {
+        const e = newEntry("alice", { attachments: { add: [file("a")] } });
+        const f = exported();
+        expect(f.entries[0]!.attachments).toEqual([{ id: e.files[0]!.id, name: "a", size: 512, data: b64(BINARY) }]);
+        expect(apply(f)).toEqual(counts(0, 0, 0, 1));
+        expect(vault.getEntry("alice", e.id).rev).toBe(e.rev);
+        expect(data.exportData("alice", { attachments: false }).entries[0]!.attachments).toEqual([]);
+      });
+
+      it("keeps the attachments of an entry that doesn't list any; an empty list deletes them", () => {
+        const e = newEntry("alice", { attachments: { add: [file("a")] } });
+        const f = exported();
+        delete (f.entries[0] as Partial<JanusFile["entries"][0]>).attachments;
+        f.entries[0]!.title = "Renamed";
+        expect(apply(f)).toEqual(counts(0, 0, 0, 0));
+        expect(vault.getEntry("alice", e.id)).toMatchObject({ title: "Renamed", attachments: 1 });
+        f.entries[0]!.attachments = [];
+        expect(apply(f, true)).toEqual(counts(0, 0, 1, 0));
+        expect(vault.getEntry("alice", e.id).attachments).toBe(1);
+        apply(f);
+        expect(vault.getEntry("alice", e.id)).toMatchObject({ attachments: 0, rev: e.rev + 2 });
+      });
+
+      it("renames, replaces, moves, adds and deletes; a preview does none of it", () => {
+        const one = newEntry("alice", {
+          title: "one",
+          attachments: { add: ["rename", "replace", "move", "delete", "same"].map((n) => file(n)) },
+        });
+        const two = newEntry("alice", { title: "two" });
+        const f = exported();
+        const files = entry(f, "one").attachments;
+        files[0] = { id: files[0]!.id, name: "renamed" } as never; // no data: as it is
+        files[1]!.data = b64(Buffer.from("other"));
+        entry(f, "two").attachments = [files[2]!, { name: "new", data: b64(Buffer.from("new")) } as never];
+        entry(f, "one").attachments = [files[0]!, files[1]!, files[4]!];
+        f.entries.push({ title: "three", attachments: [{ name: "key", data: "AAAA" }] } as never);
+
+        const expected = counts(2, 3, 1, 1);
+        expect(apply(f, true)).toEqual(expected);
+        expect(names(vault.getEntry("alice", one.id))).toHaveLength(5);
+        expect(apply(f)).toEqual(expected);
+
+        const after = vault.getEntry("alice", one.id);
+        expect(names(after)).toEqual(["renamed", "replace", "same"]);
+        expect(after.rev).toBe(one.rev + 1);
+        const contents = after.files.map((x) => vault.attachment("alice", one.id, x.id).bytes);
+        expect(contents[0]!.equals(BINARY)).toBe(true);
+        expect(contents[1]!.toString()).toBe("other");
+        const other = vault.getEntry("alice", two.id);
+        expect(names(other)).toEqual(["move", "new"]);
+        expect(other.rev).toBe(two.rev + 1);
+        const three = vault.load("alice").entries.find((e) => e.title === "three")!;
+        expect(three).toMatchObject({ attachments: 1, rev: 1 });
+      });
+
+      it("brings an entry back from the bin with its attachments, deleted ones too", () => {
+        const e = newEntry("alice", { attachments: { add: [file("a"), file("b")] } });
+        const f = exported();
+        vault.updateEntry("alice", e.id, { attachments: { remove: [e.files[0]!.id] } });
+        vault.deleteEntry("alice", e.id);
+        expect(apply(f)).toEqual(counts(1, 0, 0, 1));
+        expect(names(vault.getEntry("alice", e.id)).sort()).toEqual(["a", "b"]);
+        // Left out of the file, the entry goes to the bin with its attachments.
+        expect(apply({ ...f, entries: [] })).toEqual(counts(0, 0, 0, 0));
+        expect(vault.load("alice").entries[0]).toMatchObject({ attachments: 2, deletedAt: expect.any(String) });
+      });
+
+      it("refuses a new attachment without contents, bad ones, someone else's id, and too many", () => {
+        newEntry("alice", { attachments: { add: [file("a")] } });
+        const theirs = newEntry("bob", { attachments: { add: [file("b")] } }).files[0]!.id;
+        const refused = (attachments: unknown) => {
+          const f = exported();
+          f.entries[0]!.attachments = attachments as never;
+          return expect(() => apply(f));
+        };
+        refused([{ name: "x" }]).toThrow(/^entries\[0\]\.attachments\[0\]\.data: is missing/);
+        refused([{ name: "x", data: "A" }]).toThrow(/^entries\[0\]\.attachments\[0\]\.data: .*base64/);
+        refused([{ name: "", data: "" }]).toThrow(/^entries\[0\]\.attachments\[0\]\.name: /);
+        refused([{ id: theirs, name: "x", data: "" }]).toThrow(/belongs to someone else/);
+        refused({}).toThrow(/^entries\[0\]\.attachments: must be a list/);
+        refused(Array(21).fill({ name: "x", data: "" })).toThrow(/at most 20 attachments/);
+        expect(vault.load("alice").entries[0]!.attachments).toBe(1);
+      });
+    });
+  });
+
   describe("forgetOwners", () => {
     it("deletes the whole vault of users deleted from Heimdall, and nobody else's", () => {
       const top = vault.createGroup("bob", { name: "Top", parentId: null });
@@ -300,6 +542,7 @@ describe("vault", () => {
       expect(apply(file)).toEqual({
         groups: { added: 0, changed: 0, deleted: 0, unchanged: 3 },
         entries: { added: 0, changed: 0, deleted: 0, unchanged: 2 },
+        attachments: { added: 0, changed: 0, deleted: 0, unchanged: 0 },
       });
     });
 
@@ -318,6 +561,7 @@ describe("vault", () => {
       expect(apply(file, "alice", true)).toEqual({
         groups: { added: 1, changed: 0, deleted: 2, unchanged: 1 },
         entries: { added: 2, changed: 1, deleted: 1, unchanged: 0 },
+        attachments: { added: 0, changed: 0, deleted: 0, unchanged: 0 },
       });
       expect(titles()).toEqual(["db", "top"]);
 

@@ -9,6 +9,11 @@ export const secondaryButton =
   "inline-flex items-center justify-center gap-2 border border-gray-200 bg-white text-gray-700 text-sm px-3 py-2 " +
   "rounded-lg hover:bg-gray-50 hover:border-gray-300 transition-colors disabled:text-gray-300 disabled:cursor-not-allowed";
 
+/** A secondary button for use inside a row. */
+export const smallButton =
+  "inline-flex items-center justify-center gap-1.5 border border-gray-200 bg-white text-gray-700 text-xs px-2 py-1 " +
+  "rounded-md hover:bg-gray-50 hover:border-gray-300 transition-colors";
+
 export const dangerButton =
   "inline-flex items-center justify-center gap-2 border border-red-200 bg-white text-red-700 text-sm px-3 py-2 " +
   "rounded-lg hover:bg-red-50 hover:border-red-300 transition-colors";

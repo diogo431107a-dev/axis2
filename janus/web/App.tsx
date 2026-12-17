@@ -32,7 +32,7 @@ interface Notice {
 }
 
 /** What the list keeps of an entry it just saved. */
-function summaryOf({ password: _p, notes: _n, totp, ...summary }: Entry): EntrySummary {
+function summaryOf({ password: _p, notes: _n, files: _f, totp, ...summary }: Entry): EntrySummary {
   return { ...summary, hasTotp: totp !== null };
 }
 
@@ -42,7 +42,7 @@ function upsert(entries: EntrySummary[], summary: EntrySummary): EntrySummary[] 
     : [...entries, summary];
 }
 
-const SECRET_KINDS: ReadonlySet<CopyKind> = new Set(["password", "code", "setup link"]);
+const SECRET_KINDS: ReadonlySet<CopyKind> = new Set(["password", "code", "setup link", "private key"]);
 
 export default function App() {
   const [me, setMe] = useState<Me | null>(null);
@@ -493,6 +493,10 @@ export default function App() {
               groups={vault.groups}
               saving={saving}
               onChange={setDraft}
+              // Reading a file takes a moment: what was typed meanwhile stays.
+              onAddFiles={(files) =>
+                setDraft((d) => (d && d.id === draft.id ? { ...d, addFiles: [...d.addFiles, ...files] } : d))
+              }
               onSave={() => save()}
               onCancel={leaveDraft}
               onSaveOver={saveOver}
