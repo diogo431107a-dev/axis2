@@ -25,7 +25,7 @@
 2. An item whose `id` is one of the user's own overwrites it. An item without an `id` is added. An `id` that nobody uses is added with that id, so an older export can bring deleted items back. An `id` of someone else's item is refused.
 3. Every item of the user's that the file leaves out is deleted, or moved to the recycle bin in modules that have one.
 4. What the module works out itself is worked out again, and open pages reload.
-5. Attachments are listed in the file by `id`, `name`, `type` and `size`. An import can rename them or delete them (by leaving them out), not add them: their bytes aren't in the file.
+5. Attachments are listed in the file by `id`, `name`, `type` and `size`. An import can rename them or delete them (by leaving them out), not add them: their bytes aren't in the file. Janus is the exception: its attachments are mostly private keys, which a zip would leave unencrypted on the server's disk, so their contents are in the file (`data`, base64), and it has no zip.
 6. `?preview=1` runs the import and undoes it, so the counts it answers are exactly what the import would do.
 
 Althing and Angel Saga only export: their imports answer `405`.
