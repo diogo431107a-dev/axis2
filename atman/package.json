@@ -34,6 +34,7 @@
   "devDependencies": {
     "@types/mailparser": "^3.10.0",
     "@types/node": "catalog:",
+    "happy-dom": "^20.14.0",
     "typescript": "catalog:"
   }
 }

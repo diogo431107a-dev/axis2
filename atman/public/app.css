@@ -1117,6 +1117,32 @@ table.counts thead th {
   font-weight: 500;
   opacity: 0.7;
 }
+/* Your data: the outline's choices */
+.oprow {
+  display: flex;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 12px 0;
+}
+.oprow select {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: var(--bg);
+  min-height: 44px;
+  max-width: 100%;
+}
+.oprow label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.oprow input[type="checkbox"] {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--ws);
+}
 .date-in {
   width: 9.5em;
   font-variant-numeric: tabular-nums;

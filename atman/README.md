@@ -13,7 +13,7 @@ The page (`public/`) is the artifact's own HTML, CSS and JavaScript. Its data no
 
 | Route             | What it is                                                                                         |
 | ----------------- | -------------------------------------------------------------------------------------------------- |
-| `GET /`           | The page, its `app.js`, `app.css`, the Archivo font (`/fonts/…`) and Heimdall's client             |
+| `GET /`           | The page, its `app.js`, `opml.js`, `app.css`, the Archivo font (`/fonts/…`) and Heimdall's client  |
 | `GET /api/me`     | The signed-in user                                                                                 |
 | `GET /api/state`  | `{ rev, data }`: the user's system, `data: null` before their first save                           |
 | `PUT /api/state`  | `{ rev, data, day }` → `{ rev }`, or `409 { rev, data }` if `rev` is not the stored one. 5 MB max. |
@@ -81,6 +81,33 @@ Set by `deploy/install.sh` in `/etc/axis2/atman.env` and `/etc/axis2/suite.env`:
 The data is one SQLite file, `/var/lib/axis2-atman/atman.db`. Copy that file to back it up. Each user can also download their own system from **Your data** (in the menu) and import it back.
 
 **Your data** writes `{ "format": "atman", "version": 2, "exportedAt", "system": { … } }`, described by [`@axis2/data-exchange`](../packages/data-exchange/README.md): `system` is exactly what the page saves (`ws`, `items`, `projects`, `agendas`, `refs`, `hz`, `review`, …). Importing a file puts its system in place of the stored one, in one step, after showing how many workspaces, items, projects, agendas and reference entries would be added, changed and deleted (matched by `id`; anything without an `id` is given one). Every `id` must be letters, digits, `-` and `_`, and each item, project, agenda and reference entry must name a workspace of the file in `ws`. Files saved by the old Export, and by the Atman GTD artifact (`{ "data": { … } }`), still import.
+
+## Outlines (OPML), to and from Yggdrasil
+
+**Your data** also writes the workspaces as an outline (all of them or one, with or without what is completed) and adds an outline to Atman. The page does both itself (`public/opml.js`). Yggdrasil keeps only a bullet's text, its note and whether it is checked, so everything is written as text you can read and change there:
+
+```
+Work
+  Inbox, Next actions, Waiting for, Scheduled, Someday/Maybe     actions without a project
+    Renew licences @computer !(2026-12-29)                       context, then the day
+    Legal review !(2026-12-08)                                   note: "Waiting for: Legal", a blank line, the note
+  Projects > title (#someday at the end if it is Someday/Maybe; checked if completed)
+    Outcome: …, Purpose: …, Principles: …, Area of focus: …      several lines go in the bullet's note
+    Ideas, Components > component > ideas, Support material, and the project's own Next actions, Waiting for, …
+  Agendas > person or meeting > topics
+  Reference > folder > title (its text is the note)
+  Horizons of focus > Purpose and principles, Vision, Goals, Areas of focus
+  Done                                                           checked, with the day it was done
+```
+
+- **Left out of the export:** the Trash, PINs, contexts no action uses, and the review history. The JSON file is the backup. A context that isn't one `@word` (`@home office`) is a `Context: …` line at the top of the note. A completed project that still has open actions is always exported.
+- **Importing only adds.** There are no ids in an outline, so things are matched by what they say: an action with the same workspace, list, project, text, note and day is skipped, and one you reworded or moved arrives beside the old one. Projects are matched by title and agendas by name, and get what is new in them; a planning field is filled only if it is empty.
+- **Workspaces** are the bullets with at least two of the headings above inside them, one of which only a workspace has (Projects, Agendas, Reference, Horizons of focus), at any depth. They are matched by name; an unknown one is made. Bullets outside them are left out. Bullets you add straight under a workspace go to its Inbox, under a project to its ideas, and inside an action to its note.
+- **Checked bullets** that are new go to Done. An action that is open in Atman stays open, and the page says so.
+- **Any other outline** goes to the Inbox of the workspace you are in: an item for each top bullet, word for word, with the bullets inside it in its note.
+- The page adds the outline to a copy of the saved system and sends that to `PUT /api/data`, so you see the counts first, and an import earns no points.
+
+`server/opml.test.ts` takes exports through Yggdrasil's own OPML code and back.
 
 ## Development
 

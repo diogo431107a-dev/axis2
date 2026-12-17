@@ -1,6 +1,7 @@
 // Atman: the Atman GTD artifact, with its data kept on the server (one document per user, see
 // server/app.ts) instead of in localStorage, and signed in through Heimdall.
 import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignIn } from "/lib/heimdall-client.js";
+import { addOutline, parseOpml, toOpml } from "/opml.js";
 {
   const $ = (s) => document.querySelector(s);
   const esc = (s) =>
@@ -56,7 +57,7 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
   ];
   const LEAD = {
     trash: "Deleted things wait here until you empty the trash. Restore anything you still need.",
-    data: "Everything you keep in Atman as one file: to back up, or to edit with any tool and import again.",
+    data: "Everything you keep in Atman as a file: to back up, to edit with any tool and import again, or to move to and from an outliner.",
     review: "Once a week, get clear, get current and get creative, so you can trust the system again.",
     inbox: "Everything captured lands here. Process it to empty: decide what each thing is and where it goes.",
     next: "The very next physical, visible actions, sorted by the context you need to do them.",
@@ -508,6 +509,14 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
   // artifact ({ data: {...} }) still import.
   let imMsg = "",
     imCheck = null; // { name, text, summary } once a file has been checked
+  // The outline (OPML) beside it, to and from Yggdrasil: opml.js turns the system into one, and adds
+  // one to a copy of the system. That copy goes through the same PUT /api/data, so an import counts
+  // what it adds before it does, and earns no points. opCheck also has the outline's bullets and
+  // what there is to say about them.
+  let opMsg = "",
+    opCheck = null,
+    opWs = "", // the workspace to export; "" for all
+    opDone = true;
   const KIND_NAMES = {
     workspaces: "Workspaces",
     items: "Items",
@@ -519,9 +528,18 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
   const exportJson = () =>
     JSON.stringify({ format: "atman", version: 2, exportedAt: new Date().toISOString(), system: S }, null, 2) + "\n";
   const exName = () => "atman-" + today() + ".json";
-  const exMsg = (m) => {
-    const e = $("#exMsg");
+  const exMsg = (m, id = "exMsg") => {
+    const e = document.getElementById(id);
     if (e) e.textContent = m;
+  };
+  const download = (text, type, name) => {
+    const l = document.createElement("a");
+    l.href = URL.createObjectURL(new Blob([text], { type }));
+    l.download = name;
+    document.body.append(l);
+    l.click();
+    l.remove();
+    setTimeout(() => URL.revokeObjectURL(l.href), 10000);
   };
   /** PUT /api/data with the file's text; resolves to the answer, or throws an Error to show. */
   const putData = async (text, preview) => {
@@ -547,13 +565,7 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
       return;
     }
     if (a === "exdl") {
-      const l = document.createElement("a");
-      l.href = URL.createObjectURL(new Blob([exportJson()], { type: "application/json" }));
-      l.download = exName();
-      document.body.append(l);
-      l.click();
-      l.remove();
-      setTimeout(() => URL.revokeObjectURL(l.href), 10000);
+      download(exportJson(), "application/json", exName());
       exMsg("Download started: " + exName() + ".");
       return;
     }
@@ -606,20 +618,141 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
       }
     }
   };
-  const importChecked = () => {
-    if (!imCheck) return "";
-    const rows = Object.entries(imCheck.summary)
+  /** The latest saved copy, with everything from this tab in it. */
+  const savedState = async () => {
+    for (let n = 0; (dirty || inflight) && n < 100; n++) {
+      await flush();
+      if (inflight) await new Promise((done) => setTimeout(done, 100));
+      else if (dirty) break;
+    }
+    if (dirty || inflight) throw new Error("Your latest changes aren’t saved yet. Try again once they are.");
+    const cur = await apiFetch("/api/state");
+    if (!isState(cur.data)) throw new Error("Atman couldn’t read your saved system. Reload the page and try again.");
+    return load(cur.data);
+  };
+  /** The saved system with the outline's bullets added, as a Your data file, and what to say about it. */
+  const withOutline = async (bullets, active) => {
+    const cur = await savedState();
+    const r = addOutline(cur, bullets, { active, today: today(), week: addDays(7), newId: nid });
+    return { text: JSON.stringify({ format: "atman", version: 2, system: r.state }), told: r };
+  };
+  const opmlNotes = (r) => {
+    const n = (k, one, many) => (k ? [k === 1 ? "1 " + one : k + " " + many] : []);
+    return [
+      ...(r.layout ? [] : [`This outline isn’t laid out like Atman’s, so it goes to the ${W().name} Inbox.`]),
+      ...n(r.skipped, "thing is already in Atman and is skipped.", "things are already in Atman and are skipped."),
+      ...n(
+        r.stillOpen,
+        "of those is checked off in the file but still open in Atman, and stays open.",
+        "of those are checked off in the file but still open in Atman, and stay open.",
+      ),
+      ...n(
+        r.kept,
+        "planning text differs from the file; Atman’s stays.",
+        "planning texts differ from the file; Atman’s stay.",
+      ),
+      ...n(r.outside, "bullet outside the workspaces is left out.", "bullets outside the workspaces are left out."),
+    ];
+  };
+  const opmlAct = async (a) => {
+    const fail = (e) => {
+      if (e instanceof SignedOutError) return signOut(e);
+      opMsg = e.message;
+      opCheck = null;
+      render();
+    };
+    if (a === "opdl" || a === "opcopy") {
+      const open = S.ws.filter((w) => !isLocked(w));
+      const w = open.find((x) => x.id === opWs);
+      if (!w && open.length < S.ws.length) return render();
+      const { xml, long } = toOpml(S, { ws: w ? [w.id] : S.ws.map((x) => x.id), done: opDone });
+      const note = long.length
+        ? ` Yggdrasil takes at most 100,000 characters in a note, so it will refuse: ${long.join(", ")}.`
+        : "";
+      if (a === "opdl") {
+        const slug = w
+          ? w.name
+              .toLowerCase()
+              .replace(/[^\p{L}\p{N}]+/gu, "-")
+              .replace(/^-|-$/g, "")
+          : "";
+        const name = `atman-${slug ? slug + "-" : ""}${today()}.opml`;
+        download(xml, "text/x-opml", name);
+        return exMsg(`Download started: ${name}.${note}`, "opMsg");
+      }
+      try {
+        await navigator.clipboard.writeText(xml);
+        exMsg("Copied." + note, "opMsg");
+      } catch {
+        exMsg("Copy was blocked here. Use Download instead.", "opMsg");
+      }
+      return;
+    }
+    if (a === "opcancel") {
+      opCheck = null;
+      opMsg = "";
+      return render();
+    }
+    if (a === "opimport") {
+      const f = $("#opFile")?.files?.[0];
+      if (!f) return fail(new Error("Choose an OPML file first."));
+      // "Clear it" would take what was imported along with the sample.
+      if (S.sample) return fail(new Error("Clear the sample data first (below), then import."));
+      try {
+        const active = S.active;
+        const bullets = parseOpml(await f.text());
+        const { text, told } = await withOutline(bullets, active);
+        opCheck = {
+          name: f.name,
+          bullets,
+          active,
+          notes: opmlNotes(told),
+          summary: (await putData(text, true)).summary,
+        };
+        opMsg = "";
+        render();
+      } catch (e) {
+        fail(e);
+      }
+      return;
+    }
+    if (a === "opapply" && opCheck) {
+      try {
+        // Added to the copy saved by now, which another tab may have changed since the preview.
+        await putData((await withOutline(opCheck.bullets, opCheck.active)).text, false);
+        opCheck = null;
+        opMsg = "";
+        adopt(await apiFetch("/api/state"), "Imported: what was new in the file is now in Atman.");
+      } catch (e) {
+        fail(e);
+      }
+    }
+  };
+  const importChecked = (check, cancel, apply, applyLabel) => {
+    const rows = Object.entries(check.summary)
       .map(
         ([k, c]) =>
           `<tr><th scope="row">${esc(KIND_NAMES[k] || k)}</th><td>${c.added}</td><td>${c.changed}</td><td${c.deleted ? ' class="danger"' : ""}>${c.deleted}</td><td class="hint2">${c.unchanged}</td></tr>`,
       )
       .join("");
-    const changes = Object.values(imCheck.summary).some((c) => c.added + c.changed + c.deleted > 0);
-    return `<p class="hint2">${esc(imCheck.name)}</p><table class="counts"><thead><tr><th></th><th>Added</th><th>Changed</th><th>Deleted</th><th>Unchanged</th></tr></thead><tbody>${rows}</tbody></table>${
+    const changes = Object.values(check.summary).some((c) => c.added + c.changed + c.deleted > 0);
+    return `<p class="hint2">${esc(check.name)}</p>${(check.notes || []).map((t) => `<p class="hint2">${esc(t)}</p>`).join("")}<table class="counts"><thead><tr><th></th><th>Added</th><th>Changed</th><th>Deleted</th><th>Unchanged</th></tr></thead><tbody>${rows}</tbody></table>${
       changes
-        ? `<div class="clbtns"><button class="btn ghost" data-act="imcancel">Cancel</button><button class="btn" data-act="imapply">Replace my data</button></div>`
-        : `<p class="hint2">The file matches your data: nothing would change.</p><div class="clbtns"><button class="btn ghost" data-act="imcancel">Close</button></div>`
+        ? `<div class="clbtns"><button class="btn ghost" data-act="${cancel}">Cancel</button><button class="btn" data-act="${apply}">${applyLabel}</button></div>`
+        : `<p class="hint2">The file matches your data: nothing would change.</p><div class="clbtns"><button class="btn ghost" data-act="${cancel}">Close</button></div>`
     }`;
+  };
+
+  const opmlSection = (locked) => {
+    const open = S.ws.filter((w) => !isLocked(w));
+    // "All workspaces" only while none is locked.
+    if (!open.some((w) => w.id === opWs)) opWs = locked.length ? S.active : "";
+    const choices = [...(locked.length ? [] : [["", "All workspaces"]]), ...open.map((w) => [w.id, w.name])];
+    return `<section class="np"><h2>As an outline, for Yggdrasil (OPML)</h2><p class="hint2">Your workspaces as an outline that Yggdrasil, Dynalist and other outliners open: lists, projects with their plans and actions, agendas, reference and horizons. Trash, PINs and review history aren’t in it, so keep the JSON file as your backup.</p><div class="oprow"><select data-act="opws" aria-label="Workspace to export">${opts(choices, opWs)}</select><label><input type="checkbox" data-act="opdone"${opDone ? " checked" : ""}> Include completed</label></div><div class="clbtns"><button class="btn" data-act="opdl">Download</button><button class="btn ghost" data-act="opcopy">Copy</button></div><p class="hint2" id="opMsg" role="status"></p>${
+      opCheck
+        ? importChecked(opCheck, "opcancel", "opapply", "Add to my data")
+        : `<p class="hint2">Importing only adds: what you already have is skipped, and nothing is changed or deleted. An outline exported here goes back to its lists, with what you added in Yggdrasil; any other outline goes to the ${esc(W().name)} Inbox, one item for each top bullet with the rest in its note. You see the counts before anything is added.</p><div class="oprow"><input type="file" id="opFile" accept=".opml,.xml,text/x-opml,application/xml,text/xml" aria-label="OPML file"></div><div class="clbtns"><button class="btn ghost" data-act="opimport">Import OPML…</button></div>`
+    }<p class="err" role="alert">${esc(opMsg)}</p></section>`;
   };
 
   // ---- Trash ---------------------------------------------------------------------------------
@@ -1822,9 +1955,9 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
           : `<div class="clbtns"><button class="btn" data-act="exdl">Download</button><button class="btn ghost" data-act="excopy">Copy</button></div><p class="hint2" id="exMsg" role="status"></p>`
       }${
         imCheck
-          ? importChecked()
+          ? importChecked(imCheck, "imcancel", "imapply", "Replace my data")
           : `<p class="hint2">To import, choose a file saved here (or by the Atman GTD artifact), or paste its contents. You see what would change before anything does.</p><div class="pinrow start"><input type="file" id="imFile" accept=".json,application/json" aria-label="JSON file"></div><textarea id="imText" class="refb" rows="6" placeholder="Or paste exported JSON here" aria-label="JSON to import"></textarea><div class="clbtns"><button class="btn ghost" data-act="import">Import…</button></div>`
-      }<p class="err" role="alert">${esc(imMsg)}</p></section>`;
+      }<p class="err" role="alert">${esc(imMsg)}</p></section>${opmlSection(locked)}`;
     },
   };
   const count = (v) => {
@@ -1965,6 +2098,7 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
       }
     } else if (["trrestore", "trkill", "trempty"].includes(a)) trAct(a, b);
     else if (["exdl", "excopy", "import", "imapply", "imcancel"].includes(a)) dataAct(a);
+    else if (["opdl", "opcopy", "opimport", "opapply", "opcancel"].includes(a)) opmlAct(a);
     else if (["lockpanel", "locknow", "unlock", "pinset", "pinchange", "pinremove"].includes(a)) lockAct(a);
     else if (a === "cl" && b.dataset.v === "start") startClar();
     else if (a === "clcx") {
@@ -2063,7 +2197,10 @@ import { apiFetch, fetchMe, SignedOutError, goToSignIn, signInUrl, watchForSignI
       else render();
       return;
     }
-    if (a === "title" && i)
+    // What to export belongs to this tab; the page isn't redrawn, so a chosen file stays.
+    if (a === "opws") opWs = t.value;
+    else if (a === "opdone") opDone = t.checked;
+    else if (a === "title" && i)
       change("", () => {
         i.title = t.value;
       });
