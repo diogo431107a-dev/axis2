@@ -2,7 +2,7 @@
 
 What changed in Janus, newest first. Each version is tagged in git as `janus-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
-## Unreleased
+## 0.0.16 — 2026-12-17
 
 - **Share a group of passwords.** Select one of your groups and press the new **Share** button under the list of groups. Type the person's exact username or email address and choose **Read only** or **Read & write**. They see the group at once under **Shared with me**, with every entry, file and subgroup in it, now and later. Nothing else in your vault is shown to them.
 - **Read only** shows usernames, passwords, URLs, notes, attachments and the current two-factor codes, but not the setup link, which would let them make codes after you stop sharing. **Read & write** shows that too, and lets them add, change and move entries and subgroups and send entries to your recycle bin. What they add is yours. Only you can delete for good, remove an attachment, or share the group.

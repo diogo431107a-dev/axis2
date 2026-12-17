@@ -2,6 +2,11 @@
 
 Each module has its own changelog in its folder. This file lists the releases of Axis 2 as a whole, with every module's version at the time.
 
+## 0.0.212 — 2026-12-17
+
+- **Janus: share a group of passwords.** Share one of your groups, with everything in it, with another user by their exact username or email address, **Read only** or **Read & write**. It shows up for them under **Shared with me**; the rest of your vault stays yours alone. See Janus's changelog.
+- Modules: Heimdall 0.0.62, Atman 0.0.23, Angel Saga 0.0.14, Loggbok 0.0.12, Vinr 0.0.10, Chronos 0.0.14, Yggdrasil 0.0.15, Janus 0.0.16, Papyrus 0.0.9, Valkyrie 0.0.9, Mimir 0.0.7, Urd 0.0.8, Every Man is a Star 0.0.5, Fafnir Personal Finances 0.0.8, Tyr 0.0.5, Althing 0.0.5, Valhalla 0.0.11, Hermod 0.0.4, Jörmungandr 0.0.3, Valgrind 0.0.2, Skalds 0.0.2, Runar 0.0.2.
+
 ## 0.0.210 — 2026-12-17
 
 - **Janus keeps SSH keys.** Attach any file to an entry, or paste a key as text. They are encrypted like the passwords, and SSH keys show their type and fingerprint, with a button to copy the public key. See Janus's changelog.

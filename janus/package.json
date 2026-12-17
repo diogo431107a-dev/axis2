@@ -1,6 +1,6 @@
 {
   "name": "janus",
-  "version": "0.0.14",
+  "version": "0.0.16",
   "private": true,
   "description": "Janus — a password manager with TOTP codes, one vault per signed-in user",
   "type": "module",
