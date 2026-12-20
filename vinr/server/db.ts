@@ -74,6 +74,15 @@ const migrations: ((db: DatabaseSync) => void)[] = [
       CREATE INDEX group_shares_username ON group_shares (username);
     `);
   },
+  // v3: group_shares.username becomes person. It always held Heimdall's id for the person, never
+  // a username; the old name invited storing one.
+  (db) => {
+    db.exec(`
+      ALTER TABLE group_shares RENAME COLUMN username TO person;
+      DROP INDEX group_shares_username;
+      CREATE INDEX group_shares_person ON group_shares (person);
+    `);
+  },
 ];
 
 /** Opens (creating if needed) the database at `file`, or ":memory:", at the latest schema. */

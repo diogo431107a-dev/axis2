@@ -341,17 +341,17 @@ export function createStore(db: DatabaseSync) {
   // The groups shared with a user, with what they may do.
   const selectSharedGroups = db.prepare(
     `SELECT g.*, ${MEMBERS}, 0 AS shared, s.permission FROM group_shares s JOIN groups g ON g.id = s.group_id
-     WHERE s.username = ? ORDER BY g.name COLLATE NOCASE, g.id`,
+     WHERE s.person = ? ORDER BY g.name COLLATE NOCASE, g.id`,
   );
   const selectGroupOwner = db.prepare("SELECT owner FROM groups WHERE id = ?");
   const selectShares = db.prepare(
-    "SELECT username, permission FROM group_shares WHERE group_id = ? ORDER BY created_at, username",
+    "SELECT person AS id, permission FROM group_shares WHERE group_id = ? ORDER BY created_at, person",
   );
   const insertShare = db.prepare(
-    "INSERT INTO group_shares (group_id, username, permission, created_at) VALUES (?, ?, ?, ?)",
+    "INSERT INTO group_shares (group_id, person, permission, created_at) VALUES (?, ?, ?, ?)",
   );
-  const updateShare = db.prepare("UPDATE group_shares SET permission = ? WHERE group_id = ? AND username = ?");
-  const deleteShare = db.prepare("DELETE FROM group_shares WHERE group_id = ? AND username = ?");
+  const updateShare = db.prepare("UPDATE group_shares SET permission = ? WHERE group_id = ? AND person = ?");
+  const deleteShare = db.prepare("DELETE FROM group_shares WHERE group_id = ? AND person = ?");
   const insertGroup = db.prepare(
     "INSERT INTO groups (id, owner, name, color, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
   );
@@ -375,7 +375,7 @@ export function createStore(db: DatabaseSync) {
   const deleteDeleted = [
     ...["contacts", "groups", "settings"].map((table) => db.prepare(`DELETE FROM ${table} WHERE ${DELETED_OWNER}`)),
     // Nothing stays shared with them either.
-    db.prepare("DELETE FROM group_shares WHERE username IN (SELECT value FROM json_each($ids))"),
+    db.prepare("DELETE FROM group_shares WHERE person IN (SELECT value FROM json_each($ids))"),
   ];
   const selectDeletedSeq = db.prepare("SELECT value FROM meta WHERE key = 'deleted_seq'");
   const saveDeletedSeq = db.prepare(
@@ -656,7 +656,7 @@ export function createStore(db: DatabaseSync) {
         bin || query.favorites === "1"
           ? "c.owner = ?"
           : `(c.owner = ? OR EXISTS (SELECT 1 FROM contact_groups m JOIN group_shares s ON s.group_id = m.group_id
-               WHERE m.contact_id = c.id AND s.username = ?))`,
+               WHERE m.contact_id = c.id AND s.person = ?))`,
         bin ? "c.deleted_at IS NOT NULL" : "c.deleted_at IS NULL",
       ];
       const params: SQLInputValue[] = bin || query.favorites === "1" ? [owner] : [owner, owner];
@@ -867,7 +867,7 @@ export function createStore(db: DatabaseSync) {
       if (person === user) invalid("A group can't be shared with its owner");
       return transaction(() => {
         ownGroup(user, id, "Only its owner can share this group");
-        const before = new Map((selectShares.all(id) as unknown as Share[]).map((s) => [s.username, s.permission]));
+        const before = new Map((selectShares.all(id) as unknown as Share[]).map((s) => [s.id, s.permission]));
         if (!before.has(person)) {
           if (before.size >= LIMITS.sharesPerGroup) {
             invalid(`A group can be shared with at most ${LIMITS.sharesPerGroup} people`);
