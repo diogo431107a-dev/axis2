@@ -261,7 +261,7 @@ export function createStore(db: DatabaseSync) {
   const deleteDeleted = db.prepare(`DELETE FROM boards WHERE ${DELETED_OWNER}`);
   // Shares with deleted users go too.
   const deleteDeletedShares = db.prepare(
-    "DELETE FROM board_shares WHERE username IN (SELECT value FROM json_each($ids))",
+    "DELETE FROM board_shares WHERE person IN (SELECT value FROM json_each($ids))",
   );
 
   /** Runs `fn` in one transaction. */
@@ -741,20 +741,20 @@ export function createStore(db: DatabaseSync) {
     ),
   };
   type Kind = keyof typeof WHERE_IS;
-  const selectPermission = db.prepare("SELECT permission FROM board_shares WHERE board_id = ? AND username = ?");
+  const selectPermission = db.prepare("SELECT permission FROM board_shares WHERE board_id = ? AND person = ?");
   const selectShares = db.prepare(
-    "SELECT username, permission FROM board_shares WHERE board_id = ? ORDER BY created_at, username",
+    "SELECT person AS id, permission FROM board_shares WHERE board_id = ? ORDER BY created_at, person",
   );
   const insertShare = db.prepare(
-    "INSERT INTO board_shares (board_id, username, permission, created_at) VALUES (?, ?, ?, ?)",
+    "INSERT INTO board_shares (board_id, person, permission, created_at) VALUES (?, ?, ?, ?)",
   );
-  const updateShare = db.prepare("UPDATE board_shares SET permission = ? WHERE board_id = ? AND username = ?");
-  const deleteShare = db.prepare("DELETE FROM board_shares WHERE board_id = ? AND username = ?");
+  const updateShare = db.prepare("UPDATE board_shares SET permission = ? WHERE board_id = ? AND person = ?");
+  const deleteShare = db.prepare("DELETE FROM board_shares WHERE board_id = ? AND person = ?");
   const selectSharedBoards = db.prepare(`
     SELECT b.id, b.owner, b.name, b.color, b.rank, s.permission,
       (SELECT count(*) FROM cards c WHERE c.board_id = b.id) AS cards
     FROM boards b JOIN board_shares s ON s.board_id = b.id
-    WHERE s.username = ? ORDER BY lower(b.name), b.id`);
+    WHERE s.person = ? ORDER BY lower(b.name), b.id`);
   const forbidden = (message: string): never => {
     throw new StoreError(403, message, "forbidden");
   };
@@ -864,7 +864,7 @@ export function createStore(db: DatabaseSync) {
       if (person === user) invalid("A board can't be shared with its owner");
       return transaction(() => {
         ownBoard(user, id, "Only its owner can share this board");
-        const before = new Map((selectShares.all(id) as unknown as Share[]).map((s) => [s.username, s.permission]));
+        const before = new Map((selectShares.all(id) as unknown as Share[]).map((s) => [s.id, s.permission]));
         if (!before.has(person)) {
           if (before.size >= LIMITS.sharesPerBoard) {
             invalid(`A board can be shared with at most ${LIMITS.sharesPerBoard} people`);

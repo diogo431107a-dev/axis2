@@ -454,7 +454,7 @@ describe("sharing a board", () => {
     expect(refusal(() => share("odin", "read")).code).toBe("invalid");
     expect(refusal(() => store.putShare("odin", board.board.id, "freya", "all")).code).toBe("invalid");
     share("freya", "read");
-    expect(share("freya", "write")).toEqual([{ username: "freya", permission: "write" }]);
+    expect(share("freya", "write")).toEqual([{ id: "freya", permission: "write" }]);
     for (let i = 1; i < LIMITS.sharesPerBoard; i++) share(`user-${i}`, "read");
     expect(refusal(() => share("one-more", "read")).code).toBe("invalid");
   });

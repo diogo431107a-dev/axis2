@@ -111,7 +111,7 @@ Every endpoint but `/healthz` requires a Heimdall session on Tier 1 or above (`4
 | PATCH  | /api/boards/:id                | `{ name?, color? }`                                                                                                                                                 |
 | DELETE | /api/boards/:id                | Delete a board with everything on it                                                                                                                                |
 | POST   | /api/boards/:id/move           | `{ afterId }` (null: first) → the boards in their new order                                                                                                         |
-| GET    | /api/boards/:id/shares         | Who the board is shared with: `[{ username: <Heimdall id>, permission, person }]` (owner only)                                                                      |
+| GET    | /api/boards/:id/shares         | Who the board is shared with: `[{ id, permission, person }]`, `id` being Heimdall's (owner only)                                                                    |
 | POST   | /api/boards/:id/shares         | `{ q, permission }`: share with the account whose username or email is exactly `q` → `{ shares, added: { id, username, name, allowed } }`; `404` when there is none |
 | PUT    | /api/boards/:id/shares/:person | `{ permission }` for someone it is already shared with                                                                                                              |
 | DELETE | /api/boards/:id/shares/:person | Stop sharing with them (owner); `me` takes it off your own list                                                                                                     |
