@@ -153,7 +153,8 @@ Modules use [`@axis2/heimdall-client`](../packages/heimdall-client/README.md) ra
 - **`GET /whoami?module=<module>`**, with the browser's `Cookie` header forwarded:
   - `200 {"id","username","name","tier","tierLabel","expiresAt"}` when someone is signed in and their plan includes the module. Only this answer counts as use of the session. `tier` is `free`, `1`, `2`, `3` or `admin`, and `tierLabel` how to show it ("Tier 2"). They are for showing: Heimdall alone decides who may open a module.
   - `401` when nobody is signed in.
-  - `403 {"error","noAccess":true,"module"}` when their plan doesn't include it, or the module isn't installed.
+  - `403 {"error","noAccess":true,"module"}` when their plan doesn't include it.
+  - `400 {"error","module"}` when Heimdall has no module of that name (it isn't installed, or the module asks with the wrong name), signed in or not. `@axis2/heimdall-client` writes Heimdall's `error` to the module's journal and answers the page 503.
   - `400` without `module`.
 - **Modules store `id`.** It never changes. Username, name and email can.
 - **`GET /internal/deleted?after=<seq>`** returns `{"deleted":[{"seq","id","deletedAt"}],"last"}`, the accounts deleted after `seq`, oldest first, at most 1000 at a time.

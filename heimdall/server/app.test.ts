@@ -820,10 +820,15 @@ describe("the admin panel", () => {
 });
 
 describe("for the modules", () => {
-  test("/whoami answers 200 with the id, 401 signed out, 403 outside the tier", async () => {
+  test("/whoami answers 200 with the id, 401 signed out, 403 outside the tier, 400 for an unknown module", async () => {
     const id = await t.makeUser("deb", PASSWORD, "free");
     const b = t.browser();
     assert.equal((await b.get("/whoami?module=editor")).status, 401);
+    // A module set up with a name Heimdall doesn't know: 400 even signed out, so it never sends
+    // anyone to sign in for nothing.
+    const unknownSignedOut = await b.get("/whoami?module=unknown");
+    assert.equal(unknownSignedOut.status, 400);
+    assert.deepEqual(JSON.parse(unknownSignedOut.text), { error: "No such module: unknown", module: "unknown" });
     await b.signIn("deb", PASSWORD);
     const ok = await b.get("/whoami?module=editor");
     assert.equal(ok.status, 200);
@@ -843,7 +848,7 @@ describe("for the modules", () => {
     const no = await b.get("/whoami?module=studio");
     assert.equal(no.status, 403);
     assert.deepEqual(JSON.parse(no.text), { error: "No access", noAccess: true, module: "studio" });
-    assert.equal((await b.get("/whoami?module=unknown")).status, 403);
+    assert.equal((await b.get("/whoami?module=unknown")).status, 400);
     assert.equal((await b.get("/whoami")).status, 400);
   });
 
