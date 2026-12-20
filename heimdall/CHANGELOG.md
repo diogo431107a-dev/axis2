@@ -1,6 +1,6 @@
 # Heimdall 2 changelog
 
-## Unreleased
+## 0.0.64 — 2026-12-20
 
 - **A module set up with the wrong name now shows up as an error, not as "no access".** If a module asks Heimdall about a name it doesn't know (a typo in its settings, or a module that isn't installed), Heimdall now says so. The module's journal names the problem, and its page says sign-in is unavailable, instead of sending everyone to the plans page as if their plan didn't include it.
 

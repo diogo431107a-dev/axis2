@@ -2,7 +2,7 @@
 
 What changed in Mimir, newest first. Each version is tagged in git as `mimir-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
-## Unreleased
+## 0.0.9 — 2026-12-20
 
 - Nothing changes on screen. Inside the database, the list of who a map is shared with now calls its column `person` instead of `username`. It always held the person's Heimdall id, never their username; the old name could have led a future change to store usernames, which can change. Mimir renames it by itself the first time it starts; shares stay as they are.
 

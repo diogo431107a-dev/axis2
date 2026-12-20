@@ -2,7 +2,7 @@
 
 What changed in Yggdrasil, newest first. Each version is tagged in git as `yggdrasil-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
-## Unreleased
+## 0.0.17 — 2026-12-20
 
 - Nothing changes on screen. Inside the database, the lists of who a bullet is shared with, of their own collapsed and starred bullets, and of whose pages must reload, now call their column `person` instead of `username`. It always held the person's Heimdall id, never their username; the old name could have led a future change to store usernames, which can change. Yggdrasil renames it by itself the first time it starts; shares, stars and collapsed bullets stay as they are.
 
