@@ -596,7 +596,7 @@ describe("sharing a group", () => {
     const { group } = family("read");
     expect(refusal(() => store.putShare("odin", group, "odin", "read")).code).toBe("invalid");
     expect(refusal(() => store.putShare("odin", group, "thor", "all")).code).toBe("invalid");
-    expect(store.putShare("odin", group, "freya", "write")).toEqual([{ username: "freya", permission: "write" }]);
+    expect(store.putShare("odin", group, "freya", "write")).toEqual([{ id: "freya", permission: "write" }]);
     for (let i = 1; i < 50; i++) store.putShare("odin", group, `user-${i}`, "read");
     expect(refusal(() => store.putShare("odin", group, "one-more", "read")).code).toBe("invalid");
   });
