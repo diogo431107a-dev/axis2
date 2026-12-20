@@ -25,7 +25,7 @@ export type Permission = "read" | "write";
 /** Someone a note is shared with. */
 export interface Share {
   /** Heimdall's id for them. */
-  username: string;
+  id: string;
   permission: Permission;
 }
 
@@ -97,8 +97,8 @@ const PREVIEW_CHARS = 160;
 // A note with the signed-in user's ($user) access to it.
 const SEEN_COLUMNS = `n.id, n.owner, n.title, substr(n.content, 1, ${PREVIEW_CHARS}) AS preview, n.created_at, n.updated_at,
   s.permission AS shared_as, EXISTS (SELECT 1 FROM note_shares x WHERE x.note_id = n.id) AS shared`;
-const SEEN_FROM = `notes n LEFT JOIN note_shares s ON s.note_id = n.id AND s.username = $user
-  WHERE (n.owner = $user OR s.username IS NOT NULL)`;
+const SEEN_FROM = `notes n LEFT JOIN note_shares s ON s.note_id = n.id AND s.person = $user
+  WHERE (n.owner = $user OR s.person IS NOT NULL)`;
 
 const roleOf = (r: NoteRow, user: string): Role =>
   r.owner === user ? "owner" : r.shared_as === "write" ? "editor" : "viewer";
@@ -127,14 +127,14 @@ export function createNotes(db: DatabaseSync) {
   const selectNote = db.prepare(`SELECT ${SEEN_COLUMNS}, n.content FROM ${SEEN_FROM} AND n.id = $id`);
   const selectOwner = db.prepare("SELECT owner FROM notes WHERE id = ?");
   const selectShares = db.prepare(
-    "SELECT username, permission FROM note_shares WHERE note_id = ? ORDER BY created_at, username",
+    "SELECT person AS id, permission FROM note_shares WHERE note_id = ? ORDER BY created_at, person",
   );
   const insertShare = db.prepare(
-    "INSERT INTO note_shares (note_id, username, permission, created_at) VALUES (?, ?, ?, ?)",
+    "INSERT INTO note_shares (note_id, person, permission, created_at) VALUES (?, ?, ?, ?)",
   );
-  const updateShare = db.prepare("UPDATE note_shares SET permission = ? WHERE note_id = ? AND username = ?");
-  const deleteShare = db.prepare("DELETE FROM note_shares WHERE note_id = ? AND username = ?");
-  const deleteUserShares = db.prepare("DELETE FROM note_shares WHERE username = ?");
+  const updateShare = db.prepare("UPDATE note_shares SET permission = ? WHERE note_id = ? AND person = ?");
+  const deleteShare = db.prepare("DELETE FROM note_shares WHERE note_id = ? AND person = ?");
+  const deleteUserShares = db.prepare("DELETE FROM note_shares WHERE person = ?");
   const insertNote = db.prepare(
     "INSERT INTO notes (id, owner, title, content, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
   );
@@ -253,7 +253,7 @@ export function createNotes(db: DatabaseSync) {
       throw new NoteError(400, "permission must be 'read' or 'write'");
     if (person === user) throw new NoteError(400, "A note can't be shared with its owner");
     return transaction(() => {
-      const before = new Map(shares(user, id).map((s) => [s.username, s.permission]));
+      const before = new Map(shares(user, id).map((s) => [s.id, s.permission]));
       if (!before.has(person)) {
         if (before.size >= LIMITS.sharesPerNote)
           throw new NoteError(400, `A note can be shared with at most ${LIMITS.sharesPerNote} people`);
