@@ -24,6 +24,7 @@ before(async () => {
     };
     if (url.pathname === "/whoami") {
       whoamiModule = url.searchParams.get("module");
+      if (whoamiModule === "calendr") return json(400, { error: "No such module: calendr", module: "calendr" });
       const cookie = req.headers.cookie ?? "";
       if (cookie.includes("heimdall2_sid=ok"))
         return json(200, { id: "u-9", username: "ana", name: "Ana", tier: "2", tierLabel: "Tier 2", expiresAt: 1 });
@@ -127,6 +128,17 @@ test("requireUser answers 503 when Heimdall can't be reached", async () => {
   const auth = heimdallAuth({ internalUrl: "http://127.0.0.1:1", module: "calendar", timeoutMs: 500 });
   const out = await run(auth.requireUser, { cookie: "heimdall2_sid=ok" });
   assert.equal(out === "next" ? 0 : out.status, 503);
+});
+
+test("requireUser answers 503 for a module Heimdall doesn't know, and logs Heimdall's reason", async (t) => {
+  const logged: unknown[][] = [];
+  t.mock.method(console, "error", (...args: unknown[]) => void logged.push(args));
+  const auth = heimdallAuth({ internalUrl: fakeUrl, module: "calendr" });
+  assert.deepEqual(await run(auth.requireUser, { cookie: "heimdall2_sid=ok" }), {
+    status: 503,
+    body: { error: "Sign-in service unavailable" },
+  });
+  assert.deepEqual(logged, [["Heimdall /whoami answered 400: No such module: calendr"]]);
 });
 
 test("sameOriginWrites refuses foreign origins and non-JSON bodies", async () => {
