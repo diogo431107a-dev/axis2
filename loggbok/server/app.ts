@@ -69,8 +69,8 @@ export function createApp(options: AppOptions): { app: express.Express; notes: N
 
   /** Shares with the current names of the people in them. */
   async function named(shares: Share[]) {
-    const names = await people(shares.map((s) => s.username));
-    return shares.map((s) => ({ ...s, person: names.get(s.username) ?? null }));
+    const names = await people(shares.map((s) => s.id));
+    return shares.map((s) => ({ ...s, person: names.get(s.id) ?? null }));
   }
 
   // The signed-in user: name, plan and where to manage their account.
@@ -137,7 +137,7 @@ export function createApp(options: AppOptions): { app: express.Express; notes: N
   });
   app.put("/api/notes/:id/shares/:person", async (req, res) => {
     const { permission } = (req.body ?? {}) as { permission?: unknown };
-    if (!notes.shares(owner(req), req.params.id).some((s) => s.username === req.params.person)) {
+    if (!notes.shares(owner(req), req.params.id).some((s) => s.id === req.params.person)) {
       return void res.status(404).json({ error: "The note isn't shared with them" });
     }
     res.json(await named(notes.putShare(owner(req), req.params.id, req.params.person, permission)));

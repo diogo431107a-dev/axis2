@@ -74,7 +74,7 @@ Every endpoint requires a Heimdall session on a plan that includes Loggbok (`401
 | POST   | /api/notes                    | Create a note: `{ title, content }`                                                                                                                                 |
 | PUT    | /api/notes/:id                | Update a note: `{ title, content, baseUpdatedAt? }`                                                                                                                 |
 | DELETE | /api/notes/:id                | Delete a note (owner only)                                                                                                                                          |
-| GET    | /api/notes/:id/shares         | Who the note is shared with: `[{ username: <Heimdall id>, permission, person }]` (owner only)                                                                       |
+| GET    | /api/notes/:id/shares         | Who the note is shared with: `[{ id, permission, person }]`, `id` being Heimdall's (owner only)                                                                     |
 | POST   | /api/notes/:id/shares         | `{ q, permission }`: share with the account whose username or email is exactly `q` → `{ shares, added: { id, username, name, allowed } }`; `404` when there is none |
 | PUT    | /api/notes/:id/shares/:person | `{ permission }` for someone it is already shared with                                                                                                              |
 | DELETE | /api/notes/:id/shares/:person | Stop sharing with them (owner); `me` takes it off your own list                                                                                                     |

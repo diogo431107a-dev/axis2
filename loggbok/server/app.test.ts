@@ -276,7 +276,7 @@ describe("sharing", () => {
     assert.equal(added.status, 200);
     assert.deepEqual(added.body?.added, { id: "id-gil", username: "gil", name: "GIL", allowed: true });
     assert.deepEqual(added.body?.shares, [
-      { username: "id-gil", permission: "read", person: { username: "gil", name: "GIL" } },
+      { id: "id-gil", permission: "read", person: { username: "gil", name: "GIL" } },
     ]);
     const theirs = (await list("gil")).find((n) => n.id === id)!;
     assert.equal(theirs.role, "viewer");
