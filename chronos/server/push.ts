@@ -124,7 +124,7 @@ export function createPush(db: DatabaseSync, options: PushOptions) {
 
   // The events of the calendars a user sees and shows (their own, and those shared with them).
   const VISIBLE = `FROM events e JOIN calendars c ON c.id = e.calendar_id
-     LEFT JOIN calendar_shares s ON s.calendar_id = c.id AND s.username = $user
+     LEFT JOIN calendar_shares s ON s.calendar_id = c.id AND s.person = $user
      WHERE (c.owner = $user OR s.permission IS NOT NULL) AND coalesce(s.visible, c.visible) = 1`;
   const COLUMNS = `e.id, e.title, e.all_day, e.start_at, e.end_at, e.start_date, e.end_date, e.location,
      e.created_at, c.name AS calendar`;

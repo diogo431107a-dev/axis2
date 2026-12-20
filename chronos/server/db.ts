@@ -123,6 +123,15 @@ const migrations: ((db: DatabaseSync) => void)[] = [
       );
     `);
   },
+  // v5: calendar_shares.username becomes person. It always held Heimdall's id for the person, never
+  // a username; the old name, from Axis 1, invited storing one.
+  (db) => {
+    db.exec(`
+      ALTER TABLE calendar_shares RENAME COLUMN username TO person;
+      DROP INDEX calendar_shares_username;
+      CREATE INDEX calendar_shares_person ON calendar_shares (person);
+    `);
+  },
 ];
 
 /** Opens (creating if needed) the database at `file`, or ":memory:", at the latest schema. */
