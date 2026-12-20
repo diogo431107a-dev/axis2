@@ -2,6 +2,12 @@
 
 Each module has its own changelog in its folder. This file lists the releases of Axis 2 as a whole, with every module's version at the time.
 
+## 0.0.221 — 2026-12-20
+
+- **Heimdall: a module set up with the wrong name shows as an error.** If a module asks Heimdall about a name it doesn't know, its journal now says so and its page says sign-in is unavailable, instead of sending everyone to the plans page as if their plan didn't include it. See Heimdall's changelog.
+- **Chronos, Mimir, Vinr, Valkyrie, Yggdrasil and Loggbok: a clearer name inside the database.** The column that keeps who something is shared with is now `person`, as in Janus, instead of `username`: it always held the person's Heimdall id. Each module renames it by itself the first time it starts; nothing changes on screen. See their changelogs.
+- Modules: Heimdall 0.0.64, Atman 0.0.23, Angel Saga 0.0.14, Loggbok 0.0.14, Vinr 0.0.12, Chronos 0.0.16, Yggdrasil 0.0.17, Janus 0.0.16, Papyrus 0.0.9, Valkyrie 0.0.11, Mimir 0.0.9, Urd 0.0.8, Every Man is a Star 0.0.5, Fafnir Personal Finances 0.0.8, Tyr 0.0.5, Althing 0.0.5, Valhalla 0.0.11, Hermod 0.0.4, Jörmungandr 0.0.3, Valgrind 0.0.2, Skalds 0.0.2, Runar 0.0.2.
+
 ## 0.0.212 — 2026-12-17
 
 - **Janus: share a group of passwords.** Share one of your groups, with everything in it, with another user by their exact username or email address, **Read only** or **Read & write**. It shows up for them under **Shared with me**; the rest of your vault stays yours alone. See Janus's changelog.

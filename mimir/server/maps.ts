@@ -62,19 +62,17 @@ export function createMaps(db: DatabaseSync) {
   // The maps shared with a user, by name, and any map with what its share with them allows.
   const selectSharedMaps = db.prepare(`
     SELECT * FROM (${MAP.replace("SELECT m.id,", "SELECT s.permission, m.id,")}
-      JOIN map_shares s ON s.map_id = m.id WHERE s.username = ?)
+      JOIN map_shares s ON s.map_id = m.id WHERE s.person = ?)
     ORDER BY lower(text), id`);
   const selectAnyMap = db.prepare(`
-    ${MAP.replace("SELECT m.id,", "SELECT (SELECT permission FROM map_shares WHERE map_id = m.id AND username = $user) AS permission, m.id,")}
+    ${MAP.replace("SELECT m.id,", "SELECT (SELECT permission FROM map_shares WHERE map_id = m.id AND person = $user) AS permission, m.id,")}
     WHERE m.id = $id`);
   const selectShares = db.prepare(
-    "SELECT username, permission FROM map_shares WHERE map_id = ? ORDER BY created_at, username",
+    "SELECT person AS id, permission FROM map_shares WHERE map_id = ? ORDER BY created_at, person",
   );
-  const insertShare = db.prepare(
-    "INSERT INTO map_shares (map_id, username, permission, created_at) VALUES (?, ?, ?, ?)",
-  );
-  const updateShare = db.prepare("UPDATE map_shares SET permission = ? WHERE map_id = ? AND username = ?");
-  const deleteShare = db.prepare("DELETE FROM map_shares WHERE map_id = ? AND username = ?");
+  const insertShare = db.prepare("INSERT INTO map_shares (map_id, person, permission, created_at) VALUES (?, ?, ?, ?)");
+  const updateShare = db.prepare("UPDATE map_shares SET permission = ? WHERE map_id = ? AND person = ?");
+  const deleteShare = db.prepare("DELETE FROM map_shares WHERE map_id = ? AND person = ?");
   const insertMap = db.prepare(
     "INSERT INTO maps (id, owner, rank, rev, created_at, updated_at) VALUES (?, ?, ?, 0, ?, ?)",
   );
@@ -132,9 +130,7 @@ export function createMaps(db: DatabaseSync) {
   );
   // Maps take their nodes, arrows and shares with them; shares with deleted users go too.
   const deleteDeleted = db.prepare(`DELETE FROM maps WHERE ${DELETED_OWNER}`);
-  const deleteDeletedShares = db.prepare(
-    "DELETE FROM map_shares WHERE username IN (SELECT value FROM json_each($ids))",
-  );
+  const deleteDeletedShares = db.prepare("DELETE FROM map_shares WHERE person IN (SELECT value FROM json_each($ids))");
 
   const count = (n: unknown) => (n as { n: number }).n;
   const roleOf = (row: MapRow): Role => (row.permission ? (row.permission === "write" ? "editor" : "viewer") : "owner");
@@ -385,7 +381,7 @@ export function createMaps(db: DatabaseSync) {
       if (person === user) invalid("A map can't be shared with its owner");
       return transaction(db, () => {
         ownMap(user, id, "Only its owner can share this map");
-        const before = new Map((selectShares.all(id) as unknown as Share[]).map((s) => [s.username, s.permission]));
+        const before = new Map((selectShares.all(id) as unknown as Share[]).map((s) => [s.id, s.permission]));
         if (!before.has(person)) {
           if (before.size >= LIMITS.sharesPerMap)
             invalid(`A map can be shared with at most ${LIMITS.sharesPerMap} people`);

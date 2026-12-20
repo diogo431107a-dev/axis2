@@ -131,7 +131,7 @@ Every endpoint but `/healthz` requires a Heimdall session on Tier 1 or above (`4
 | POST   | /api/maps/:id/move           | `{ afterId }` (null: first) → the maps in their new order                                                                                                           |
 | POST   | /api/maps/:id/ops            | `{ ops }` (at most 2,000) → `{ rev, rejected: [{ index, reason }] }`                                                                                                |
 | GET    | /api/maps/:id/changes        | `?since=<rev>` → the nodes and arrows changed since, deleted ones included; `{ reset: true }` if old                                                                |
-| GET    | /api/maps/:id/shares         | Who the map is shared with: `[{ username: <Heimdall id>, permission, person }]` (owner only)                                                                        |
+| GET    | /api/maps/:id/shares         | Who the map is shared with: `[{ id, permission, person }]`, `id` being Heimdall's (owner only)                                                                      |
 | POST   | /api/maps/:id/shares         | `{ q, permission }`: share with the account whose username or email is exactly `q` → `{ shares, added: { id, username, name, allowed } }`; `404` when there is none |
 | PUT    | /api/maps/:id/shares/:person | `{ permission }` for someone it is already shared with                                                                                                              |
 | DELETE | /api/maps/:id/shares/:person | Stop sharing with them (owner); `me` takes it off your own list                                                                                                     |

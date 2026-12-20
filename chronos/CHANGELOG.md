@@ -1,5 +1,9 @@
 # Chronos changelog
 
+## 0.0.16 — 2026-12-20
+
+- Nothing changes on screen. Inside the database, the list of who a calendar is shared with now calls its column `person` instead of `username`. It always held the person's Heimdall id, never their username; the old name could have led a future change to store usernames, which can change. Chronos renames it by itself the first time it starts; shares stay as they are.
+
 ## 0.0.14 — 2026-12-16
 
 - **Warns about overlapping events.** While you make an event, or change an event's time, Chronos checks it against the events of every calendar you have shown. If it overlaps any, a yellow note under the form lists them and offers the **next free** time of the same length within two weeks, with **Move it there** to take it. It is only advice: you can still save the event where it is. All-day events, and events with no length, don't count as busy.

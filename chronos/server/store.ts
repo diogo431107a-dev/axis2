@@ -240,7 +240,7 @@ export function createStore(db: DatabaseSync) {
     `SELECT c.id, c.owner, c.name, coalesce(s.color, c.color) AS color, coalesce(s.visible, c.visible) AS visible,
        c.position, c.source_name, c.imported_at, (SELECT count(*) FROM events e WHERE e.calendar_id = c.id) AS events,
        s.permission AS shared_as, EXISTS (SELECT 1 FROM calendar_shares x WHERE x.calendar_id = c.id) AS shared
-     FROM calendars c LEFT JOIN calendar_shares s ON s.calendar_id = c.id AND s.username = $user
+     FROM calendars c LEFT JOIN calendar_shares s ON s.calendar_id = c.id AND s.person = $user
      WHERE c.owner = $user OR s.permission IS NOT NULL
      ORDER BY c.owner <> $user, c.owner, CASE WHEN c.owner = $user THEN c.position END, lower(c.name), c.created_at, c.id`,
   );
@@ -252,28 +252,28 @@ export function createStore(db: DatabaseSync) {
     "UPDATE calendars SET name = ?, color = ?, visible = ?, updated_at = ? WHERE id = ?",
   );
   const updateShareView = db.prepare(
-    "UPDATE calendar_shares SET color = ?, visible = ? WHERE calendar_id = ? AND username = ?",
+    "UPDATE calendar_shares SET color = ?, visible = ? WHERE calendar_id = ? AND person = ?",
   );
   const markImported = db.prepare("UPDATE calendars SET source_name = ?, imported_at = ?, updated_at = ? WHERE id = ?");
   const deleteCalendarRow = db.prepare("DELETE FROM calendars WHERE id = ?");
 
   const selectShares = db.prepare(
-    "SELECT username, permission FROM calendar_shares WHERE calendar_id = ? ORDER BY username",
+    "SELECT person AS id, permission FROM calendar_shares WHERE calendar_id = ? ORDER BY person",
   );
   const insertShare = db.prepare(
-    "INSERT INTO calendar_shares (calendar_id, username, permission, color, visible) VALUES (?, ?, ?, ?, 1)",
+    "INSERT INTO calendar_shares (calendar_id, person, permission, color, visible) VALUES (?, ?, ?, ?, 1)",
   );
   const updateSharePermission = db.prepare(
-    "UPDATE calendar_shares SET permission = ? WHERE calendar_id = ? AND username = ?",
+    "UPDATE calendar_shares SET permission = ? WHERE calendar_id = ? AND person = ?",
   );
-  const deleteShare = db.prepare("DELETE FROM calendar_shares WHERE calendar_id = ? AND username = ?");
+  const deleteShare = db.prepare("DELETE FROM calendar_shares WHERE calendar_id = ? AND person = ?");
 
   const selectEvent = db.prepare("SELECT * FROM events WHERE id = ?");
   // Timed events that overlap [from, to) (one with no length counts at its start), and all-day
   // events on any day from `fromDate` up to, not including, `toDate`.
   const selectRange = db.prepare(
     `SELECT * FROM events WHERE calendar_id IN (
-       SELECT id FROM calendars WHERE owner = $user UNION SELECT calendar_id FROM calendar_shares WHERE username = $user
+       SELECT id FROM calendars WHERE owner = $user UNION SELECT calendar_id FROM calendar_shares WHERE person = $user
      ) AND (
        (all_day = 0 AND start_at < $to AND (end_at > $from OR start_at >= $from))
        OR (all_day = 1 AND start_date < $toDate AND end_date > $fromDate))
@@ -317,7 +317,7 @@ export function createStore(db: DatabaseSync) {
     ...["calendars", "settings", "daily_emails", "push_subscriptions", "push_sent"].map((table) =>
       db.prepare(`DELETE FROM ${table} WHERE ${DELETED_OWNER}`),
     ),
-    db.prepare("DELETE FROM calendar_shares WHERE username IN (SELECT value FROM json_each($ids))"),
+    db.prepare("DELETE FROM calendar_shares WHERE person IN (SELECT value FROM json_each($ids))"),
   ];
   const selectDeletedSeq = db.prepare("SELECT value FROM meta WHERE key = 'deleted_seq'");
   const saveDeletedSeq = db.prepare(
@@ -618,8 +618,8 @@ export function createStore(db: DatabaseSync) {
     },
 
     // ── Sharing ───────────────────────────────────────────────────────────────────────────────
-    // A share's `username` holds Heimdall's id for the person: index.ts finds it from what the
-    // owner typed, and adds the current names when it answers.
+    // A share's `person` column, `id` in a Share, holds Heimdall's id for the person: index.ts finds
+    // it from what the owner typed, and adds the current names when it answers.
 
     /** Who the calendar is shared with. Only its owner can ask. */
     shares(user: string, id: string): Share[] {
@@ -637,7 +637,7 @@ export function createStore(db: DatabaseSync) {
       if (person === user) invalid("A calendar can't be shared with its owner");
       return transaction(() => {
         ownedRow(user, id, "Only the owner can share this calendar");
-        const before = new Map(listShares(id).map((s) => [s.username, s.permission]));
+        const before = new Map(listShares(id).map((s) => [s.id, s.permission]));
         if (!before.has(person)) {
           if (before.size >= LIMITS.sharesPerCalendar) {
             invalid(`A calendar can be shared with at most ${LIMITS.sharesPerCalendar} people`);
@@ -649,10 +649,10 @@ export function createStore(db: DatabaseSync) {
     },
 
     /** Stops sharing the calendar with one person. The owner can remove anyone; anyone can remove themselves. */
-    removeShare(user: string, id: string, username: string): void {
+    removeShare(user: string, id: string, person: string): void {
       const row = calendarRow(user, id);
-      if (row.owner !== user && username !== user) forbidden("Only the owner can change who sees this calendar");
-      if (deleteShare.run(id, username).changes === 0) {
+      if (row.owner !== user && person !== user) forbidden("Only the owner can change who sees this calendar");
+      if (deleteShare.run(id, person).changes === 0) {
         throw new StoreError(404, "The calendar isn't shared with them", "not-found");
       }
     },

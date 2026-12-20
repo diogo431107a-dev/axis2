@@ -82,9 +82,12 @@ export function heimdallAuth(options: HeimdallOptions = {}) {
       // shows them the plans page instead of signing them in again.
       return sendJson(res, 401, { error: "No access to this module", loginUrl: publicUrl, noAccess: true });
     }
-    const body = r.ok ? ((await r.json().catch(() => null)) as Partial<HeimdallUser> | null) : null;
-    if (typeof body?.id !== "string" || typeof body.username !== "string" || typeof body.name !== "string") {
-      console.error(`Heimdall /whoami answered ${r.status} without a user`);
+    const body = (await r.json().catch(() => null)) as (Partial<HeimdallUser> & { error?: unknown }) | null;
+    if (!r.ok || typeof body?.id !== "string" || typeof body.username !== "string" || typeof body.name !== "string") {
+      // Heimdall's reason, when it gives one, e.g. "No such module: calendr" for a module set up
+      // with a name Heimdall doesn't know.
+      const why = !r.ok && typeof body?.error === "string" ? `: ${body.error}` : " without a user";
+      console.error(`Heimdall /whoami answered ${r.status}${why}`);
       return sendJson(res, 503, { error: "Sign-in service unavailable" });
     }
     const found: HeimdallUser = { id: body.id, username: body.username, name: body.name };

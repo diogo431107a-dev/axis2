@@ -235,7 +235,7 @@ async function people(ids: Iterable<string>): Promise<Map<string, Person>> {
 /** The lists of shares with the names of everyone in them. */
 async function withPeople(shares: Shares): Promise<Shares> {
   const ids = new Set<string>();
-  for (const b of shares.byMe) for (const s of b.shares) ids.add(s.username);
+  for (const b of shares.byMe) for (const s of b.shares) ids.add(s.id);
   for (const s of shares.withMe) ids.add(s.owner);
   if (ids.size === 0) return shares;
   return { ...shares, people: Object.fromEntries(await people(ids)) };
@@ -243,8 +243,8 @@ async function withPeople(shares: Shares): Promise<Shares> {
 
 /** Shares with the current names of the people in them. */
 async function named(shares: Share[]): Promise<Share[]> {
-  const names = await people(shares.map((s) => s.username));
-  return shares.map((s) => ({ ...s, person: names.get(s.username) ?? null }));
+  const names = await people(shares.map((s) => s.id));
+  return shares.map((s) => ({ ...s, person: names.get(s.id) ?? null }));
 }
 
 // The whole tree, as the page loads it
@@ -325,7 +325,7 @@ app.put("/api/nodes/:id/shares/:person", async (req, res) => {
   const { id: user } = auth.user(req);
   const { permission } = (req.body ?? {}) as { permission?: unknown };
   try {
-    if (!tree.shares(user, req.params.id).some((s) => s.username === req.params.person))
+    if (!tree.shares(user, req.params.id).some((s) => s.id === req.params.person))
       return void res.status(404).json({ error: "The bullet isn't shared with them" });
     const notify = new Set<string>();
     const shares = tree.putShare(user, req.params.id, req.params.person, permission, notify);

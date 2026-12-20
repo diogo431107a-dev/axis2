@@ -45,6 +45,15 @@ const migrations: ((db: DatabaseSync) => void)[] = [
       CREATE INDEX note_shares_username ON note_shares (username);
     `);
   },
+  // v3: note_shares.username becomes person. It always held Heimdall's id for the person, never a
+  // username; the old name invited storing one.
+  (db) => {
+    db.exec(`
+      ALTER TABLE note_shares RENAME COLUMN username TO person;
+      DROP INDEX note_shares_username;
+      CREATE INDEX note_shares_person ON note_shares (person);
+    `);
+  },
 ];
 
 /** Opens (creating if needed) the database at `file` and brings its schema up to date. */

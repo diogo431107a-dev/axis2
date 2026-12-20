@@ -2,6 +2,10 @@
 
 What changed in Yggdrasil, newest first. Each version is tagged in git as `yggdrasil-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
+## 0.0.17 — 2026-12-20
+
+- Nothing changes on screen. Inside the database, the lists of who a bullet is shared with, of their own collapsed and starred bullets, and of whose pages must reload, now call their column `person` instead of `username`. It always held the person's Heimdall id, never their username; the old name could have led a future change to store usernames, which can change. Yggdrasil renames it by itself the first time it starts; shares, stars and collapsed bullets stay as they are.
+
 ## 0.0.15 — 2026-12-17
 
 - **Import from CherryTree.** In **Your data…**, **Import CherryTree…** takes a `.ctb` or `.ctd` document, or drop one on the outline. Everything lands under one new bullet, replacing nothing, and one undo takes it out again. Each node becomes a bullet with the lines of its page inside it, lists nested, followed by its subnodes. Bold, italic, strikethrough and monospace text, links (also between nodes), checked boxes, tags and bookmarks come along; code boxes and tables go into a bullet's note. Images and attached files are uploaded and appear where they were; until then their names stand there. Colours, underlining and text sizes are left out, as Yggdrasil has none. A password-protected document (`.ctz`, `.ctx`) has to be saved without a password in CherryTree first.

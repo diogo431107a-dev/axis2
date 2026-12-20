@@ -1391,15 +1391,17 @@ export function createApp(cfg: AppConfig) {
   /**
    * A module's server forwards the browser's Cookie header here on every request. 200 with the
    * user if they may use the module, 401 if nobody is signed in, 403 if their tier doesn't include
-   * it. Only a 200 counts as use of the session.
+   * it. Only a 200 counts as use of the session. A name Heimdall doesn't know is a 400, as on the
+   * /internal lookups: a module set up wrong, not a user without access.
    */
   function getWhoami(ctx: Ctx): void {
     const key = ctx.url.searchParams.get("module");
     if (!key) return sendJson(ctx.res, 400, { error: "Say which module is asking: /whoami?module=<name>" });
+    const module = cfg.modules.get(key);
+    if (!module) return sendJson(ctx.res, 400, { error: `No such module: ${key}`, module: key });
     const cur = ctx.current;
     if (!cur) return sendJson(ctx.res, 401, { error: "Not signed in" });
-    const module = cfg.modules.get(key);
-    if (!module || !canOpen(cur.user.tier, module.tier)) {
+    if (!canOpen(cur.user.tier, module.tier)) {
       return sendJson(ctx.res, 403, { error: "No access", noAccess: true, module: key });
     }
     sessions.touch(cur.session);

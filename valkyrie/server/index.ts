@@ -87,8 +87,8 @@ async function withOwners(user: string, list: Board[]): Promise<Board[]> {
 
 /** Shares with the current names of the people in them. */
 async function named(shares: Share[]): Promise<Share[]> {
-  const names = await people(shares.map((s) => s.username));
-  return shares.map((s) => ({ ...s, person: names.get(s.username) ?? null }));
+  const names = await people(shares.map((s) => s.id));
+  return shares.map((s) => ({ ...s, person: names.get(s.id) ?? null }));
 }
 
 app.get("/api/boards", async (req, res) => {
@@ -143,7 +143,7 @@ app.post("/api/boards/:id/shares", async (req, res) => {
 });
 app.put("/api/boards/:id/shares/:person", async (req, res) => {
   const { permission } = (req.body ?? {}) as { permission?: unknown };
-  if (!store.shares(owner(req), req.params.id).some((s) => s.username === req.params.person)) {
+  if (!store.shares(owner(req), req.params.id).some((s) => s.id === req.params.person)) {
     return void res
       .status(404)
       .json({ error: "The board isn't shared with them", code: "not-found" } satisfies ApiError);

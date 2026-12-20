@@ -136,7 +136,7 @@ export interface Person {
 /** Someone a group is shared with. */
 export interface Share {
   /** Heimdall's id for them */
-  username: string;
+  id: string;
   permission: Permission;
   /** their current names, added by the server; null when Heimdall doesn't know them */
   person?: Person | null;
