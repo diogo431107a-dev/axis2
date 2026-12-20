@@ -82,10 +82,10 @@ export function ShareDialog({ id, onClose }: { id: string; onClose: () => void }
 
   async function remove(share: Share) {
     const done = await run(async () => {
-      await shareRequest(o, "DELETE", `${base}/${encodeURIComponent(share.username)}`);
+      await shareRequest(o, "DELETE", `${base}/${encodeURIComponent(share.id)}`);
       return true;
     });
-    if (done) setShares((list) => list?.filter((s) => s.username !== share.username) ?? null);
+    if (done) setShares((list) => list?.filter((s) => s.id !== share.id) ?? null);
   }
 
   return (
@@ -176,13 +176,13 @@ export function ShareDialog({ id, onClose }: { id: string; onClose: () => void }
           ) : (
             <ul className="divide-y divide-gray-100 rounded-md border border-gray-200">
               {shares.map((s) => (
-                <li key={s.username} className="flex items-center gap-2 px-3 py-2 text-sm">
+                <li key={s.id} className="flex items-center gap-2 px-3 py-2 text-sm">
                   <span className="min-w-0 flex-1 truncate text-gray-700">{who(s.person)}</span>
                   <select
                     aria-label={`What ${who(s.person)} may do`}
                     value={s.permission}
                     disabled={busy}
-                    onChange={(e) => void change(s.username, e.target.value as Permission)}
+                    onChange={(e) => void change(s.id, e.target.value as Permission)}
                     className={`${field} py-1`}
                   >
                     {PERMISSIONS.map((p) => (

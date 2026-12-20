@@ -74,8 +74,8 @@ export type Role = "owner" | "editor" | "viewer";
 
 /** Someone a bullet is shared with. */
 export interface Share {
-  /** Heimdall's id for the person (the field keeps its Axis 1 name). */
-  username: string;
+  /** Heimdall's id for the person. */
+  id: string;
   permission: Permission;
   /** Their current names, added by the server in the share dialog; null when Heimdall doesn't know them. */
   person?: Person | null;

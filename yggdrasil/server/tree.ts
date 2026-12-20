@@ -73,7 +73,7 @@ interface ViewRow {
 interface ShareRow {
   node_id: string;
   owner: string;
-  username: string;
+  person: string;
   permission: Permission;
 }
 
@@ -185,27 +185,27 @@ export function createTree(db: DatabaseSync) {
   const selectFileIds = db.prepare("SELECT id FROM files");
 
   // Sharing
-  const SHARE_COLUMNS = "s.node_id, n.owner, s.username, s.permission FROM shares s JOIN nodes n ON n.id = s.node_id";
-  const selectSharesWith = db.prepare(`SELECT ${SHARE_COLUMNS} WHERE s.username = ? ORDER BY n.owner, s.node_id`);
-  const selectSharesBy = db.prepare(`SELECT ${SHARE_COLUMNS} WHERE n.owner = ? ORDER BY s.node_id, s.username`);
-  const selectNodeShares = db.prepare("SELECT username, permission FROM shares WHERE node_id = ? ORDER BY username");
-  const insertShare = db.prepare("INSERT INTO shares (node_id, username, permission) VALUES (?, ?, ?)");
-  const updateShare = db.prepare("UPDATE shares SET permission = ? WHERE node_id = ? AND username = ?");
-  const deleteShare = db.prepare("DELETE FROM shares WHERE node_id = ? AND username = ?");
-  const selectView = db.prepare("SELECT collapsed, starred FROM node_views WHERE node_id = ? AND username = ?");
-  const selectViews = db.prepare("SELECT node_id, collapsed, starred FROM node_views WHERE username = ?");
-  const selectViewsSince = db.prepare("SELECT node_id FROM node_views WHERE username = ? AND rev > ?");
+  const SHARE_COLUMNS = "s.node_id, n.owner, s.person, s.permission FROM shares s JOIN nodes n ON n.id = s.node_id";
+  const selectSharesWith = db.prepare(`SELECT ${SHARE_COLUMNS} WHERE s.person = ? ORDER BY n.owner, s.node_id`);
+  const selectSharesBy = db.prepare(`SELECT ${SHARE_COLUMNS} WHERE n.owner = ? ORDER BY s.node_id, s.person`);
+  const selectNodeShares = db.prepare("SELECT person AS id, permission FROM shares WHERE node_id = ? ORDER BY person");
+  const insertShare = db.prepare("INSERT INTO shares (node_id, person, permission) VALUES (?, ?, ?)");
+  const updateShare = db.prepare("UPDATE shares SET permission = ? WHERE node_id = ? AND person = ?");
+  const deleteShare = db.prepare("DELETE FROM shares WHERE node_id = ? AND person = ?");
+  const selectView = db.prepare("SELECT collapsed, starred FROM node_views WHERE node_id = ? AND person = ?");
+  const selectViews = db.prepare("SELECT node_id, collapsed, starred FROM node_views WHERE person = ?");
+  const selectViewsSince = db.prepare("SELECT node_id FROM node_views WHERE person = ? AND rev > ?");
   const upsertView = db.prepare(`
-    INSERT INTO node_views (node_id, username, collapsed, starred, rev) VALUES (?, ?, ?, ?, ?)
-    ON CONFLICT (node_id, username) DO UPDATE SET collapsed = excluded.collapsed, starred = excluded.starred, rev = excluded.rev`);
-  const selectReset = db.prepare("SELECT rev FROM resets WHERE username = ?");
+    INSERT INTO node_views (node_id, person, collapsed, starred, rev) VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT (node_id, person) DO UPDATE SET collapsed = excluded.collapsed, starred = excluded.starred, rev = excluded.rev`);
+  const selectReset = db.prepare("SELECT rev FROM resets WHERE person = ?");
   const upsertReset = db.prepare(
-    "INSERT INTO resets (username, rev) VALUES (?, ?) ON CONFLICT (username) DO UPDATE SET rev = excluded.rev",
+    "INSERT INTO resets (person, rev) VALUES (?, ?) ON CONFLICT (person) DO UPDATE SET rev = excluded.rev",
   );
 
   // $ids: a JSON array of Heimdall user ids.
   const DELETED_OWNER = "owner IN (SELECT value FROM json_each($ids))";
-  const DELETED_USER = "username IN (SELECT value FROM json_each($ids))";
+  const DELETED_USER = "person IN (SELECT value FROM json_each($ids))";
   const countDeletedOwners = db.prepare(
     `SELECT owner, count(*) AS rows FROM nodes WHERE ${DELETED_OWNER} GROUP BY owner ORDER BY owner`,
   );
@@ -413,7 +413,7 @@ export function createTree(db: DatabaseSync) {
     const byMe = new Map<string, Share[]>();
     for (const s of selectSharesBy.all(user) as unknown as ShareRow[]) {
       const list = byMe.get(s.node_id) ?? [];
-      list.push({ username: s.username, permission: s.permission });
+      list.push({ id: s.person, permission: s.permission });
       byMe.set(s.node_id, list);
     }
     const { seen } = seer(granted);
@@ -425,7 +425,7 @@ export function createTree(db: DatabaseSync) {
 
   /** Everyone who sees part of `owner`'s tree: them, and the people they share bullets with. */
   function audienceOf(owner: string): string[] {
-    return [owner, ...(selectSharesBy.all(owner) as unknown as ShareRow[]).map((s) => s.username)];
+    return [owner, ...(selectSharesBy.all(owner) as unknown as ShareRow[]).map((s) => s.person)];
   }
 
   /** The people a bullet at or above `id` in `owner`'s tree is shared with. */
@@ -433,7 +433,7 @@ export function createTree(db: DatabaseSync) {
     const out = new Set<string>();
     if (ownerShares.length === 0 || id === null) return out;
     const above = chain(id);
-    for (const s of ownerShares) if (above.has(s.node_id)) out.add(s.username);
+    for (const s of ownerShares) if (above.has(s.node_id)) out.add(s.person);
     return out;
   }
 
@@ -538,8 +538,7 @@ export function createTree(db: DatabaseSync) {
         if (role === "viewer") return READ_ONLY;
         if (!canWrite(placeRole(user, row!.parent_id, row!.owner, granted, memo))) return NOT_YOURS_TO_MOVE;
         // Whoever a bullet at or under it is shared with loses it, or gets it back, as a whole.
-        for (const s of batch.sharesBy(row!.owner))
-          if (isAncestorOrSelf(op.id, s.node_id)) batch.resets.add(s.username);
+        for (const s of batch.sharesBy(row!.owner)) if (isAncestorOrSelf(op.id, s.node_id)) batch.resets.add(s.person);
         setDeleted.run(op.op === "delete" ? now : null, rev, now, op.id);
         if (op.op === "restore") touchDescendants.run({ $id: op.id, $rev: rev });
         memo.clear();
@@ -704,7 +703,7 @@ export function createTree(db: DatabaseSync) {
       if (person === user) throw new AccessError(400, "A bullet can't be shared with its owner");
       return transaction(() => {
         ownLiveNode(user, id, "Only its owner can share this bullet");
-        const before = new Map(shareList(id).map((s) => [s.username, s.permission]));
+        const before = new Map(shareList(id).map((s) => [s.id, s.permission]));
         if (!before.has(person)) {
           if (before.size >= LIMITS.sharesPerBullet)
             throw new AccessError(400, `A bullet can be shared with at most ${LIMITS.sharesPerBullet} people`);
@@ -724,16 +723,16 @@ export function createTree(db: DatabaseSync) {
      * Stops sharing a bullet with one person. Its owner can remove anyone; anyone can remove
      * themselves ("Remove from my list").
      */
-    removeShare(user: string, id: string, username: string, notify: Set<string> = new Set()): void {
+    removeShare(user: string, id: string, person: string, notify: Set<string> = new Set()): void {
       transaction(() => {
         const row = selectNode.get(id) as Row | undefined;
         if (!row || !roleOf(user, row, grantedTo(user))) throw new AccessError(404, "No such bullet");
-        if (row.owner !== user && username !== user)
+        if (row.owner !== user && person !== user)
           throw new AccessError(403, "Only its owner can change who sees this bullet");
-        if (Number(deleteShare.run(id, username).changes) === 0)
+        if (Number(deleteShare.run(id, person).changes) === 0)
           throw new AccessError(404, "The bullet isn't shared with them");
-        newRev([username]);
-        for (const u of [user, row.owner, username]) notify.add(u);
+        newRev([person]);
+        for (const u of [user, row.owner, person]) notify.add(u);
       });
     },
 

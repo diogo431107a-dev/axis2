@@ -18,8 +18,8 @@ export function createEvents() {
   heartbeat.unref();
 
   return {
-    /** Keeps `res` open as `username`'s event stream until either side closes it. */
-    subscribe(username: string, req: IncomingMessage, res: ServerResponse): void {
+    /** Keeps `res` open as `user`'s event stream until either side closes it. */
+    subscribe(user: string, req: IncomingMessage, res: ServerResponse): void {
       res.writeHead(200, {
         "Content-Type": "text/event-stream; charset=utf-8",
         "Cache-Control": "no-store",
@@ -30,22 +30,22 @@ export function createEvents() {
       // How long the browser waits before reconnecting after the stream ends.
       res.write("retry: 2000\n\n");
 
-      let set = streams.get(username);
-      if (!set) streams.set(username, (set = new Set()));
+      let set = streams.get(user);
+      if (!set) streams.set(user, (set = new Set()));
       set.add(res);
 
       const timer = setTimeout(() => res.end(), MAX_STREAM_MS);
       req.on("close", () => {
         clearTimeout(timer);
         set.delete(res);
-        if (set.size === 0 && streams.get(username) === set) streams.delete(username);
+        if (set.size === 0 && streams.get(user) === set) streams.delete(user);
       });
     },
 
-    /** Tells every open tab of `username` that their tree changed. */
-    publish(username: string, event: RevEvent): void {
+    /** Tells every open tab of `user` that their tree changed. */
+    publish(user: string, event: RevEvent): void {
       const message = `event: rev\ndata: ${JSON.stringify(event)}\n\n`;
-      for (const res of streams.get(username) ?? []) res.write(message);
+      for (const res of streams.get(user) ?? []) res.write(message);
     },
 
     /** Ends every stream, so the server can shut down. */
