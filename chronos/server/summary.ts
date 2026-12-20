@@ -49,8 +49,8 @@ export function createSummaries(db: DatabaseSync) {
     `SELECT e.title, c.name AS calendar, e.all_day, e.start_at, e.end_at, e.start_date, e.end_date, e.location
        FROM events e
        JOIN calendars c ON c.id = e.calendar_id
-       LEFT JOIN calendar_shares s ON s.calendar_id = c.id AND s.username = $user
-      WHERE ((c.owner = $user AND c.visible = 1) OR (s.username IS NOT NULL AND s.visible = 1))
+       LEFT JOIN calendar_shares s ON s.calendar_id = c.id AND s.person = $user
+      WHERE ((c.owner = $user AND c.visible = 1) OR (s.person IS NOT NULL AND s.visible = 1))
         AND ((e.all_day = 0 AND e.start_at < $to AND (e.end_at > $from OR e.start_at >= $from))
           OR (e.all_day = 1 AND e.start_date < $toDate AND e.end_date > $fromDate))
       ORDER BY e.all_day DESC, coalesce(e.start_date, e.start_at), e.title, e.id`,

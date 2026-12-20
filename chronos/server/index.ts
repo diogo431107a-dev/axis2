@@ -95,8 +95,8 @@ async function people(ids: Iterable<string>): Promise<Map<string, Person>> {
 
 /** Shares with the current names of the people in them. */
 async function named(shares: Share[]): Promise<Share[]> {
-  const names = await people(shares.map((s) => s.username));
-  return shares.map((s) => ({ ...s, person: names.get(s.username) ?? null }));
+  const names = await people(shares.map((s) => s.id));
+  return shares.map((s) => ({ ...s, person: names.get(s.id) ?? null }));
 }
 
 /** Calendars with the names of their owners (when shared with the user) and of the people they're shared with. */
@@ -104,14 +104,14 @@ async function withNames(user: string, calendars: Calendar[]): Promise<Calendar[
   const ids = new Set<string>();
   for (const c of calendars) {
     if (c.owner !== user) ids.add(c.owner);
-    for (const s of c.shares ?? []) ids.add(s.username);
+    for (const s of c.shares ?? []) ids.add(s.id);
   }
   if (ids.size === 0) return calendars;
   const names = await people(ids);
   return calendars.map((c) => ({
     ...c,
     ...(c.owner !== user && { ownerPerson: names.get(c.owner) ?? null }),
-    ...(c.shares && { shares: c.shares.map((s) => ({ ...s, person: names.get(s.username) ?? null })) }),
+    ...(c.shares && { shares: c.shares.map((s) => ({ ...s, person: names.get(s.id) ?? null })) }),
   }));
 }
 
@@ -157,7 +157,7 @@ app.post("/api/calendars/:id/shares", async (req, res) => {
 app.put("/api/calendars/:id/shares/:person", async (req, res) => {
   const body = (req.body ?? {}) as { permission?: unknown };
   const id = req.params.id;
-  if (!store.shares(owner(req), id).some((s) => s.username === req.params.person)) {
+  if (!store.shares(owner(req), id).some((s) => s.id === req.params.person)) {
     return void res.status(404).json({ error: "The calendar isn't shared with them", code: "not-found" });
   }
   res.json(await named(store.putShare(owner(req), id, req.params.person, body.permission)));

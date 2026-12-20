@@ -327,12 +327,12 @@ describe("users deleted in Heimdall", () => {
 
 describe("sharing", () => {
   // Makes the share list exactly this, one person at a time, as the page does.
-  const share = (shares: { username: string; permission: string }[], id = cal, by = "odin") => {
+  const share = (shares: { id: string; permission: string }[], id = cal, by = "odin") => {
     for (const s of store.shares(by, id)) {
-      if (!shares.some((x) => x.username === s.username)) store.removeShare(by, id, s.username);
+      if (!shares.some((x) => x.id === s.id)) store.removeShare(by, id, s.id);
     }
     let out = store.shares(by, id);
-    for (const s of shares) out = store.putShare(by, id, s.username, s.permission);
+    for (const s of shares) out = store.putShare(by, id, s.id, s.permission);
     return out;
   };
   const freyas = () => store.calendars("freya").find((c) => c.id === cal);
@@ -340,10 +340,10 @@ describe("sharing", () => {
 
   it("shows a calendar and its events to those it is shared with, and only to them", () => {
     const { id } = store.createEvent("odin", timed());
-    expect(share([{ username: "freya", permission: "read" }])).toEqual([{ username: "freya", permission: "read" }]);
+    expect(share([{ id: "freya", permission: "read" }])).toEqual([{ id: "freya", permission: "read" }]);
     expect(freyas()).toMatchObject({ owner: "odin", role: "viewer", shared: true, name: "Personal", events: 1 });
     expect(freyas()!.shares).toBeUndefined();
-    expect(store.calendars("odin")[0]).toMatchObject({ role: "owner", shared: true, shares: [{ username: "freya" }] });
+    expect(store.calendars("odin")[0]).toMatchObject({ role: "owner", shared: true, shares: [{ id: "freya" }] });
     expect(store.events("freya", range).map((e) => e.id)).toEqual([id]);
     expect(store.event("freya", id).title).toBe("Lunch");
     expect(store.calendarEvents("freya", cal)).toHaveLength(1);
@@ -355,7 +355,7 @@ describe("sharing", () => {
 
   it("lets a reader read, and nothing else", () => {
     const { id, rev } = store.createEvent("odin", timed());
-    share([{ username: "freya", permission: "read" }]);
+    share([{ id: "freya", permission: "read" }]);
     expect(refusal(() => store.createEvent("freya", timed())).status).toBe(403);
     expect(refusal(() => store.putEvent("freya", id, timed({ rev, title: "Mine" }))).code).toBe("forbidden");
     expect(refusal(() => store.deleteEvent("freya", id)).status).toBe(403);
@@ -367,7 +367,7 @@ describe("sharing", () => {
   });
 
   it("lets an editor change the events, which stay the owner's", () => {
-    share([{ username: "freya", permission: "write" }]);
+    share([{ id: "freya", permission: "write" }]);
     expect(freyas()!.role).toBe("editor");
     const { id, rev } = store.createEvent("freya", timed({ title: "Dinner" }));
     const saved = store.putEvent("freya", id, timed({ rev, title: "Supper" }));
@@ -382,7 +382,7 @@ describe("sharing", () => {
   });
 
   it("leaves the calendar itself and who sees it to its owner", () => {
-    share([{ username: "freya", permission: "write" }]);
+    share([{ id: "freya", permission: "write" }]);
     expect(refusal(() => store.updateCalendar("freya", cal, { name: "Ours" })).status).toBe(403);
     expect(refusal(() => store.deleteCalendar("freya", cal)).status).toBe(403);
     expect(refusal(() => store.putShare("freya", cal, "thor", "read")).status).toBe(403);
@@ -400,36 +400,36 @@ describe("sharing", () => {
     expect(store.calendars("odin")[0]!.shared).toBe(false);
     // Sharing again with the same person changes what they may do: they are listed once.
     store.putShare("odin", cal, "freya", "read");
-    expect(store.putShare("odin", cal, "freya", "write")).toEqual([{ username: "freya", permission: "write" }]);
+    expect(store.putShare("odin", cal, "freya", "write")).toEqual([{ id: "freya", permission: "write" }]);
   });
 
   it("shares a calendar with at most 50 people", () => {
     for (let i = 0; i < LIMITS.sharesPerCalendar; i++) store.putShare("odin", cal, `user-${i}`, "read");
     expect(refusal(() => store.putShare("odin", cal, "one-more", "read")).code).toBe("invalid");
     // Someone already on the list can still be changed.
-    expect(store.putShare("odin", cal, "user-0", "write")[0]).toEqual({ username: "user-0", permission: "write" });
+    expect(store.putShare("odin", cal, "user-0", "write")[0]).toEqual({ id: "user-0", permission: "write" });
   });
 
   it("gives each person their own colour and visibility, kept when the list is saved again", () => {
     store.createCalendar("freya", { name: "Mine", color: "indigo" });
-    share([{ username: "freya", permission: "read" }]);
+    share([{ id: "freya", permission: "read" }]);
     expect(freyas()).toMatchObject({ color: "sky", visible: true });
     store.updateCalendar("freya", cal, { name: "Personal", color: "rose", visible: false });
     expect(freyas()).toMatchObject({ color: "rose", visible: false });
     expect(store.calendars("odin")[0]).toMatchObject({ color: "indigo", visible: true });
     share([
-      { username: "freya", permission: "write" },
-      { username: "thor", permission: "read" },
+      { id: "freya", permission: "write" },
+      { id: "thor", permission: "read" },
     ]);
     expect(freyas()).toMatchObject({ color: "rose", visible: false, role: "editor" });
-    share([{ username: "thor", permission: "read" }]);
+    share([{ id: "thor", permission: "read" }]);
     expect(freyas()).toBeUndefined();
   });
 
   it("lets someone take a shared calendar off their list", () => {
     share([
-      { username: "freya", permission: "read" },
-      { username: "thor", permission: "read" },
+      { id: "freya", permission: "read" },
+      { id: "thor", permission: "read" },
     ]);
     store.removeShare("freya", cal, "freya");
     expect(freyas()).toBeUndefined();
@@ -449,7 +449,7 @@ describe("sharing", () => {
   });
 
   it("keeps shared calendars out of the backup, and drops shares with deleted users", () => {
-    share([{ username: "freya", permission: "read" }]);
+    share([{ id: "freya", permission: "read" }]);
     store.createCalendar("freya", { name: "Personal" });
     expect(
       createDataExchange(db)

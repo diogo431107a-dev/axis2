@@ -57,8 +57,8 @@ export interface Person {
 
 /** Someone a calendar is shared with. */
 export interface Share {
-  /** Heimdall's id for them (the field keeps its Axis 1 name) */
-  username: string;
+  /** Heimdall's id for them */
+  id: string;
   permission: Permission;
   /** their current names, added by the server; null when Heimdall doesn't know them (any more) */
   person?: Person | null;
