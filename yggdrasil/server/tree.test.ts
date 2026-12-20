@@ -278,8 +278,8 @@ describe("sharing", () => {
       { op: "create", id: ids.private, parentId: ids.home, rank: "a1", content: "Private" },
     ]);
   });
-  const share = (permission: "read" | "write", username = FREYA, notify?: Set<string>) =>
-    tree.putShare(ODIN, ids.shared, username, permission, notify);
+  const share = (permission: "read" | "write", person = FREYA, notify?: Set<string>) =>
+    tree.putShare(ODIN, ids.shared, person, permission, notify);
   const freyaNode = (id: string) => tree.load(FREYA).nodes.find((n) => n.id === id);
   const READ_ONLY = "shared with you to read only";
   const OWNER_ONLY = "only its owner can move or delete this bullet";
@@ -287,16 +287,16 @@ describe("sharing", () => {
 
   it("shows the recipient the shared bullet and everything under it, without its parent", () => {
     const notify = new Set<string>();
-    expect(share("read", FREYA, notify)).toEqual([{ username: FREYA, permission: "read" }]);
+    expect(share("read", FREYA, notify)).toEqual([{ id: FREYA, permission: "read" }]);
     expect(notify).toEqual(new Set([ODIN, FREYA]));
     const freya = tree.load(FREYA);
     expect(shape(freya.nodes)).toBe("Shared(One(Deep) Two)");
     expect(freya.shares).toEqual({ byMe: [], withMe: [{ id: ids.shared, owner: ODIN, permission: "read" }] });
     expect(tree.load(ODIN).shares).toEqual({
-      byMe: [{ id: ids.shared, shares: [{ username: FREYA, permission: "read" }] }],
+      byMe: [{ id: ids.shared, shares: [{ id: FREYA, permission: "read" }] }],
       withMe: [],
     });
-    expect(tree.shares(ODIN, ids.shared)).toEqual([{ username: FREYA, permission: "read" }]);
+    expect(tree.shares(ODIN, ids.shared)).toEqual([{ id: FREYA, permission: "read" }]);
     expect(visible(THOR)).toBe("");
   });
 
@@ -317,9 +317,9 @@ describe("sharing", () => {
     const notify = new Set<string>();
     expect(share("write", THOR, notify)).toEqual(
       [
-        { username: FREYA, permission: "read" },
-        { username: THOR, permission: "write" },
-      ].sort((a, b) => a.username.localeCompare(b.username)),
+        { id: FREYA, permission: "read" },
+        { id: THOR, permission: "write" },
+      ].sort((a, b) => a.id.localeCompare(b.id)),
     );
     expect(notify).toEqual(new Set([ODIN, FREYA, THOR]));
     const rev = tree.currentRev();
@@ -328,7 +328,7 @@ describe("sharing", () => {
     expect(tree.currentRev()).toBe(rev); // nothing changed, nobody hears of it
     expect(same.size).toBe(0);
     share("read", THOR);
-    expect(tree.shares(ODIN, ids.shared).find((s) => s.username === THOR)?.permission).toBe("read");
+    expect(tree.shares(ODIN, ids.shared).find((s) => s.id === THOR)?.permission).toBe("read");
     for (let i = 2; i < LIMITS.sharesPerBullet; i++) tree.putShare(ODIN, ids.shared, `user-${i}`, "read");
     expect(() => tree.putShare(ODIN, ids.shared, "one-more", "read")).toThrow(/at most 50/);
     // Someone already on the list can still be changed.

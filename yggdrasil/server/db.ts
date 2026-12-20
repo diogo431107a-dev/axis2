@@ -84,6 +84,19 @@ const migrations: ((db: DatabaseSync) => void)[] = [
       CREATE INDEX file_refs_node ON file_refs (node_id);
     `);
   },
+  // v4: the username columns of shares, node_views and resets become person. They always held
+  // Heimdall's id for the person, never a username; the old name invited storing one.
+  (db) => {
+    db.exec(`
+      ALTER TABLE shares RENAME COLUMN username TO person;
+      DROP INDEX shares_username;
+      CREATE INDEX shares_person ON shares (person);
+      ALTER TABLE node_views RENAME COLUMN username TO person;
+      DROP INDEX node_views_username_rev;
+      CREATE INDEX node_views_person_rev ON node_views (person, rev);
+      ALTER TABLE resets RENAME COLUMN username TO person;
+    `);
+  },
 ];
 
 /** Opens (creating if needed) the database at `file`, or ":memory:", at the latest schema. */
