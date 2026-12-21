@@ -249,6 +249,18 @@ if grep -q "^LoadCredential=.*:$KEY_FILE$" "$MODULE_DIR/deploy/$SERVICE.service"
   mv "$KEY_FILE.new" "$KEY_FILE"
 fi
 
+# Every other file the unit loads from $CONF_DIR (LoadCredential=…:/etc/axis2/<file>) is an API key
+# or password put there by hand, never replaced. systemd refuses to start the service while one is
+# missing, so an empty one, root only, stands in until then: the module goes without what that key
+# opens (Valhalla, which can't go without its Claude key, says so in its journal and doesn't start).
+while IFS= read -r cred; do
+  [[ $cred == "$KEY_FILE" || -e $cred ]] && continue
+  (umask 077 && : >"$cred")
+  echo "    Note: $cred was missing, so it is now empty: what its key opens stays off until it is"
+  echo "    put there by hand. See $MODULE's README."
+done < <(sed -n -e 's/\r$//' -e "s|^LoadCredential=[^:]*:\($CONF_DIR/[^/]*\)$|\1|p" \
+  "$MODULE_DIR/deploy/$SERVICE.service")
+
 # A module of Bifrost: its entry for Heimdall, from modules.conf and its package.json's
 # "axis2" field ({ "name", "what", "about" }). Heimdall reads them when it starts.
 modules_changed=""
@@ -392,11 +404,13 @@ systemctl reload caddy 2>/dev/null || systemctl restart caddy
 # ---- Health check ----------------------------------------------------------------------------
 
 echo "==> Health check"
+# Every request has a time limit: a module that starts on demand has its port open even when its
+# service can't start (systemd holds the request), so without one the installer would wait forever.
 for _ in $(seq 10); do
-  if curl -fsS -o /dev/null "http://127.0.0.1:$PORT/healthz" 2>/dev/null; then
+  if curl -fsS --max-time 15 -o /dev/null "http://127.0.0.1:$PORT/healthz" 2>/dev/null; then
     host=${URL#https://}
     host=${host%%[:/]*}
-    code=$(curl -sk -o /dev/null -w '%{http_code}' --resolve "$host:$PUBLIC_PORT:127.0.0.1" "$URL/" || true)
+    code=$(curl -sk --max-time 30 -o /dev/null -w '%{http_code}' --resolve "$host:$PUBLIC_PORT:127.0.0.1" "$URL/" || true)
     if [[ $code =~ ^[23] ]]; then
       echo "$MODULE ${VERSION:-} is running. Open: $URL"
       if [[ -n $ON_DEMAND ]]; then

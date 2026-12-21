@@ -82,7 +82,7 @@ Jörmungandr needs Heimdall running to sign in, and Heimdall learns of it from `
 
 The installer sets up the socket, the service and the timer. `IDLE_MINUTES` in the service sets how long it waits before stopping (`0` never stops).
 
-**By hand, before the first install of the studio:** the CivitAI API key, one line, root only, in `/etc/axis2/jormungandr-civitai.key`. systemd hands it to the service and **refuses to start Jörmungandr while the file is missing**, so the installer's health check fails until it exists. An empty file is fine: the studio then edits cards and prompts but makes no pictures. The same CivitAI account as Valhalla's works:
+**By hand, before the first install of the studio:** the CivitAI API key, one line, root only, in `/etc/axis2/jormungandr-civitai.key`. systemd hands it to the service and refuses to start Jörmungandr while the file is missing, so the installer makes it empty if it isn't there. An empty file is fine: the studio then edits cards and prompts but makes no pictures. The same CivitAI account as Valhalla's works:
 
 ```bash
 sudo install -m 600 -o root -g root /etc/axis2/valhalla-civitai.key /etc/axis2/jormungandr-civitai.key
