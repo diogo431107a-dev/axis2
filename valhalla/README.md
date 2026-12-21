@@ -178,8 +178,9 @@ The unit file sets both models to Haiku 5.5 and Sonnet 5.5.
 
 Install it like every module (`sudo bash deploy/install.sh valhalla gansoazul.com.br`, or `localhost` on WSL), with one
 step before the first install: **put the Claude API key on the server.** systemd hands it to the
-service as a credential, readable by nobody else, and refuses to start Valhalla while it is missing.
-Typed in, it stays out of the shell's history:
+service as a credential, readable by nobody else. If it is missing, the installer makes it empty, and
+Valhalla doesn't start until the key is in it (its journal says so). Typed in, it stays out of the
+shell's history:
 
 ```
 read -rs KEY && printf '%s' "$KEY" | sudo install -m 600 -o root -g root /dev/stdin /etc/axis2/valhalla-anthropic.key && unset KEY

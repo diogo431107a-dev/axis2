@@ -2,6 +2,10 @@
 
 Each module has its own changelog in its folder. This file lists the releases of Axis 2 as a whole, with every module's version at the time.
 
+## Unreleased
+
+- **Installer: no more waiting for key files.** Installing Jörmungandr or Valhalla makes any of their API key files that is missing an empty one, as it already did for the mail passwords, so they start without those keys (no pictures, no Grok, GPT or speech) instead of not starting at all. Valhalla still needs its Claude key to start. And the installer's final check gives up after a while instead of waiting forever on a module that can't start.
+
 ## 0.0.221 — 2026-12-20
 
 - **Heimdall: a module set up with the wrong name shows as an error.** If a module asks Heimdall about a name it doesn't know, its journal now says so and its page says sign-in is unavailable, instead of sending everyone to the plans page as if their plan didn't include it. See Heimdall's changelog.

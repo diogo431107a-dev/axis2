@@ -51,6 +51,8 @@ A heavier module can start on demand instead of with the server: it has `deploy/
 
 A module that encrypts its data with a key of the server's (its unit has `LoadCredential=…:/etc/axis2/<module>.key`, as Janus's does) gets that key on its first install: random, readable by root only, and never replaced. Back it up apart from the server: without it, that module's data can't be read.
 
+Any other key a module's unit loads from `/etc/axis2` (Valhalla's and Jörmungandr's API keys) is put there by hand. The installer makes the file empty if it is missing (root only) and never replaces it, since systemd won't start a service while one of its files is missing. An empty key turns off what it opens, such as pictures or another model; Valhalla alone needs its Claude key to start. A test install, such as WSL, can keep them all empty.
+
 A module that sends mail (Heimdall, Hermod) signs in to the mail server's submission port as its own mailbox, with the password in `/etc/axis2/<module>-smtp.password` (root only, handed to the service by systemd). The installer makes the file empty if it is missing and never replaces it; the owner puts the password in by hand. Until then Heimdall writes its mail to the journal and Hermod keeps its letters waiting. On `localhost` or a bare IP address both write their mail to the journal.
 
 Atman reads the mailbox `gtd@` (capture by email) over IMAP, with that mailbox's password in `/etc/axis2/atman-imap.password`, kept the same way: made empty if missing, root only, never replaced, put in by hand. Until then mail to `gtd@` waits in its mailbox.
