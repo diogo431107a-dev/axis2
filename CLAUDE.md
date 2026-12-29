@@ -16,7 +16,7 @@ Work happens on one module at a time, on its own branch, merged into `main` when
 
 Every module depends on Heimdall (`heimdall/`) for sign-in, so its contract with the modules (`/whoami`, `/internal/deleted`, `packages/heimdall-client`) changes only in ways that old modules keep working with. Add, never remove or rename, without the owner's OK.
 
-- Modules store the user's **id**, never the username or email: those can change.
+- Modules store the user's **id**, never the username or email: those can change. The one exception, in Skalds and Runar, is the author's display name, kept as it was at their first post or edit.
 - A module never deletes a user's data unless `/internal/deleted` lists that id.
 - Users and their data live in databases on the server, never in this repository. The repository is public.
 
@@ -39,7 +39,7 @@ Every module shows dates and times the same way, whatever language the reader's 
 | WSL "Debian" distro        | Test install, the step before the VPS | Install, reconfigure and restart freely. Its data is disposable and needs no backup, unless the owner says it holds something worth keeping.                                                               |
 | VPS (`*.gansoazul.com.br`) | Production, shared with a mail server | Never change it without asking first. Prefer step-by-step instructions the owner runs and pastes back, one step at a time, explaining what each does; take over only when asked. Be careful with its data. |
 
-On WSL: `wsl -d Debian -u root -- bash /mnt/c/Users/diogo/Claude/axis-suite2/deploy/install.sh <module> localhost` (from Git Bash, prefix `MSYS_NO_PATHCONV=1`). Finishing a change means installing it there and checking it at its `https://localhost:<local_port>`.
+On WSL: `wsl -d Debian -u root -- bash /mnt/c/Users/diogo/Claude/axis2/deploy/install.sh <module> localhost` (from Git Bash, prefix `MSYS_NO_PATHCONV=1`). Finishing a change means installing it there and checking it at its `https://localhost:<local_port>`.
 
 The editor of choice is `vim`. When a step means editing a file by hand, use it, not `nano`.
 
@@ -58,7 +58,7 @@ Each module, and Axis 2 as a whole, has its own version and `CHANGELOG.md`.
   - A module at 0.0.N: N = `git rev-list --count --no-merges main -- <module>` plus one (the release commit), counted just before it.
     A renamed module counts its old folder too: `-- heimdall heimdall2`, `-- valhalla valhalla2`. Its old tags (`heimdall2-v…`, `valhalla2-v…`) stay as they are.
   - Axis 2: 0.0.N, N = `git rev-list --count --no-merges main` plus one. Add its entry to the root `CHANGELOG.md` with every module's version.
-  - **Unreleased** becomes `## <version> — <date>`, both `package.json` files match, and the commit is tagged `<module>-v<version>` and `axis2-v<version>`, then pushed with `git push origin main --follow-tags`.
+  - **Unreleased** becomes `## <version> — <date>`, both `package.json` files match, the commit is titled `Release Axis 2 <version> (<module> <version>, …)`, and it is tagged `<module>-v<version>` and `axis2-v<version>`, then pushed with `git push origin main --follow-tags`.
 - Only the owner moves a module to 1.0.0. Never invent a number. From 1.0.0 on, classify each change as **Major**, **Minor** or **Fix** and say why.
 - Never move or delete a tag that has been pushed. A mistake gets a new version.
 
