@@ -794,6 +794,9 @@ function refreshPreview(form: HTMLFormElement) {
   prev.innerHTML = typeof def === "string" ? `<p class="err">${esc(def.replace(/^card\./, ""))}</p>` : previewH(def);
 }
 
+/** Whether this is that form. Not `form.id`: a field named "id", as a new card has, takes its place. */
+const isForm = (form: HTMLFormElement, id: string) => form.getAttribute("id") === id;
+
 function onInput(e: Event) {
   const t = e.target as HTMLElement;
   if (t.id === "stFilter") {
@@ -801,9 +804,9 @@ function onInput(e: Event) {
     return redrawList();
   }
   const form = t.closest<HTMLFormElement>("form");
-  if (!form || form.id === "checkpointForm") return;
+  if (!form || isForm(form, "checkpointForm")) return;
   form.dataset.dirty = "1";
-  if (form.id === "cardForm") refreshPreview(form);
+  if (isForm(form, "cardForm")) refreshPreview(form);
   if (form.classList.contains("st-prompt") && panel.kind === "card") costs.delete(`${panel.id}:${form.dataset.stage}`);
 }
 
@@ -822,10 +825,10 @@ function onChange(e: Event) {
 function onSubmit(e: SubmitEvent) {
   const form = e.target as HTMLFormElement;
   e.preventDefault();
-  if (form.id === "cardForm") void saveCard(form);
+  if (isForm(form, "cardForm")) void saveCard(form);
   else if (form.classList.contains("st-prompt")) void savePrompt(form).then((ok) => ok && toast("Prompt saved"));
-  else if (form.id === "checkpointForm") void chooseCheckpoint(form);
-  else if (form.id === "settingsForm") void saveSettings(form);
+  else if (isForm(form, "checkpointForm")) void chooseCheckpoint(form);
+  else if (isForm(form, "settingsForm")) void saveSettings(form);
 }
 
 // ---- Start -----------------------------------------------------------------------------------
