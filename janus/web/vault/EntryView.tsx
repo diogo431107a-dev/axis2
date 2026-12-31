@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Copy, ExternalLink, Eye, EyeOff, KeySquare, Pencil, RotateCcw, Trash2 } from "lucide-react";
+import { Copy, ExternalLink, Eye, EyeOff, FolderPlus, KeySquare, Pencil, RotateCcw, Trash2 } from "lucide-react";
 import type { Entry } from "../../shared/protocol.ts";
 import { api } from "../api.ts";
 import { ServerCode } from "../totp/CodeDisplay.tsx";
@@ -16,6 +16,7 @@ interface EntryViewProps {
   place: string;
   onEdit: () => void;
   onDelete: () => void;
+  onCopyTo: () => void;
   onRestore: () => void;
   onPurge: () => void;
   onCopy: (kind: CopyKind, value: string) => void;
@@ -59,8 +60,8 @@ export function EntryView({ entry, place, onCopy, onCode, onError, ...actions }:
 
   return (
     <div className="max-w-2xl">
-      <div className="flex items-start justify-between gap-4 mb-2">
-        <div className="min-w-0">
+      <div className="flex flex-wrap-reverse items-end justify-end gap-x-4 gap-y-3 mb-2">
+        <div className="min-w-0 flex-1 basis-60">
           <h2 className="text-2xl font-bold text-gray-800 break-words">{entry.title || "Untitled"}</h2>
           <p className="text-sm text-gray-400">{place}</p>
         </div>
@@ -74,20 +75,33 @@ export function EntryView({ entry, place, onCopy, onCode, onError, ...actions }:
                 <Trash2 className="w-4 h-4" /> Delete forever
               </button>
             </>
-          ) : readOnly ? null : (
+          ) : (
             <>
-              <button type="button" className={primaryButton} onClick={actions.onEdit} title="Edit (E)">
-                <Pencil className="w-4 h-4" /> Edit
-              </button>
+              {!readOnly && (
+                <button type="button" className={primaryButton} onClick={actions.onEdit} title="Edit (E)">
+                  <Pencil className="w-4 h-4" /> Edit
+                </button>
+              )}
               <button
                 type="button"
                 className={secondaryButton}
-                onClick={actions.onDelete}
-                aria-label="Move to the recycle bin"
-                title="Move to the recycle bin (Delete)"
+                onClick={actions.onCopyTo}
+                aria-label="Copy to…"
+                title="Copy to another group (or drag it there from the list)"
               >
-                <Trash2 className="w-4 h-4" />
+                <FolderPlus className="w-4 h-4" /> <span className="hidden lg:inline">Copy to…</span>
               </button>
+              {!readOnly && (
+                <button
+                  type="button"
+                  className={secondaryButton}
+                  onClick={actions.onDelete}
+                  aria-label="Move to the recycle bin"
+                  title="Move to the recycle bin (Delete)"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              )}
             </>
           )}
         </div>

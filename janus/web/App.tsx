@@ -14,7 +14,19 @@ import { CLEAR_AFTER_SECONDS, copy } from "./clipboard.ts";
 import { Generator } from "./generator/Generator.tsx";
 import { Dialog } from "./ui/Dialog.tsx";
 import { iconButton, primaryButton } from "./ui/buttons.ts";
-import { compareText, groupPaths, matches, openableUrl, ownersOf, searchWords, sharedByMe, who } from "./util.ts";
+import {
+  canMoveTo,
+  compareText,
+  groupPaths,
+  matches,
+  openableUrl,
+  ownersOf,
+  searchWords,
+  sharedByMe,
+  who,
+} from "./util.ts";
+import { CopyDialog } from "./vault/CopyDialog.tsx";
+import { DropMenu } from "./vault/DropMenu.tsx";
 import { YourDataDialog } from "./vault/YourDataDialog.tsx";
 import { EntryEditor } from "./vault/EntryEditor.tsx";
 import { EntryList } from "./vault/EntryList.tsx";
@@ -27,6 +39,7 @@ import { createBody, draftOf, isDirty, newDraft, patchBody, type Draft } from ".
 type DialogState =
   | { kind: "group"; group?: Group; parentId: string | null }
   | { kind: "share"; group: Group }
+  | { kind: "copy"; entry: EntrySummary }
   | { kind: "generator" }
   | { kind: "data" };
 
@@ -66,6 +79,8 @@ export default function App() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
   const [dialog, setDialog] = useState<DialogState | null>(null);
+  // An entry just dropped on a group, and where: the menu asks whether to copy or move it.
+  const [dropped, setDropped] = useState<{ entry: EntrySummary; group: Group; x: number; y: number } | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   // Set when the session ends mid-use. Holds the sign-in URL; a draft is kept.
   const [signedOut, setSignedOut] = useState<string | null>(null);
@@ -311,6 +326,49 @@ export default function App() {
     loadVault().catch(handleError);
   }
 
+  /** Copies an entry to a group (null: the top level), whoever's it is. */
+  async function copyEntry(from: EntrySummary, groupId: string | null): Promise<boolean> {
+    try {
+      const copied = await api<EntrySummary>(`/api/entries/${from.id}/copy`, { method: "POST", body: { groupId } });
+      changeVault((v) => ({ ...v, entries: upsert(v.entries, copied) }));
+      const noCode = from.hasTotp && !copied.hasTotp;
+      setNotice({
+        text:
+          `Copied to ${groupId ? (paths.get(groupId) ?? []).join(" › ") : "the top level"}` +
+          (noCode ? ", without its two-factor code: the original is shared with you to read only." : "."),
+        tone: "info",
+      });
+      return true;
+    } catch (err) {
+      handleError(err);
+      return false;
+    }
+  }
+
+  /** Moves an entry to another group of the same vault. `undo`: this puts it back. */
+  async function moveEntry(from: EntrySummary, groupId: string | null, undo = false) {
+    try {
+      const moved = await api<Entry>(`/api/entries/${from.id}`, { method: "PATCH", body: { groupId, rev: from.rev } });
+      const summary = summaryOf(moved);
+      changeVault((v) => ({ ...v, entries: upsert(v.entries, summary) }));
+      setEntry((e) => (e?.id === moved.id ? moved : e));
+      setNotice({
+        text: undo ? "Moved back." : `Moved to ${groupId ? (paths.get(groupId) ?? []).join(" › ") : "the top level"}.`,
+        tone: "info",
+        ...(!undo && { action: { label: "Undo", run: () => void moveEntry(summary, from.groupId, true) } }),
+      });
+    } catch (err) {
+      handleError(err);
+      // Changed elsewhere since the list was loaded: show it as it is now.
+      if (err instanceof ApiFailure && err.code === "conflict") loadVault().catch(showError);
+    }
+  }
+
+  function dropEntry(id: string, group: Group, x: number, y: number) {
+    const from = vault?.entries.find((e) => e.id === id);
+    if (from && from.groupId !== group.id) setDropped({ entry: from, group, x, y });
+  }
+
   async function moveToBin(id: string) {
     try {
       const summary = await api<EntrySummary>(`/api/entries/${id}`, { method: "DELETE" });
@@ -514,6 +572,7 @@ export default function App() {
           onDeleteGroup={deleteGroup}
           onShareGroup={(group) => setDialog({ kind: "share", group })}
           onLeaveGroup={leaveGroup}
+          onDropEntry={dropEntry}
           onGenerator={() => {
             setNavOpen(false);
             setDialog({ kind: "generator" });
@@ -618,6 +677,7 @@ export default function App() {
               place={placeOf(entry)}
               onEdit={() => setDraft(draftOf(entry))}
               onDelete={() => moveToBin(entry.id)}
+              onCopyTo={() => setDialog({ kind: "copy", entry: summaryOf(entry) })}
               onRestore={() => restore(entry.id)}
               onPurge={() => purge(entry.id)}
               onCopy={copyValue}
@@ -667,6 +727,25 @@ export default function App() {
         </div>
       )}
 
+      {dropped && (
+        <DropMenu
+          x={dropped.x}
+          y={dropped.y}
+          // An entry open in the editor stays where it is: saving it would find it changed.
+          canMove={canMoveTo(dropped.entry, dropped.group) && draft?.id !== dropped.entry.id}
+          onCopy={() => void copyEntry(dropped.entry, dropped.group.id)}
+          onMove={() => void moveEntry(dropped.entry, dropped.group.id)}
+          onClose={() => setDropped(null)}
+        />
+      )}
+      {dialog?.kind === "copy" && (
+        <CopyDialog
+          entry={dialog.entry}
+          groups={vault.groups}
+          onCopy={(groupId) => copyEntry(dialog.entry, groupId)}
+          onClose={() => setDialog(null)}
+        />
+      )}
       {dialog?.kind === "group" && (
         <GroupDialog
           groups={vault.groups}

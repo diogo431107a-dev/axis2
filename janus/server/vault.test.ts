@@ -592,6 +592,56 @@ describe("vault", () => {
       expect(vault.getEntry("alice", top.id).groupId).toBe(work);
     });
 
+    it("copies between two people's vaults, whole, as the group's owner's", () => {
+      vault.putShare("alice", work, "bob", "write");
+      const mine = newEntry("bob", {
+        title: "mine",
+        password: "pw",
+        notes: "n",
+        totp: SECRET,
+        attachments: { add: [file("a"), file("b")] },
+      });
+      const copy = vault.copyEntry("bob", mine.id, { groupId: work });
+      expect(copy).toMatchObject({ owner: "alice", role: "editor", groupId: work, hasTotp: true, attachments: 2 });
+      expect(copy.id).not.toBe(mine.id);
+      const seen = vault.getEntry("alice", copy.id);
+      expect(seen).toMatchObject({ role: "owner", title: "mine", password: "pw", notes: "n" });
+      expect(seen.files.map((f) => f.name)).toEqual(["a", "b"]);
+      expect(vault.attachment("alice", copy.id, seen.files[0]!.id).bytes).toEqual(Buffer.alloc(3, 7));
+      expect(vault.totpUri("alice", copy.id)).toContain(SECRET);
+      // The original stays, and the two have nothing to do with each other.
+      vault.updateEntry("alice", copy.id, { password: "other" });
+      expect(vault.getEntry("bob", mine.id)).toMatchObject({ password: "pw", groupId: null, rev: mine.rev });
+      // And out of a shared group, by someone who may change it.
+      const back = vault.copyEntry("bob", top.id, { groupId: null });
+      expect(back).toMatchObject({ owner: "bob", role: "owner", groupId: null, hasTotp: true, attachments: 1 });
+    });
+
+    it("a reader's copy has no TOTP; nobody copies what they can't see, or to where they may not write", () => {
+      vault.putShare("alice", work, "carol", "read");
+      const copy = vault.copyEntry("carol", top.id, { groupId: null });
+      expect(copy).toMatchObject({ owner: "carol", hasTotp: false, attachments: 1 });
+      expect(status(() => vault.totpUri("carol", copy.id))).toBe(404);
+      const own = newEntry("carol", {});
+      expect(status(() => vault.copyEntry("carol", own.id, { groupId: work }))).toBe(403);
+      expect(status(() => vault.copyEntry("dave", top.id, { groupId: null }))).toBe(404);
+      expect(status(() => vault.copyEntry("dave", newEntry("dave", {}).id, { groupId: work }))).toBe(400);
+      vault.deleteEntry("alice", top.id);
+      expect(status(() => vault.copyEntry("carol", top.id, { groupId: null }))).toBe(404);
+      expect(status(() => vault.copyEntry("alice", top.id, { groupId: null }))).toBe(400);
+    });
+
+    it("a copy over the owner's limit for attachments leaves nothing behind", () => {
+      vault.putShare("alice", work, "bob", "write");
+      const big = () => ({ add: Array.from({ length: 5 }, (_, i) => file(`f${i}`, LIMITS.fileBytes)) });
+      for (let i = 0; i < 3; i++) newEntry("alice", { attachments: big() });
+      const mine = newEntry("bob", { attachments: big() });
+      const before = vault.load("alice").entries.length;
+      // alice has 15 MB and 3 bytes: 5 more is over 20.
+      expect(refusal(() => vault.copyEntry("bob", mine.id, { groupId: work })).message).toMatch(/The owner's/);
+      expect(vault.load("alice").entries).toHaveLength(before);
+    });
+
     it("bins to the owner's bin, which nobody else sees; whoever could bin it can undo", () => {
       vault.putShare("alice", work, "bob", "write");
       vault.putShare("alice", work, "carol", "read");

@@ -2,6 +2,12 @@
 
 What changed in Janus, newest first. Each version is tagged in git as `janus-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
+## Unreleased
+
+- **Copy an entry by dragging it.** Drag an entry from the list onto a group, a shared one too, and choose **Copy here** or **Move here**. Resting on a closed group opens it. **Copy to…** in the entry does the same on a phone. The copy has everything: password, notes, attachments and two-factor code. Moving can be undone, and works only within one person's groups.
+- A copy in a group someone shares with you is theirs, like anything you add there. Copying an entry you may only read leaves out its two-factor code, because the copy would give you its secret.
+- A shared group with a long name no longer pushes its ✕ out of the sidebar, and an entry's title keeps its room beside the buttons in a narrow window.
+
 ## 0.0.16 — 2026-12-17
 
 - **Share a group of passwords.** Select one of your groups and press the new **Share** button under the list of groups. Type the person's exact username or email address and choose **Read only** or **Read & write**. They see the group at once under **Shared with me**, with every entry, file and subgroup in it, now and later. Nothing else in your vault is shown to them.

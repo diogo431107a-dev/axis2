@@ -569,6 +569,26 @@ export function createVault(db: DatabaseSync, sealer: Sealer) {
       });
     },
 
+    /**
+     * Copies an entry, its TOTP and attachments included, to a group or the top level of the user's
+     * own vault. The copy is whoever's the group is: this is how something gets from one person's
+     * vault to another's. Someone who may only read the entry gets no TOTP with it, since a copy of
+     * their own would show them its secret.
+     */
+    copyEntry(user: string, id: string, input: unknown): EntrySummary {
+      const { row: from, role: may } = entryFor(user, id, "read");
+      if (from.deleted_at) invalid("Take the entry out of the recycle bin first");
+      const { owner, groupId, role } = target(user, objectBody(input).groupId);
+      return transaction(() => {
+        const row = addEntry(owner, groupId, openFields(from), may === "viewer" ? null : openTotp(from));
+        for (const file of files.list(from.owner, from.id)) {
+          files.add(owner, row.id, file.name, files.bytes(from.owner, file.id));
+        }
+        files.checkLimits(owner, [row.id], user);
+        return toSummary(row, role);
+      });
+    },
+
     /** Changes the fields present in the request. With `rev`, refuses (409) if the entry changed since. */
     updateEntry(user: string, id: string, input: unknown): Entry {
       const { row, role } = entryFor(user, id, "write");

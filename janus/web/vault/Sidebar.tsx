@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import {
   ChevronDown,
   ChevronRight,
@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import type { Me } from "@axis2/heimdall-client/browser";
 import type { EntrySummary, Group } from "../../shared/protocol.ts";
-import { compareText, ownersOf, who } from "../util.ts";
+import { ENTRY_DRAG_TYPE, compareText, ownersOf, who } from "../util.ts";
 import { iconButton } from "../ui/buttons.ts";
 import { AboutButton } from "../ui/About.tsx";
 
@@ -36,12 +36,14 @@ interface SidebarProps {
   onShareGroup: (group: Group) => void;
   /** takes a group shared with the user off their list */
   onLeaveGroup: (group: Group) => void;
+  /** an entry was dragged onto a group, and dropped at this point of the window */
+  onDropEntry: (entryId: string, group: Group, x: number, y: number) => void;
   onGenerator: () => void;
   onYourData: () => void;
 }
 
 const itemClass = (selected: boolean) =>
-  `w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-sm text-left transition-colors ${
+  `w-full min-w-0 flex items-center gap-2 px-2 py-1.5 rounded-md text-sm text-left transition-colors ${
     selected ? "bg-blue-50 text-blue-800 font-medium" : "text-gray-700 hover:bg-gray-100"
   }`;
 
@@ -84,6 +86,16 @@ export const Sidebar = memo(function Sidebar(props: SidebarProps) {
   const canChange = selectedGroup && (selectedGroup.role === "owner" || isEditable(selectedGroup));
   const newGroupIn = selectedGroup?.role === "viewer" ? undefined : selectedGroup;
 
+  // The group an entry is being dragged over. Staying over a closed one opens it.
+  const [over, setOver] = useState<string | null>(null);
+  useEffect(() => {
+    if (!over) return;
+    const timer = setTimeout(() => {
+      setCollapsed((prev) => (prev.has(over) ? new Set([...prev].filter((id) => id !== over)) : prev));
+    }, 700);
+    return () => clearTimeout(timer);
+  }, [over]);
+
   const toggle = (id: string) =>
     setCollapsed((prev) => {
       const next = new Set(prev);
@@ -98,7 +110,25 @@ export const Sidebar = memo(function Sidebar(props: SidebarProps) {
       const selected = view.kind === "group" && view.id === g.id;
       return (
         <li key={g.id}>
-          <div className="flex items-center" style={{ paddingLeft: depth * 14 }}>
+          <div
+            className={`flex items-center rounded-md ${over === g.id ? "bg-blue-100 ring-2 ring-blue-400" : ""}`}
+            style={{ paddingLeft: depth * 14 }}
+            onDragOver={(e) => {
+              if (g.role === "viewer" || !e.dataTransfer.types.includes(ENTRY_DRAG_TYPE)) return;
+              e.preventDefault(); // it may be dropped here
+              setOver(g.id);
+            }}
+            onDragLeave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver((o) => (o === g.id ? null : o));
+            }}
+            onDrop={(e) => {
+              const id = e.dataTransfer.getData(ENTRY_DRAG_TYPE);
+              setOver(null);
+              if (!id || g.role === "viewer") return;
+              e.preventDefault();
+              props.onDropEntry(id, g, e.clientX, e.clientY);
+            }}
+          >
             <button
               type="button"
               onClick={() => toggle(g.id)}
