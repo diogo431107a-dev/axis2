@@ -9,3 +9,61 @@ body,
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
+
+/* A note in the view mode (web/markdown.ts makes its HTML; Tailwind resets every element's look). */
+@layer components {
+  .note-text {
+    @apply text-base leading-relaxed break-words text-gray-700;
+  }
+  .note-text > :first-child {
+    @apply mt-0;
+  }
+  .note-text :is(p, ul, ol, blockquote, pre, table) {
+    @apply my-4;
+  }
+  .note-text :is(h1, h2, h3, h4, h5, h6) {
+    @apply mt-8 mb-3 text-lg font-semibold text-gray-800;
+  }
+  .note-text h1 {
+    @apply text-2xl font-bold;
+  }
+  .note-text h2 {
+    @apply text-xl;
+  }
+  .note-text :is(ul, ol) {
+    @apply list-disc pl-6;
+  }
+  .note-text ol {
+    @apply list-decimal;
+  }
+  .note-text li :is(p, ul, ol) {
+    @apply my-1;
+  }
+  .note-text li:has(> input[type="checkbox"]) {
+    @apply list-none;
+  }
+  .note-text blockquote {
+    @apply border-l-4 border-gray-200 pl-4 text-gray-500;
+  }
+  .note-text code {
+    @apply rounded bg-gray-100 px-1 py-0.5 text-sm;
+  }
+  .note-text pre {
+    @apply overflow-x-auto rounded-lg bg-gray-100 p-4;
+  }
+  .note-text pre code {
+    @apply bg-transparent p-0;
+  }
+  .note-text table {
+    @apply block overflow-x-auto;
+  }
+  .note-text :is(th, td) {
+    @apply border border-gray-200 px-3 py-1.5 text-left;
+  }
+  .note-text a {
+    @apply text-indigo-600 underline;
+  }
+  .note-text hr {
+    @apply my-8 border-gray-200;
+  }
+}

@@ -12,5 +12,7 @@
     "tsBuildInfoFile": "node_modules/.tmp/tsconfig.web.tsbuildinfo"
   },
   "include": ["web"],
+  // Tests run in Node: tsconfig.vite.json type-checks them.
+  "exclude": ["**/*.test.ts"],
   "references": [{ "path": "../packages/heimdall-client/tsconfig.browser.json" }]
 }

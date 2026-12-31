@@ -18,7 +18,7 @@
   "scripts": {
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
-    "test": "node --conditions=development --test \"server/**/*.test.ts\"",
+    "test": "node --conditions=development --test \"server/**/*.test.ts\" \"web/**/*.test.ts\"",
     "start": "node dist/server/index.js",
     "dev": "concurrently -k -n web,server -c blue,green \"pnpm dev:web\" \"pnpm dev:server\"",
     "dev:web": "vite",
@@ -27,7 +27,8 @@
   "dependencies": {
     "@axis2/data-exchange": "workspace:*",
     "@axis2/heimdall-client": "workspace:*",
-    "express": "^5.1.0"
+    "express": "^5.1.0",
+    "marked": "18.4.2"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.11",
