@@ -1,5 +1,9 @@
 # Jörmungandr changelog
 
+## Unreleased
+
+- **New cards can be made in the studio.** **Make the card** did nothing when clicked; now it makes the card. The stats under the form also follow what you type in a new card, as they already did when changing one.
+
 ## 0.0.3 — 2026-12-15
 
 - **Jörmungandr is new.** A card battler: summon cards, grow them with stars and evolutions, put five in a team and send it against a rival. It is the game you tried as a Claude artifact, with the same rules and cards, now in Axis 2 for Tier 2 and up. Everyone starts with a fresh game.
