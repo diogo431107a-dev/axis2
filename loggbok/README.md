@@ -19,6 +19,8 @@ server/
   db.ts           SQLite schema and migrations (PRAGMA user_version)
 web/
   App.tsx         the whole UI
+  Reading.tsx     the view mode; markdown.ts makes its HTML
+  ReloadDialog.tsx  the question F5 asks over unsaved changes
   About.tsx       the About box, opened from the name at the top left
   YourData.tsx    the "Your data" box: JSON export and import, text-file import
 deploy/
@@ -46,6 +48,10 @@ deploy/
 
 **Unsaved changes.** Only **Update** (or **Save Entry**) saves. Until then, a changed entry's draft is kept in the page and in the browser's `localStorage` (`loggbok.unsaved.<user id>`), so it survives opening another entry, a reload or a closed tab, on that device only. The list marks entries with unsaved changes and shows unsaved new entries at the top. **Revert** goes back to the saved version; for a new entry, **Discard** throws it away. A kept draft remembers the version it was edited from, so if the entry was saved elsewhere since, opening it shows the conflict banner below.
 
+Leaving the page over unsaved changes asks first. F5 and Ctrl+R get Loggbok's own question, with **Save and reload**; the browser's reload button and closing the tab can only get the browser's. After a reload, the tab opens the entry it was on (`sessionStorage`, `loggbok.open.<user id>`).
+
+**View mode.** **View** shows the entry on screen, unsaved changes included, as formatted Markdown (`marked`, GitHub's flavour, with line breaks kept). It replaces the whole page, list included, because browsers' read aloud reads a page's text from its start and skips edit fields. Raw HTML is shown as text, links go only to `http(s)` addresses and images show their description, because a shared note is someone else's text.
+
 **Text files.** _Your data_ imports any number of text files, each as a new entry titled with the file name minus its extension. The page reads them (UTF-8, or Windows-1252 if a file isn't valid UTF-8) and creates each through `POST /api/notes`, so a file can hold up to 900,000 characters.
 
 **Two tabs, devices or people.** Each save names the version it was edited from (`baseUpdatedAt`). If the note was saved elsewhere since, by you or by someone it is shared with, the page offers to load that version (dropping the changes on screen) or keep its own (replacing the other).
@@ -59,7 +65,7 @@ pnpm --filter loggbok dev      # Loggbok at http://127.0.0.1:5173, the API on 12
 
 Loggbok needs Heimdall running to sign in, and Heimdall learns of it from `heimdall/dev-modules/loggbok.json`. Open it at `127.0.0.1`, not `localhost`: the cookie is set for the address Heimdall is on. Data goes in `data/notes.db`.
 
-`pnpm --filter loggbok test` runs the API's tests against a stand-in Heimdall.
+`pnpm --filter loggbok test` runs the API's tests against a stand-in Heimdall, and those of the Markdown.
 
 ## API
 

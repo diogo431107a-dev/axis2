@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Trash2, Plus, Search, Clock, UserRound, X, Menu, Download, RotateCcw, Share2, Users } from "lucide-react";
+import { Trash2, Plus, Search, Clock, Eye, UserRound, X, Menu, Download, RotateCcw, Share2, Users } from "lucide-react";
 import {
   SignedOutError,
   apiFetch,
@@ -11,6 +11,8 @@ import {
 } from "@axis2/heimdall-client/browser";
 import { AboutButton } from "./About.tsx";
 import { YourDataButton } from "./YourData.tsx";
+import { Reading } from "./Reading.tsx";
+import { ReloadDialog } from "./ReloadDialog.tsx";
 import { ShareDialog, who, type Person } from "./Share.tsx";
 
 /** The signed-in user's access to a note: theirs, shared with them to change, or to read. */
@@ -113,6 +115,9 @@ function writeKept(userId: string, kept: Kept) {
   }
 }
 
+// The entry on screen, for this tab only: a reload opens it again.
+const openStorage = (userId: string) => `loggbok.open.${userId}`;
+
 function without(kept: Kept, key: string): Kept {
   if (!(key in kept)) return kept;
   const { [key]: _gone, ...rest } = kept;
@@ -144,6 +149,13 @@ export default function Loggbok() {
   const [navOpen, setNavOpen] = useState(false);
   // The share dialog, open for the note on screen.
   const [sharing, setSharing] = useState(false);
+  // The entry on screen shown as formatted text instead of in the editor.
+  const [viewing, setViewing] = useState(false);
+  const stopViewing = useCallback(() => setViewing(false), []);
+  // F5 with unsaved changes: "ask" shows the question, "saving" reloads once they are saved.
+  const [reload, setReload] = useState<"ask" | "saving" | null>(null);
+  // The user chose to reload over their unsaved changes, so the browser needn't ask again.
+  const leaving = useRef(false);
   // The search the list shows, so the same one isn't fetched again.
   const listedQuery = useRef("");
   // The note being opened. A later click, or New Entry, makes its answer stale.
@@ -154,6 +166,9 @@ export default function Loggbok() {
     console.error(e);
     setProblem(errorBody(e)?.error ?? "Something went wrong. Try again in a moment.");
   }, []);
+
+  // openNote, which is made further down, for the first load.
+  const openNoteRef = useRef<((noteId: string) => Promise<void>) | null>(null);
 
   useEffect(() => {
     // Both at once. If nobody is signed in, either one fails with SignedOutError.
@@ -166,6 +181,10 @@ export default function Loggbok() {
         setNotes(list ?? []);
         setKept(restored);
         setMe(user);
+        keptRef.current = restored; // openNote looks there, before the next render
+        const last = sessionStorage.getItem(openStorage(user.id));
+        if (last && restored[last]) setDraft(restored[last]);
+        if (last && ids.has(last)) void openNoteRef.current?.(last);
       })
       .catch((e) => {
         if (e instanceof SignedOutError) goToSignIn(e);
@@ -197,6 +216,42 @@ export default function Loggbok() {
     if (!me) return;
     return () => writeKept(me.id, keptRef.current);
   }, [me]);
+
+  const unsaved = worthKeeping(draft);
+  const openKey = draft.id !== null || unsaved ? draft.key : null;
+  useEffect(() => {
+    if (!me) return;
+    if (openKey) sessionStorage.setItem(openStorage(me.id), openKey);
+    else sessionStorage.removeItem(openStorage(me.id));
+  }, [openKey, me]);
+
+  // Leaving over unsaved changes asks first. F5 and Ctrl+R get a question with a Save in it; for
+  // the browser's own buttons only the browser's question is possible. While signed out nothing
+  // can be saved, and the page may reload itself for another user, so the browser doesn't ask.
+  useEffect(() => {
+    if (!unsaved) return;
+    const onKey = (e: KeyboardEvent) => {
+      const f5 = e.key === "F5" && !e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey;
+      const ctrlR = e.key.toLowerCase() === "r" && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey;
+      if (!f5 && !ctrlR) return;
+      e.preventDefault();
+      if (!document.querySelector("dialog[open]")) setReload("ask");
+    };
+    const warn = (e: BeforeUnloadEvent) => {
+      if (!leaving.current && !signedOut) e.preventDefault();
+    };
+    addEventListener("keydown", onKey);
+    addEventListener("beforeunload", warn);
+    return () => {
+      removeEventListener("keydown", onKey);
+      removeEventListener("beforeunload", warn);
+    };
+  }, [unsaved, signedOut]);
+
+  // Reloads only once the page has taken in that everything is saved.
+  useEffect(() => {
+    if (reload === "saving" && !unsaved) location.reload();
+  }, [reload, unsaved]);
 
   // Debounced search — re-queries the server
   useEffect(() => {
@@ -230,8 +285,9 @@ export default function Loggbok() {
   const listSaved = (note: Note) => setNotes((prev) => [summaryOf(note), ...prev.filter((n) => n.id !== note.id)]);
 
   // overwrite: save even if the note has been saved elsewhere since this draft started.
-  const saveNote = async (overwrite = false) => {
-    if (!draft.title.trim() && !draft.content.trim()) return;
+  // Returns whether it was saved.
+  const saveNote = async (overwrite = false): Promise<boolean> => {
+    if (!draft.title.trim() && !draft.content.trim()) return false;
     const title = draft.title.trim() || "Untitled";
     const sent = draft;
     // The save's result goes to this note's draft wherever it is by then: on screen, or kept
@@ -283,12 +339,22 @@ export default function Loggbok() {
       setSignedOut(null);
       setConflict(null);
       setProblem("");
+      return true;
     } catch (e) {
       const newer = errorBody(e)?.note;
       if (newer) setConflict(newer);
       else handleError(e);
+      return false;
     }
   };
+
+  // Not saved (signed out, changed elsewhere…): stay, in the editor, where the banner says why.
+  async function saveAndReload() {
+    setReload("saving");
+    if (await saveNote()) return;
+    setReload(null);
+    setViewing(false);
+  }
 
   // After a conflict: drop this draft's changes for the version saved elsewhere.
   function loadTheirs(note: Note) {
@@ -318,6 +384,8 @@ export default function Loggbok() {
     },
     [handleError],
   );
+
+  openNoteRef.current = openNote;
 
   // A new entry that hasn't been saved yet, listed above the saved ones.
   const openUnsavedNew = useCallback((key: string) => {
@@ -432,6 +500,28 @@ export default function Loggbok() {
       <div className="flex items-center justify-center h-screen bg-gray-50 text-gray-400 text-sm">
         {loadError || "Loading…"}
       </div>
+    );
+  }
+
+  const reloadDialog = reload && (
+    <ReloadDialog
+      saving={reload === "saving"}
+      canSave={draft.title.trim() !== "" || draft.content.trim() !== ""}
+      onSave={() => void saveAndReload()}
+      onReload={() => {
+        leaving.current = true;
+        location.reload();
+      }}
+      onClose={() => setReload(null)}
+    />
+  );
+
+  if (viewing) {
+    return (
+      <>
+        <Reading title={draft.title} content={draft.content} readOnly={readOnly} onClose={stopViewing} />
+        {reloadDialog}
+      </>
     );
   }
 
@@ -630,6 +720,17 @@ export default function Loggbok() {
             )}
             {(draft.title.trim() || draft.content.trim()) && (
               <button
+                onClick={() => setViewing(true)}
+                title="Show as formatted text, which the browser can read aloud"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm text-gray-500
+                           hover:text-gray-700 hover:bg-gray-50 transition-colors"
+              >
+                <Eye className="w-4 h-4" />
+                View
+              </button>
+            )}
+            {(draft.title.trim() || draft.content.trim()) && (
+              <button
                 onClick={downloadNote}
                 title="Download as a text file"
                 aria-label="Download as a text file"
@@ -660,6 +761,7 @@ export default function Loggbok() {
           onClose={() => setSharing(false)}
         />
       )}
+      {reloadDialog}
     </div>
   );
 }

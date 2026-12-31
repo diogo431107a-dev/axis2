@@ -1,5 +1,11 @@
 # Loggbok changelog
 
+## Unreleased
+
+- **View mode.** The new **View** button at the bottom shows an entry as formatted text: headings, bold, lists, quotes, code, links and tables written in Markdown. It fills the page, so Edge's **Read aloud** reads the entry from its title. **Edit** (or Esc) goes back.
+- **F5 asks first.** With unsaved changes, F5 and Ctrl+R offer **Save and reload**, **Reload without saving** (the changes stay on the device, as before) and **Cancel**. The browser's own reload button and closing the tab show the browser's shorter warning, which can't have a Save button.
+- **A reload opens the entry you were on** instead of an empty one.
+
 ## 0.0.14 — 2026-12-20
 
 - Nothing changes on screen. Inside the database, the list of who a note is shared with now calls its column `person` instead of `username`. It always held the person's Heimdall id, never their username; the old name could have led a future change to store usernames, which can change. Loggbok renames it by itself the first time it starts; shares stay as they are.
