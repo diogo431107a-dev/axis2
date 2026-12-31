@@ -22,8 +22,9 @@ server/
   vault.ts           the only place vaults are read and written, and where it is decided who may
   attachments.ts     files attached to entries, and their limits
   sshkey.ts          recognises SSH keys: type, fingerprint, public key
+  strength.ts        how easily a password is guessed (zxcvbn)
 web/
-  vault/             groups, sharing, the entry list, an entry, the editor, Your data
+  vault/             groups, sharing, the entry list, Security, an entry, the editor, Your data
   totp/              codes on screen, the TOTP setup dialog, reading QR codes
   generator/         passwords and passphrases (with the EFF's word list)
 deploy/
@@ -46,6 +47,12 @@ deploy/
 **Saving.** Each entry has a revision number. If an entry changed in another tab, on another device, or by someone it is shared with after you started editing it, saving says so. You can then save your changes over it (only the fields you changed replace the others) or discard yours.
 
 **Copying and moving.** Dragging an entry from the list onto a group asks whether to copy or move it there; **Copy to…** in an entry copies too, for phones and the keyboard. The server makes the copy, with the TOTP and attachments, sealed for the owner of the group it goes to, and it counts against their limits. That is how something of yours gets into a group shared with you, or out of one. Moving stays within one person's vault. Whoever may only read an entry gets a copy without its TOTP, whose secret they aren't given. The two entries then change apart.
+
+**Security.** The **Security** view lists the user's own entries (without the recycle bin) whose passwords need changing, and an entry says so under its password.
+
+- **Critical** and **Weak** come from [zxcvbn](https://github.com/zxcvbn-ts/zxcvbn), which estimates how many guesses a password takes: under a million is critical, under 10,000 million weak. It knows common passwords, names and words in English and Portuguese, dates, repeats and keyboard patterns, and is told the entry's username, title and site. A generated password passes.
+- **Reused** is the same password in more than one account. Entries with the same username and site are one account, so a copy in a shared group doesn't count.
+- The server does it, so the page still gets no passwords, only which entries and why. Nothing goes to any other service. Ratings are kept in memory until the entry changes or the service restarts. The word lists take some 50 MB of memory from the first time anyone opens Janus after a restart.
 
 **Deleting.** Entries go to the recycle bin first, and are deleted for good after 30 days (at start-up and daily) or when deleted from the bin. Only an empty group can be deleted.
 
@@ -133,6 +140,7 @@ Every endpoint but `/healthz` requires a Heimdall session on Tier 1 or above (`4
 | ------ | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | GET    | /api/me                              | The signed-in user: `{ id, username, name, tier, tierLabel, accountUrl }`                                                                                                                                                     |
 | GET    | /api/vault                           | `{ groups, entries }`: your groups and those shared with you, and their entries without password, notes, TOTP or attachments (your recycle bin included). Each has its `owner` and your `role`: `owner`, `editor` or `viewer` |
+| GET    | /api/security                        | `{ checked, entries: [{ id, strength, reuse }] }`: your entries with a `critical` or `weak` password (else null), or one that others have too (`reuse`: the same number on each)                                              |
 | POST   | /api/groups                          | `{ name, parentId }` → the new group                                                                                                                                                                                          |
 | PATCH  | /api/groups/:id                      | `{ name?, parentId? }`: rename or move (never inside itself)                                                                                                                                                                  |
 | DELETE | /api/groups/:id                      | Delete an empty group (`409 not-empty` otherwise)                                                                                                                                                                             |

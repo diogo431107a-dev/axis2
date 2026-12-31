@@ -24,8 +24,10 @@ export const EntryList = memo(function EntryList({
 }: EntryListProps) {
   const selectedRef = useRef<HTMLButtonElement>(null);
 
-  // Keep the selected entry in sight when ↑/↓ moves the selection.
+  // Keep the selected entry in sight when ↑/↓ moves the selection. One that was clicked is in sight
+  // already, and may be in another list on the page too (Security): that one stays where it is.
   useEffect(() => {
+    if (document.activeElement?.getAttribute("data-entry") === selectedId) return;
     selectedRef.current?.scrollIntoView({ block: "nearest" });
   }, [selectedId]);
 
@@ -48,6 +50,7 @@ export const EntryList = memo(function EntryList({
           >
             <button
               type="button"
+              data-entry={e.id}
               ref={selected ? selectedRef : undefined}
               onClick={() => onOpen(e.id)}
               aria-current={selected || undefined}

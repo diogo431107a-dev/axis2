@@ -10,6 +10,7 @@ import {
   Layers,
   Pencil,
   Share2,
+  ShieldAlert,
   Trash2,
   UserRound,
   WandSparkles,
@@ -22,13 +23,15 @@ import { iconButton } from "../ui/buttons.ts";
 import { AboutButton } from "../ui/About.tsx";
 
 /** What the entry list shows. */
-export type View = { kind: "all" } | { kind: "group"; id: string } | { kind: "bin" };
+export type View = { kind: "all" } | { kind: "group"; id: string } | { kind: "bin" } | { kind: "security" };
 
 interface SidebarProps {
   me: Me;
   groups: Group[];
   entries: EntrySummary[];
   view: View;
+  /** how many entries have a weak or reused password; null while that isn't known */
+  atRisk: number | null;
   onView: (view: View) => void;
   onNewGroup: (parentId: string | null) => void;
   onEditGroup: (group: Group) => void;
@@ -259,6 +262,18 @@ export const Sidebar = memo(function Sidebar(props: SidebarProps) {
         )}
 
         <div className="mt-4">
+          <button
+            type="button"
+            className={itemClass(view.kind === "security")}
+            onClick={() => onView({ kind: "security" })}
+            title="Weak and reused passwords"
+          >
+            <ShieldAlert className={`w-4 h-4 shrink-0 ${props.atRisk ? "text-amber-600" : "text-gray-400"}`} />
+            <span className="flex-1">Security</span>
+            <span className={`text-xs tabular-nums ${props.atRisk ? "font-medium text-amber-700" : "text-gray-400"}`}>
+              {props.atRisk || ""}
+            </span>
+          </button>
           <button type="button" className={itemClass(view.kind === "bin")} onClick={() => onView({ kind: "bin" })}>
             <Trash2 className="w-4 h-4 shrink-0 text-gray-400" />
             <span className="flex-1">Recycle bin</span>

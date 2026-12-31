@@ -10,7 +10,9 @@ import {
   type Group,
   type Permission,
   type Role,
+  type SecurityReport,
   type Share,
+  type Strength,
   type TotpInfo,
   type Vault,
 } from "../shared/protocol.ts";
@@ -19,6 +21,7 @@ import { createAttachments, fileBytes, fileName, type Attachments } from "./atta
 import { VaultError, forbidden, invalid } from "./errors.ts";
 import { OpenError, type Sealer } from "./seal.ts";
 import { readSshKey } from "./sshkey.ts";
+import { strengthRater } from "./strength.ts";
 
 export { VaultError };
 
@@ -27,6 +30,21 @@ export { VaultError };
 // them, with everything in those; a row they can't reach answers exactly like one that doesn't
 // exist. What someone adds to a group shared with them is its owner's. Every row is sealed for its
 // owner, so once groupFor() or entryFor() has let the user through, all work uses the row's owner.
+
+/** The host of an entry's URL without "www.", or "" if it has none. People often leave https:// out. */
+function siteOf(url: string): string {
+  const text = url.trim();
+  if (!text) return "";
+  try {
+    const { hostname } = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : `https://${text}`);
+    return hostname.replace(/^www\./, "");
+  } catch {
+    return text.toLowerCase();
+  }
+}
+
+/** How long security() may keep other requests waiting before it lets them in. */
+const SLICE_MS = 25;
 
 /** The database was sealed with another key than the one the service has. */
 export class KeyMismatchError extends Error {}
@@ -246,6 +264,10 @@ export function createVault(db: DatabaseSync, sealer: Sealer) {
   const openGroupName = (row: GroupRow) => sealer.open<{ name: string }>(row.data, groupContext(row)).name;
   const openFields = (row: EntryRow) => sealer.open<EntryFields>(row.data, dataContext(row));
   const openTotp = (row: EntryRow) => (row.totp ? sealer.open<TotpParams>(row.totp, totpContext(row)) : null);
+
+  // Ratings by entry, kept in memory: rating takes a few milliseconds each, and a rating holds for
+  // as long as the entry doesn't change.
+  const ratings = new Map<string, { rev: number; strength: Strength | null }>();
 
   const sharesOf = (groupId: string) => selectShares.all(groupId) as unknown as Share[];
   const roleOf = (writes: number): Role => (writes ? "editor" : "viewer");
@@ -548,6 +570,43 @@ export function createVault(db: DatabaseSync, sealer: Sealer) {
       if (Number(deleteShareRow.run(id, person).changes) === 0) {
         throw new VaultError(404, "The group isn't shared with them", "not-found");
       }
+    },
+
+    /**
+     * Which of the user's own entries, outside the recycle bin, have a password that is easily
+     * guessed or that another account of theirs has too. Entries with the same username and site
+     * are one account (a copy in another group, say), so they don't count as reuse.
+     */
+    async security(user: string): Promise<SecurityReport> {
+      const rate = await strengthRater();
+      const rows = (selectEntries.all(user) as unknown as EntryRow[]).filter((row) => !row.deleted_at);
+      const checked: { id: string; strength: Strength | null; password: string }[] = [];
+      const accounts = new Map<string, Set<string>>();
+      if (ratings.size > 100_000) ratings.clear(); // of entries long gone, mostly
+      let since = performance.now();
+      for (const row of rows) {
+        const { title, username, password, url } = openFields(row);
+        if (!password) continue;
+        const site = siteOf(url);
+        let rated = ratings.get(row.id);
+        if (rated?.rev !== row.rev) {
+          rated = { rev: row.rev, strength: rate(password, [username, title, site].filter(Boolean)) };
+          ratings.set(row.id, rated);
+        }
+        checked.push({ id: row.id, strength: rated.strength, password });
+        const account = JSON.stringify([username.trim().toLowerCase(), site || title.trim().toLowerCase()]);
+        accounts.set(password, (accounts.get(password) ?? new Set()).add(account));
+        if (performance.now() - since < SLICE_MS) continue;
+        await new Promise((resolve) => setImmediate(resolve));
+        since = performance.now();
+      }
+      const reused = new Map([...accounts].filter(([, a]) => a.size > 1).map(([password], i) => [password, i]));
+      return {
+        checked: checked.length,
+        entries: checked
+          .map(({ id, strength, password }) => ({ id, strength, reuse: reused.get(password) ?? null }))
+          .filter((e) => e.strength !== null || e.reuse !== null),
+      };
     },
 
     getEntry(user: string, id: string): Entry {

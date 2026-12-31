@@ -177,6 +177,10 @@ app.delete("/api/groups/:id/shares/:person", (req, res) => {
   res.status(204).end();
 });
 
+app.get("/api/security", async (req, res) => {
+  res.json(await vault.security(owner(req)));
+});
+
 app.post("/api/entries", (req, res) => {
   res.status(201).json(vault.createEntry(owner(req), req.body));
 });

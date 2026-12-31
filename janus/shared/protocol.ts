@@ -165,6 +165,22 @@ export interface Vault {
   entries: EntrySummary[];
 }
 
+/** How easily a password is guessed: almost at once, or with some effort. */
+export type Strength = "critical" | "weak";
+
+/** GET /api/security: the user's own entries whose passwords need changing. Never the passwords. */
+export interface SecurityReport {
+  /** how many entries with a password were looked at */
+  checked: number;
+  entries: {
+    id: string;
+    /** null if it is strong enough */
+    strength: Strength | null;
+    /** the same number on entries with the same password; null if no other account has it */
+    reuse: number | null;
+  }[];
+}
+
 /** POST /api/groups */
 export interface GroupCreate {
   name: string;

@@ -4,6 +4,8 @@ What changed in Janus, newest first. Each version is tagged in git as `janus-v<v
 
 ## Unreleased
 
+- **Security.** The new **Security** item, above the recycle bin, counts the entries whose passwords need changing and lists them: **Critical** ones are guessed almost at once (`senha123`, a name and a year), **Weak** ones with some effort, and **Reused** ones are the same in more than one account. The entry itself says so too, under its password. Until now only the password generator had a strength bar: the passwords you had saved were never checked.
+- The check runs on the server and never sends the page a password. It covers your own entries, without the recycle bin. Copies of an entry with the same username and site don't count as reused.
 - **Copy an entry by dragging it.** Drag an entry from the list onto a group, a shared one too, and choose **Copy here** or **Move here**. Resting on a closed group opens it. **Copy to…** in the entry does the same on a phone. The copy has everything: password, notes, attachments and two-factor code. Moving can be undone, and works only within one person's groups.
 - A copy in a group someone shares with you is theirs, like anything you add there. Copying an entry you may only read leaves out its two-factor code, because the copy would give you its secret.
 - A shared group with a long name no longer pushes its ✕ out of the sidebar, and an entry's title keeps its room beside the buttons in a narrow window.

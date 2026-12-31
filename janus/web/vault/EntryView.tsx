@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Copy, ExternalLink, Eye, EyeOff, FolderPlus, KeySquare, Pencil, RotateCcw, Trash2 } from "lucide-react";
-import type { Entry } from "../../shared/protocol.ts";
+import type { Entry, Strength } from "../../shared/protocol.ts";
 import { api } from "../api.ts";
 import { ServerCode } from "../totp/CodeDisplay.tsx";
 import { Dialog } from "../ui/Dialog.tsx";
@@ -14,6 +14,8 @@ interface EntryViewProps {
   entry: Entry;
   /** its group, and who shares it */
   place: string;
+  /** what is wrong with its password: how easily it is guessed, and the other entries that have it */
+  risk: { strength: Strength | null; sameAs: string[] } | null;
   onEdit: () => void;
   onDelete: () => void;
   onCopyTo: () => void;
@@ -38,7 +40,7 @@ function Row({ name, children, actions }: { name: string; children: ReactNode; a
 }
 
 /** One entry, read-only, with buttons to copy each field. */
-export function EntryView({ entry, place, onCopy, onCode, onError, ...actions }: EntryViewProps) {
+export function EntryView({ entry, place, risk, onCopy, onCode, onError, ...actions }: EntryViewProps) {
   const [revealed, setRevealed] = useState(false);
   const [setupLink, setSetupLink] = useState<string | null>(null);
   const [code, setCode] = useState<string | null>(null);
@@ -164,6 +166,15 @@ export function EntryView({ entry, place, onCopy, onCode, onError, ...actions }:
           <span className="font-mono text-sm text-gray-900 break-all select-all">{entry.password}</span>
         ) : (
           <span className="font-mono text-sm text-gray-500 tracking-widest">••••••••••••</span>
+        )}
+        {risk && entry.password && (
+          <ul className="mt-1 text-xs">
+            {risk.strength === "critical" && <li className="text-red-700">Critical: guessed almost at once</li>}
+            {risk.strength === "weak" && <li className="text-amber-700">Weak: guessed with some effort</li>}
+            {risk.sameAs.length > 0 && (
+              <li className="text-amber-700 break-words">Reused: the same as in {risk.sameAs.join(", ")}</li>
+            )}
+          </ul>
         )}
       </Row>
 
