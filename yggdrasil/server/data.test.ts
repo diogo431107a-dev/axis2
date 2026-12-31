@@ -41,7 +41,8 @@ function shape(nodes: Node[], parentId: string | null = null): string {
     .join(" ");
 }
 const visible = (owner = ODIN) => shape(tree.load(owner).nodes);
-const exported = (owner = ODIN) => structuredClone(data.exportData(owner));
+/** The export as its file would be read back. Not structuredClone: on Windows, a deep outline overflows its stack. */
+const exported = (owner = ODIN) => JSON.parse(JSON.stringify(data.exportData(owner))) as YggdrasilFile;
 const importFile = (file: unknown, owner = ODIN, preview = false) =>
   data.importData(owner, file, preview, (a) => applied.push(a)).summary;
 const find = (list: DataBullet[], content: string): DataBullet => {
