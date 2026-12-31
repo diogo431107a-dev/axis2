@@ -1,7 +1,7 @@
 // Pages for signed-out visitors: sign in, register, confirm the email, forgotten password.
 import { html, type Html } from "../html.ts";
 import { PASSWORD_MIN, type User } from "../users.ts";
-import { alert, countrySelect, layout, signOutButton, type PageContext } from "./layout.ts";
+import { alert, countrySelect, layout, signOutButton, tip, type PageContext } from "./layout.ts";
 
 const nextField = (next: string | undefined) => (next ? html`<input type="hidden" name="next" value="${next}" />` : "");
 
@@ -53,7 +53,10 @@ export function loginPage(
             required
             ${o.login ? html`autofocus` : ""}
           />
-          <label class="check"><input type="checkbox" name="remember" value="1" /> Keep me signed in</label>
+          <div class="check-row tipped">
+            <label class="check"><input type="checkbox" name="remember" value="1" /> Keep me signed in</label>
+            ${tip("remember-tip", "staying signed in", "For about two weeks, unless you don't use Axis for 48 hours. Not on a computer others use.")}
+          </div>
           <button type="submit" class="wide">Sign in</button>
         </fieldset>
         <div class="links">
@@ -64,11 +67,7 @@ export function loginPage(
               : ""
           }
         </div>
-      </form>
-      <p class="small muted">
-        Either way, 12 hours without using Axis signs you out. “Keep me signed in” keeps you in when the browser
-        closes, for up to 14 days. Leave it off on a computer others use.
-      </p>`,
+      </form>`,
     { narrow: true, script: countdownScript(o.lockedMs ?? 0) },
   );
 }

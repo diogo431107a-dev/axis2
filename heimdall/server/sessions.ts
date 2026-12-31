@@ -2,19 +2,21 @@
 // only its SHA-256, so a copy of the database can't be used to sign in.
 import { createHash, randomBytes } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
+import { DEFAULT_TIME_ZONE, addMonths, billingDay, type BillingDay } from "./billing.ts";
 import { toUser, type User } from "./users.ts";
 
 const HOUR = 60 * 60_000;
 const DAY = 24 * HOUR;
 
-// The owner's rules (2026-12-06). Both kinds end after 12 hours unused; they differ in how long they
-// last at most and in whether closing the browser ends them.
+// The owner's rules (2026-12-06, changed 2026-12-31). The two kinds differ in how long they may go
+// unused, in how long they last at most and in whether closing the browser ends them.
 /** "Keep me signed in" unticked: the session ends after this long unused, and after SHORT_MAX at the latest. */
 export const SHORT_IDLE_MS = 12 * HOUR;
 export const SHORT_MAX_MS = 3 * DAY;
-/** "Keep me signed in" ticked: the session ends after this long unused, and after LONG_MAX at the latest. */
-export const LONG_IDLE_MS = 12 * HOUR;
-export const LONG_MAX_MS = 14 * DAY;
+/** "Keep me signed in" ticked: the session ends after this long unused, and at longEnd() at the latest. */
+export const LONG_IDLE_MS = 48 * HOUR;
+/** The hour of the day a kept session ends at the latest: at night, so that it never cuts into the day. */
+const LONG_END_HOUR = 4;
 /** How long the password re-entered for the admin panel counts. */
 export const SUDO_MS = 15 * 60_000;
 // Use is written down at most this often, so most requests don't write to the database.
@@ -68,6 +70,36 @@ export function hashToken(token: string): string {
 
 const idleMs = (s: Pick<Session, "remember">) => (s.remember ? LONG_IDLE_MS : SHORT_IDLE_MS);
 
+/**
+ * The day a session kept since `from` ends: two weeks later in the first half of a month, and the
+ * matching day of the next month in the second half. Signing in again on that day, month after
+ * month, falls on the same two days: 5, 19, 5, 19… The 29th to the 31st lead to the 15th.
+ */
+export function longEndDay({ month, day }: BillingDay): BillingDay {
+  if (day <= 14) return { month, day: day + 14 };
+  return { month: addMonths(month, 1), day: Math.min(day - 14, 15) };
+}
+
+/** When a session kept since `now` ends at the latest: at 04:00 of that day in `timeZone`, 13 to 17 days on. */
+export function longEnd(now: number, timeZone: string): number {
+  const { month, day } = longEndDay(billingDay(now, timeZone));
+  const [year = 0, m = 1] = month.split("-").map(Number);
+  const wanted = Date.UTC(year, m - 1, day, LONG_END_HOUR);
+  // The zone's clock at a moment, as if it were UTC's; the difference is its offset that day.
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).formatToParts(new Date(wanted));
+  const part = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  const shown = Date.UTC(part("year"), part("month") - 1, part("day"), part("hour"), part("minute"));
+  return wanted - (shown - wanted);
+}
+
 /** When the session ends unless it is used again. */
 export function endsAt(s: Session): number {
   return Math.min(s.lastSeenAt + idleMs(s), s.expiresAt);
@@ -76,10 +108,12 @@ export function endsAt(s: Session): number {
 export class Sessions {
   private readonly db: DatabaseSync;
   private readonly clock: () => number;
+  private readonly timeZone: string;
 
-  constructor(db: DatabaseSync, clock: () => number = Date.now) {
+  constructor(db: DatabaseSync, clock: () => number = Date.now, timeZone: string = DEFAULT_TIME_ZONE) {
     this.db = db;
     this.clock = clock;
+    this.timeZone = timeZone;
   }
 
   create(userId: string, remember: boolean, userAgent: string, ip: string): { token: string; session: Session } {
@@ -92,7 +126,7 @@ export class Sessions {
       remember,
       createdAt: now,
       lastSeenAt: now,
-      expiresAt: now + (remember ? LONG_MAX_MS : SHORT_MAX_MS),
+      expiresAt: remember ? longEnd(now, this.timeZone) : now + SHORT_MAX_MS,
       sudoUntil: 0,
       userAgent: userAgent.slice(0, 300),
       ip,

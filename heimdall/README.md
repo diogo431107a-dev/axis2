@@ -70,6 +70,10 @@ The command works on the database directly, as the service's own user. It is als
 - Everyone who registers starts on Free. An admin changes a user's plan in the admin panel. It applies on the user's next request, without signing them out. Lowering a plan deletes nothing: the modules keep the data, and it is there again if the plan is raised.
 - Users can also pay for a plan themselves in **Draupnir** (below). The plan in effect is the higher of the one an admin gave and the one paid for.
 
+## Bifrost
+
+Bifrost (`/bifrost`) is the page with the modules, where signing in leads. The user's favorites come first, marked with ☆. Every other module follows under its plan, the ones the user opens most first. Modules of higher plans are listed at the end, with how to get them.
+
 ## Payments (Draupnir)
 
 Draupnir (`/draupnir`) is where users pay for Tier 1, Tier 2 or Tier 3 a month, through PayPal. There is no annual plan, and nothing is ever charged automatically.
@@ -114,7 +118,10 @@ Draupnir (`/draupnir`) is where users pay for Tier 1, Tier 2 or Tier 3 a month, 
 ## Sessions
 
 - **Without "Keep me signed in":** the cookie is forgotten when the browser closes. The session ends after 12 hours unused, and 3 days after signing in at the latest.
-- **With it:** closing the browser keeps you signed in. The session still ends after 12 hours unused, and 14 days after signing in at the latest.
+- **With it:** closing the browser keeps you signed in. The session ends after 48 hours unused, and about two weeks after signing in at the latest.
+  - **The day it ends** keeps to the same two days of the month: signed in on the 5th, it ends on the 19th; signed in again that day, on the 5th of the next month, and so on. That is 14 days in the first half of a month and 14 to 17 in the second. The 29th to the 31st lead to the 15th. Signing in on another day starts from that day.
+  - It ends at 04:00 Brasília time (`BILLING_TIME_ZONE`, as for payments), so nobody is signed out in the middle of the day.
+  - Leave it unticked on a computer others use: whoever opens that browser within 48 hours is signed in, to Janus's passwords too.
 - Using any module counts as use. The Account page lists every device signed in, and can sign out one or all the others.
 - **What signs people out:**
   - Changing the password signs out every other device.

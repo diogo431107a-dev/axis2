@@ -1,7 +1,6 @@
 // Draupnir: Odin's ring, which drops eight rings like itself every ninth night. Here, where a plan is
 // paid for, month after month.
 import {
-  GRACE_DAYS,
   PAID_TIERS,
   PAY_AHEAD_AFTER_DAY,
   PRICES,
@@ -49,7 +48,6 @@ export interface DraupnirOptions {
   history: readonly Payment[];
   paymentsOpen: boolean;
   supportEmail: string;
-  timeZone: string;
   christmas: boolean;
   notice?: string | undefined;
   error?: string | undefined;
@@ -127,9 +125,7 @@ export function draupnirPage(ctx: SignedIn, o: DraupnirOptions): Html {
     { ...ctx, current: "draupnir" },
     "Draupnir",
     html`<h1>Draupnir</h1>
-      <p class="sub">
-        Odin's ring drops eight rings like itself every ninth night. Yours is simpler: your plan, paid month by month.
-      </p>
+      <p class="sub">Your plan, paid month by month.</p>
       ${alert(o.notice, "ok")} ${alert(o.error)}
       ${
         s.inGrace && s.paidTier && user.grantedTier
@@ -203,25 +199,14 @@ export function draupnirPage(ctx: SignedIn, o: DraupnirOptions): Html {
                       </form>`
               }`
       }
-      <div class="card gap">
-        <h2>How it works</h2>
-        <ul>
-          <li>Each payment covers a calendar month. One made after the ${PAY_AHEAD_AFTER_DAY}th covers the next month too.</li>
-          <li>Moving up costs only the difference, for the months already paid. Nothing is refunded when moving down: just choose the lower plan when you pay the next month.</li>
-          <li>
-            A month's plan lasts until the end of the ${GRACE_DAYS}th of the next month (${o.timeZone}). If the next
-            month isn't paid by then, you're back on ${TIER_LABELS[o.granted === "admin" ? "free" : o.granted]}
-            automatically.
-          </li>
-          <li>
-            Nothing is deleted when a plan ends: the modules keep your data, and it is there again as soon as you pay.
-          </li>
-          <li>
-            Prices are R$ 30, 60 and 90 in reais, or US$ 5, 10 and 15 in US dollars: choose the currency your PayPal
-            account pays in. They are paid through PayPal, and nothing is ever charged without you pressing Pay.
-          </li>
-        </ul>
-      </div>
+      ${
+        o.granted === "admin"
+          ? ""
+          : html`<p class="small muted">
+        A payment covers a calendar month; after the ${PAY_AHEAD_AFTER_DAY}th, the next one too. Nothing is charged
+        without you pressing Pay, and moving to a lower plan isn't refunded.
+      </p>`
+      }
       ${
         o.history.length > 0
           ? html`<div class="card scroll">

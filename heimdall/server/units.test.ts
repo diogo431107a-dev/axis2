@@ -17,6 +17,7 @@ import { smtpSettingsFromEnv } from "./mail.ts";
 import { parseModule } from "./modules.ts";
 import { parsePayPalSettings, payPalClient, readOrder } from "./paypal.ts";
 import { hashPassword, needsRehash, setPasswordCostForTests, verifyPassword } from "./password.ts";
+import { longEnd, longEndDay } from "./sessions.ts";
 import { Limiter } from "./throttle.ts";
 import { canOpen, isVisible, tiersAbove } from "./tiers.ts";
 import { passwordProblem, usernameProblem } from "./users.ts";
@@ -269,5 +270,35 @@ test("the database moves Bifrost's counts for Valhalla 2 to Valhalla", async () 
     after.close();
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a kept session ends on the same two days, month after month", () => {
+  for (let day = 1; day <= 31; day++) {
+    let at = { month: "2027-01", day };
+    const seen = new Set<number>();
+    for (let i = 0; i < 24; i++) {
+      at = longEndDay(at);
+      seen.add(at.day);
+    }
+    assert.ok(seen.size <= 2, `from the ${day}th: ${[...seen].join(", ")}`);
+    assert.ok(Math.max(...seen) <= 28, "a day every month has");
+  }
+  assert.deepEqual(longEndDay({ month: "2026-12", day: 5 }), { month: "2026-12", day: 19 });
+  assert.deepEqual(longEndDay({ month: "2026-12", day: 19 }), { month: "2027-01", day: 5 });
+  assert.deepEqual(longEndDay({ month: "2027-01", day: 31 }), { month: "2027-02", day: 15 });
+});
+
+test("a kept session ends at 04:00 in the time zone, 13 to 17 days on", () => {
+  const iso = (from: string, zone = DEFAULT_TIME_ZONE) => new Date(longEnd(Date.parse(from), zone)).toISOString();
+  assert.equal(iso("2026-12-05T12:00:00Z"), "2026-12-19T07:00:00.000Z");
+  assert.equal(iso("2026-12-05T02:59:00Z"), "2026-12-18T07:00:00.000Z", "still the 4th in Brasília");
+  assert.equal(iso("2026-12-20T12:00:00Z"), "2027-01-06T07:00:00.000Z", "over the year's end");
+  assert.equal(iso("2027-03-20T12:00:00Z", "Europe/Berlin"), "2027-04-06T02:00:00.000Z", "over a clock change");
+  const DAY = 24 * 60 * 60_000;
+  for (let i = 0; i < 366 * 24; i += 5) {
+    const from = Date.UTC(2027, 0, 1) + i * 60 * 60_000;
+    const days = (longEnd(from, DEFAULT_TIME_ZONE) - from) / DAY;
+    assert.ok(days > 13 && days < 17.2, `${new Date(from).toISOString()}: ${days} days`);
   }
 });

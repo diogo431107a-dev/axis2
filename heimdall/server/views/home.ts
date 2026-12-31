@@ -6,7 +6,7 @@ import { endsAt, type Session } from "../sessions.ts";
 import { TIERS, TIER_LABELS, canOpen, isVisible, tiersAbove, type Tier } from "../tiers.ts";
 import type { User } from "../users.ts";
 import { paidLine } from "./draupnir.ts";
-import { alert, layout, time, type PageContext } from "./layout.ts";
+import { alert, layout, time, tip, type PageContext } from "./layout.ts";
 
 type SignedIn = PageContext & { user: User; csrf: string };
 
@@ -99,10 +99,10 @@ export function appsPage(
     { ...ctx, current: "bifrost" },
     "Bifrost",
     html`<h1>Bifrost</h1>
-      <p class="sub">
-        Your plan: <span class="badge">${TIER_LABELS[tier]}</span>. Your favorites come first (mark them with ☆), then
-        every module under its plan, the ones you open most first.
-      </p>
+      <div class="sub tipped">
+        Your plan: <span class="badge">${TIER_LABELS[tier]}</span>
+        ${tip("order-tip", "the order", "Modules marked ☆ come first. The others are under their plan, the ones you open most first.")}
+      </div>
       ${open.length === 0 ? html`<div class="card muted">No modules are installed for your plan yet.</div>` : ""}
       ${
         favs.length > 0

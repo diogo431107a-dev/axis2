@@ -1,7 +1,7 @@
 // Heimdall end to end, through HTTP, the way a browser and a module's server use it.
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import { LONG_MAX_MS, SHORT_IDLE_MS, SUDO_MS } from "./sessions.ts";
+import { LONG_IDLE_MS, SHORT_IDLE_MS, SUDO_MS } from "./sessions.ts";
 import { UNCONFIRMED_KEEP_MS } from "./users.ts";
 import { VERSIONS } from "./versions.ts";
 import { MODULES, linkIn, startApp, type TestApp } from "./test-helpers.ts";
@@ -56,7 +56,8 @@ describe("signing in and out", () => {
     assert.match(cookie, /SameSite=Lax/);
     assert.doesNotMatch(cookie, /Max-Age/);
     const long = await t.browser().signIn("cid", PASSWORD, true);
-    assert.match(long.headers.get("set-cookie") ?? "", new RegExp(`Max-Age=${LONG_MAX_MS / 1000}`));
+    // Until 2026-12-19 04:00 in Brasília; the clock starts at 2026-12-05 09:00 there.
+    assert.match(long.headers.get("set-cookie") ?? "", new RegExp(`Max-Age=${(14 * 24 - 5) * 3600}$`));
   });
 
   test("five failures make this client wait 15 minutes, even with the right password", async () => {
@@ -105,7 +106,7 @@ describe("signing in and out", () => {
     assert.match((await old.get("/")).text, /Sign in/, "the replaced session is gone");
   });
 
-  test("a session ends after 12 hours unused, with 'keep me signed in' or without", async () => {
+  test("a session ends after 12 hours unused, or 48 with 'keep me signed in'", async () => {
     const local = await startApp();
     try {
       await local.makeUser("ivy", PASSWORD);
@@ -118,16 +119,19 @@ describe("signing in and out", () => {
       assert.match((await long.get("/")).text, /Hello/, "use restarts the idle clock");
       local.advance(SHORT_IDLE_MS - 60_000);
       assert.match((await short.get("/")).text, /Hello/);
-      assert.match((await long.get("/")).text, /Hello/);
       local.advance(SHORT_IDLE_MS);
       assert.match((await short.get("/")).text, /Sign in/);
+      assert.match((await long.get("/")).text, /Hello/, "a day unused");
+      local.advance(LONG_IDLE_MS - 60_000);
+      assert.match((await long.get("/")).text, /Hello/);
+      local.advance(LONG_IDLE_MS);
       assert.match((await long.get("/")).text, /Sign in/);
     } finally {
       await local.close();
     }
   });
 
-  test("a session ends 3 days after sign-in, or 14 with 'keep me signed in', however active", async () => {
+  test("a session ends 3 days after sign-in, or two weeks with 'keep me signed in', however active", async () => {
     const local = await startApp();
     try {
       await local.makeUser("jon", PASSWORD);
@@ -143,13 +147,16 @@ describe("signing in and out", () => {
       }
       local.advance(6 * HOUR);
       assert.match((await short.get("/")).text, /Sign in/, "3 days after sign-in");
-      for (let hours = 3 * 24 + 6; hours < 14 * 24; hours += 6) {
+      // To 04:00 in Brasília (07:00 UTC) of the day two weeks after.
+      const end = Date.UTC(2026, 11, 19, 7);
+      for (let at = Date.UTC(2026, 11, 8, 12); at < end; at += 6 * HOUR) {
+        local.setTime(at);
         assert.match((await long.get("/")).text, /Hello/);
-        local.advance(6 * HOUR);
       }
+      local.setTime(end - 1);
       assert.match((await long.get("/")).text, /Hello/);
-      local.advance(6 * HOUR);
-      assert.match((await long.get("/")).text, /Sign in/, "14 days after sign-in");
+      local.setTime(end);
+      assert.match((await long.get("/")).text, /Sign in/, "2026-12-19 04:00");
     } finally {
       await local.close();
     }
