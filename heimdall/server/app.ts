@@ -12,7 +12,6 @@ import {
   money,
   isPaidTier,
   monthName,
-  timeZoneLabel,
   type Payment,
 } from "./billing.ts";
 import { countryName, isCountry } from "./countries.ts";
@@ -22,7 +21,7 @@ import type { Mail, Mailer } from "./mail.ts";
 import type { ModuleEntry } from "./modules.ts";
 import type { PayPal } from "./paypal.ts";
 import { burnTime, hashPassword, needsRehash, verifyPassword } from "./password.ts";
-import { LONG_MAX_MS, Sessions, endsAt, type Session } from "./sessions.ts";
+import { Sessions, endsAt, type Session } from "./sessions.ts";
 import { Settings } from "./settings.ts";
 import { Limiter } from "./throttle.ts";
 import { TIER_LABELS, canOpen, higherTier, isPublicTier, isVisible } from "./tiers.ts";
@@ -108,7 +107,7 @@ interface Ctx {
 export function createApp(cfg: AppConfig) {
   const clock = cfg.clock ?? Date.now;
   const users = new Users(cfg.db, clock);
-  const sessions = new Sessions(cfg.db, clock);
+  const sessions = new Sessions(cfg.db, clock, cfg.billingTimeZone ?? DEFAULT_TIME_ZONE);
   const tokens = new Tokens(cfg.db, clock);
   const settings = new Settings(cfg.db);
   const billing = new Billing(cfg.db, clock, cfg.billingTimeZone ?? DEFAULT_TIME_ZONE);
@@ -142,7 +141,7 @@ export function createApp(cfg: AppConfig) {
     return req.socket.remoteAddress ?? "unknown";
   }
 
-  function sessionCookie(token: string, remember: boolean): string {
+  function sessionCookie(token: string, session: Session): string {
     return [
       `${COOKIE_NAME}=${token}`,
       "Path=/",
@@ -150,7 +149,7 @@ export function createApp(cfg: AppConfig) {
       "SameSite=Lax",
       // Without "Keep me signed in" the browser forgets it when closed. With it, the cookie lasts
       // as long as the session at most; the database ends the session sooner if it goes unused.
-      ...(remember ? [`Max-Age=${LONG_MAX_MS / 1000}`] : []),
+      ...(session.remember ? [`Max-Age=${Math.ceil((session.expiresAt - clock()) / 1000)}`] : []),
       ...(cfg.cookieDomain ? [`Domain=${cfg.cookieDomain}`] : []),
       ...(cfg.cookieSecure ? ["Secure"] : []),
     ].join("; ");
@@ -382,9 +381,9 @@ export function createApp(cfg: AppConfig) {
     if (user.emailConfirmedAt === null) return page(ctx, 403, unconfirmedPage({ nonce: ctx.nonce }, login));
 
     sessions.end(ctx.token); // never keep a session id from before signing in
-    const { token } = sessions.create(user.id, remember, String(ctx.req.headers["user-agent"] ?? ""), ctx.ip);
+    const { token, session } = sessions.create(user.id, remember, String(ctx.req.headers["user-agent"] ?? ""), ctx.ip);
     console.log(`${user.username} signed in from ${ctx.ip}${remember ? " (kept signed in)" : ""}`);
-    redirect(ctx.res, next ? allowedNext(user, next) : "/bifrost", { "Set-Cookie": sessionCookie(token, remember) });
+    redirect(ctx.res, next ? allowedNext(user, next) : "/bifrost", { "Set-Cookie": sessionCookie(token, session) });
   }
 
   async function postLogout(ctx: Ctx): Promise<void> {
@@ -789,7 +788,6 @@ export function createApp(cfg: AppConfig) {
       history: billing.history(cur.user.id),
       paymentsOpen: paypal !== null,
       supportEmail: cfg.supportEmail,
-      timeZone: timeZoneLabel(billing.timeZone),
       christmas: christmasSeason(clock()),
       ...(isError ? { error: flash!.slice(1) } : { notice: flash }),
     });

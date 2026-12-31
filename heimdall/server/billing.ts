@@ -104,11 +104,6 @@ export function money(cents: number, currency: string): string {
   return currency === "USD" ? `US${amount}` : amount;
 }
 
-/** How a time zone is named on the pages. */
-export function timeZoneLabel(timeZone: string): string {
-  return timeZone === DEFAULT_TIME_ZONE ? "Brasília time" : timeZone;
-}
-
 export interface QuoteLine {
   month: Month;
   /** The tier already paid for that month, when this is a move up. */

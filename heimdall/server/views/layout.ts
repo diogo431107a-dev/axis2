@@ -105,6 +105,13 @@ form.row-actions{flex-wrap:nowrap}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
 @media (max-width:600px){.two{grid-template-columns:1fr}header{padding:12px 16px}}
 .scroll{overflow-x:auto}
+.tipped{position:relative}
+.tip button{width:20px;height:20px;padding:0;border-color:var(--line);border-radius:50%;background:none;color:var(--muted);font-size:12px;line-height:1;vertical-align:middle}
+.tip .bubble{display:none;position:absolute;z-index:5;left:0;right:0;top:100%;max-width:420px;margin-top:4px;padding:10px 14px;border:1px solid var(--line);border-radius:8px;
+background:var(--bg);color:var(--text);font-size:13px;font-weight:400;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.tip:hover .bubble,.tip:focus-within .bubble{display:block}
+.check-row{display:flex;align-items:center;gap:8px;margin:0 0 18px}
+.check-row .check{margin:0}
 details summary{cursor:pointer;color:var(--muted)}
 .about-box{width:min(340px,calc(100vw - 32px));padding:18px 22px 22px;background:var(--card);color:var(--text);
 border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 20px 60px rgba(0,0,0,.25)}
@@ -149,6 +156,17 @@ export function currencySelect(id: string, selected: string | null | undefined, 
       (c) => html`<option value="${c}" ${c === selected ? html`selected` : ""}>${CURRENCY_LABELS[c]}</option>`,
     )}
   </select>`;
+}
+
+/**
+ * A "?" that shows a short explanation on hover, focus or a tap. The bubble is as wide as the
+ * nearest element with the class "tipped". `about` names it for screen readers.
+ */
+export function tip(id: string, about: string, text: string): Html {
+  return html`<span class="tip"
+    ><button type="button" aria-label="About ${about}" aria-describedby="${id}">?</button
+    ><span class="bubble" role="tooltip" id="${id}">${text}</span></span
+  >`;
 }
 
 export function signOutButton(csrf: string): Html {

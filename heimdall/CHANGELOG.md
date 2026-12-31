@@ -1,5 +1,11 @@
 # Heimdall 2 changelog
 
+## Unreleased
+
+- **"Keep me signed in" lasts 48 hours without use**, instead of 12. Without it nothing changes: 12 hours unused, 3 days at most.
+- **Signing in again falls on the same days of the month.** With "Keep me signed in" you sign in again about every two weeks, always on the same two days: the 5th and the 19th, for example. The session ends at 04:00 Brasília time, never in the middle of the day. Whoever is signed in now keeps the end date they had until they next sign in.
+- **Fewer explanations on the screens.** The text under the sign-in form, Bifrost's introduction, Draupnir's "How it works" and a few others are now in the README. Where a short word helps, there is a **?** to point at or tap.
+
 ## 0.0.64 — 2026-12-20
 
 - **A module set up with the wrong name now shows up as an error, not as "no access".** If a module asks Heimdall about a name it doesn't know (a typo in its settings, or a module that isn't installed), Heimdall now says so. The module's journal names the problem, and its page says sign-in is unavailable, instead of sending everyone to the plans page as if their plan didn't include it.

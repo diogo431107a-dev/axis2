@@ -4,7 +4,7 @@ import { countryName } from "../countries.ts";
 import { html, type Html } from "../html.ts";
 import { PUBLIC_TIERS, TIER_LABELS } from "../tiers.ts";
 import type { User, UserListEntry } from "../users.ts";
-import { alert, countrySelect, layout, time, type PageContext } from "./layout.ts";
+import { alert, countrySelect, layout, time, tip, type PageContext } from "./layout.ts";
 
 type SignedIn = PageContext & { user: User; csrf: string };
 
@@ -187,11 +187,10 @@ export function adminPage(
       </section>
 
       <section class="card">
-        <h2>Create a user</h2>
-        <p class="small muted">
-          They get an email with a link to choose their password; you never see it. Admins are made only with the server
-          command (see the README).
-        </p>
+        <h2 class="tipped">
+          Create a user
+          ${tip("create-tip", "creating a user", "They get an email with a link to choose their password. Admins are made only with the server command.")}
+        </h2>
         <form method="post" action="/admin/users">
           ${csrfField}
           <div class="two">

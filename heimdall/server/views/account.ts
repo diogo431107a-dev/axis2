@@ -4,7 +4,7 @@ import { describeDevice, type Session } from "../sessions.ts";
 import { PASSWORD_MIN, type User } from "../users.ts";
 import { CURRENCY_LABELS, isCurrency } from "../billing.ts";
 import { countryName } from "../countries.ts";
-import { alert, countrySelect, currencySelect, layout, time, type PageContext } from "./layout.ts";
+import { alert, countrySelect, currencySelect, layout, time, tip, type PageContext } from "./layout.ts";
 
 type SignedIn = PageContext & { user: User; csrf: string };
 
@@ -75,11 +75,11 @@ export function accountPage(ctx: SignedIn, current: Session, sessions: readonly 
       </section>
 
       <section class="card">
-        <h2>Currency</h2>
-        <p class="small muted">
-          ${isCurrency(user.currency) ? `${CURRENCY_LABELS[user.currency]}. ` : "Not chosen yet. "}The currency you pay
-          for plans in Draupnir: the one your PayPal account pays in, wherever you are.
-        </p>
+        <h2 class="tipped">
+          Currency
+          ${tip("currency-tip", "the currency", "What you pay for plans in: the currency of your PayPal account, wherever you are.")}
+        </h2>
+        <p class="small muted">${isCurrency(user.currency) ? CURRENCY_LABELS[user.currency] : "Not chosen yet"}.</p>
         ${err("currency")}
         <form method="post" action="/account/currency" class="inline">
           ${csrfField}<input type="hidden" name="back" value="/account" />
