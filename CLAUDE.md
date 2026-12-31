@@ -2,7 +2,7 @@
 
 How Axis 2 is built, installed and operated is in [README.md](README.md). This file holds the rules for working on it.
 
-Axis 2 replaced Axis 1 (`axis-suite`), which is removed from the server (2026-12-15); its repository stays on GitHub as history. Axis 2 prefixes everything it installs with `axis2-` (services, `/opt/axis2`, `/etc/axis2`, `/var/lib/axis2-*`, Caddy sites) and uses its own ports (see `deploy/modules.conf`).
+Everything Axis 2 installs is prefixed `axis2-` (services, `/var/lib/axis2-*`, Caddy sites) or lives in `/opt/axis2` and `/etc/axis2`. Ports are in `deploy/modules.conf`.
 
 ## One module at a time
 
@@ -58,8 +58,8 @@ Each module, and Axis 2 as a whole, has its own version and `CHANGELOG.md`.
   - A module at 0.0.N: N = `git rev-list --count --no-merges main -- <module>` plus one (the release commit), counted just before it.
     A renamed module counts its old folder too: `-- heimdall heimdall2`, `-- valhalla valhalla2`. Its old tags (`heimdall2-v…`, `valhalla2-v…`) stay as they are.
   - Axis 2: 0.0.N, N = `git rev-list --count --no-merges main` plus one. Add its entry to the root `CHANGELOG.md` with every module's version.
-  - **Unreleased** becomes `## <version> — <date>`, both `package.json` files match, the commit is titled `Release Axis 2 <version> (<module> <version>, …)`, and it is tagged `<module>-v<version>` and `axis2-v<version>`, then pushed with `git push origin main --follow-tags`.
-- Only the owner moves a module to 1.0.0. Never invent a number. From 1.0.0 on, classify each change as **Major**, **Minor** or **Fix** and say why.
+  - **Unreleased** becomes `## <version> — <date>`, both `package.json` files match, and the commit is titled exactly `Release Axis 2 <version> (<module> <version>, …)`, then pushed with `git push origin main`. GitHub reads that title and adds the tags `<module>-v<version>` and `axis2-v<version>` (`.github/workflows/release-tags.yml`), so don't tag by hand.
+- Only the owner moves a module to 1.0.0. Never invent a number.
 - Never move or delete a tag that has been pushed. A mistake gets a new version.
 
 ## Before committing
@@ -67,5 +67,3 @@ Each module, and Axis 2 as a whole, has its own version and `CHANGELOG.md`.
 - **Always**, from the root: `pnpm exec prettier --check .` and `pnpm exec oxlint`.
 - **A change inside one module:** `pnpm --filter <module> typecheck`, `pnpm --filter <module> test`, `pnpm --filter <module> build`.
 - **A change to Heimdall, `packages/`, `deploy/`, the root config or `pnpm-lock.yaml`:** everything: `pnpm check` and `pnpm build`, plus `bash -n deploy/install.sh`.
-
-Every checkout has LF line endings, Windows included (`.gitattributes`), so write files with LF.
