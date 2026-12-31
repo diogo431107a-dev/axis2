@@ -1,6 +1,6 @@
 # Jörmungandr changelog
 
-## Unreleased
+## 0.0.6 — 2026-12-31
 
 - **New cards can be made in the studio.** **Make the card** did nothing when clicked; now it makes the card. The stats under the form also follow what you type in a new card, as they already did when changing one.
 

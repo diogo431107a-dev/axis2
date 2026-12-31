@@ -2,9 +2,11 @@
 
 Each module has its own changelog in its folder. This file lists the releases of Axis 2 as a whole, with every module's version at the time.
 
-## Unreleased
+## 0.0.226 — 2026-12-31
 
+- **Jörmungandr: new cards can be made in the studio.** **Make the card** did nothing when clicked; now it makes the card. See Jörmungandr's changelog.
 - **Installer: no more waiting for key files.** Installing Jörmungandr or Valhalla makes any of their API key files that is missing an empty one, as it already did for the mail passwords, so they start without those keys (no pictures, no Grok, GPT or speech) instead of not starting at all. Valhalla still needs its Claude key to start. And the installer's final check gives up after a while instead of waiting forever on a module that can't start.
+- Modules: Heimdall 0.0.64, Atman 0.0.23, Angel Saga 0.0.14, Loggbok 0.0.14, Vinr 0.0.12, Chronos 0.0.16, Yggdrasil 0.0.17, Janus 0.0.16, Papyrus 0.0.9, Valkyrie 0.0.11, Mimir 0.0.9, Urd 0.0.8, Every Man is a Star 0.0.5, Fafnir Personal Finances 0.0.8, Tyr 0.0.5, Althing 0.0.5, Valhalla 0.0.11, Hermod 0.0.4, Jörmungandr 0.0.6, Valgrind 0.0.2, Skalds 0.0.2, Runar 0.0.2.
 
 ## 0.0.221 — 2026-12-20
 
