@@ -1,6 +1,6 @@
 # Loggbok changelog
 
-## Unreleased
+## 0.0.16 — 2026-12-31
 
 - **View mode.** The new **View** button at the bottom shows an entry as formatted text: headings, bold, lists, quotes, code, links and tables written in Markdown. It fills the page, so Edge's **Read aloud** reads the entry from its title. **Edit** (or Esc) goes back.
 - **F5 asks first.** With unsaved changes, F5 and Ctrl+R offer **Save and reload**, **Reload without saving** (the changes stay on the device, as before) and **Cancel**. The browser's own reload button and closing the tab show the browser's shorter warning, which can't have a Save button.

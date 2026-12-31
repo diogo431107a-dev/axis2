@@ -2,6 +2,14 @@
 
 Each module has its own changelog in its folder. This file lists the releases of Axis 2 as a whole, with every module's version at the time.
 
+## 0.0.232 — 2026-12-31
+
+- **Loggbok: a view mode, and F5 asks first.** **View** shows an entry as formatted text that the browser can read aloud. With unsaved changes, F5 offers to save before reloading, and a reload opens the entry you were on. See Loggbok's changelog.
+- **Heimdall: "Keep me signed in" lasts 48 hours without use**, instead of 12, and signing in again falls on the same two days of each month. The long explanations on its screens moved to the README. See Heimdall's changelog.
+- **Janus: copy entries and find bad passwords.** Drag an entry onto a group, a shared one too, to copy or move it there. **Security** lists the passwords that are easily guessed or used more than once. See Janus's changelog.
+- Yggdrasil: only one of its tests changed; there is nothing new to see.
+- Modules: Heimdall 0.0.66, Atman 0.0.23, Angel Saga 0.0.14, Loggbok 0.0.16, Vinr 0.0.12, Chronos 0.0.16, Yggdrasil 0.0.19, Janus 0.0.19, Papyrus 0.0.9, Valkyrie 0.0.11, Mimir 0.0.9, Urd 0.0.8, Every Man is a Star 0.0.5, Fafnir Personal Finances 0.0.8, Tyr 0.0.5, Althing 0.0.5, Valhalla 0.0.11, Hermod 0.0.4, Jörmungandr 0.0.6, Valgrind 0.0.2, Skalds 0.0.2, Runar 0.0.2.
+
 ## 0.0.226 — 2026-12-31
 
 - **Jörmungandr: new cards can be made in the studio.** **Make the card** did nothing when clicked; now it makes the card. See Jörmungandr's changelog.

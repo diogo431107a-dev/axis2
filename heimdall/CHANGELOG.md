@@ -1,6 +1,6 @@
 # Heimdall 2 changelog
 
-## Unreleased
+## 0.0.66 — 2026-12-31
 
 - **"Keep me signed in" lasts 48 hours without use**, instead of 12. Without it nothing changes: 12 hours unused, 3 days at most.
 - **Signing in again falls on the same days of the month.** With "Keep me signed in" you sign in again about every two weeks, always on the same two days: the 5th and the 19th, for example. The session ends at 04:00 Brasília time, never in the middle of the day. Whoever is signed in now keeps the end date they had until they next sign in.
