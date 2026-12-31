@@ -182,6 +182,12 @@ export interface EntryCreate extends Partial<EntryFields> {
   attachments?: AttachmentChanges;
 }
 
+/** POST /api/entries/:id/copy */
+export interface EntryCopy {
+  /** null = the top level of the user's own vault */
+  groupId: string | null;
+}
+
 /** PATCH /api/entries/:id: only the fields that are present change. */
 export interface EntryPatch extends Partial<EntryFields> {
   groupId?: string | null;

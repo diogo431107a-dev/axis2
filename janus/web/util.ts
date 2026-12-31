@@ -111,6 +111,16 @@ export function groupChoices(groups: Group[], owner: string | null): GroupChoice
     .map(({ id, label }) => ({ id, label }));
 }
 
+/**
+ * Whether the user may move an entry to a group: both in one person's vault, and theirs to change.
+ * Anything else can only be copied there.
+ */
+export const canMoveTo = (entry: EntrySummary, group: Group): boolean =>
+  entry.role !== "viewer" && group.role !== "viewer" && entry.owner === group.owner;
+
+/** What a dragged entry's id travels as. */
+export const ENTRY_DRAG_TYPE = "application/x-janus-entry";
+
 /** Whether an entry matches every word of a search, in its title, username, URL or group path. */
 export function matches(entry: EntrySummary, words: string[], groupPath: string[] | undefined): boolean {
   const haystack = normalize([entry.title, entry.username, entry.url, ...(groupPath ?? [])].join("\n"));

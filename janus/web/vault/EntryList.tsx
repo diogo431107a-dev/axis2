@@ -1,7 +1,7 @@
 import { memo, useEffect, useRef } from "react";
 import { KeyRound, Paperclip, Timer } from "lucide-react";
 import type { EntrySummary } from "../../shared/protocol.ts";
-import { formatDate, hostOf } from "../util.ts";
+import { ENTRY_DRAG_TYPE, formatDate, hostOf } from "../util.ts";
 
 interface EntryListProps {
   entries: EntrySummary[];
@@ -37,7 +37,15 @@ export const EntryList = memo(function EntryList({
         const selected = e.id === selectedId;
         const path = paths?.get(e.id);
         return (
-          <li key={e.id}>
+          <li
+            key={e.id}
+            // Onto a group in the sidebar, to copy or move it there.
+            draggable={!inBin}
+            onDragStart={(ev) => {
+              ev.dataTransfer.setData(ENTRY_DRAG_TYPE, e.id);
+              ev.dataTransfer.effectAllowed = "copyMove";
+            }}
+          >
             <button
               type="button"
               ref={selected ? selectedRef : undefined}

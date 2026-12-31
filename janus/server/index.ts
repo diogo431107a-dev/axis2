@@ -197,6 +197,9 @@ app.delete("/api/entries/:id", (req, res) => {
 app.post("/api/entries/:id/restore", (req, res) => {
   res.json(vault.restoreEntry(owner(req), req.params.id));
 });
+app.post("/api/entries/:id/copy", (req, res) => {
+  res.status(201).json(vault.copyEntry(owner(req), req.params.id, req.body));
+});
 app.get("/api/entries/:id/totp", async (req, res) => {
   res.json(await vault.totpCode(owner(req), req.params.id));
 });
