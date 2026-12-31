@@ -8,7 +8,7 @@ import {
   watchForSignIn,
   type Me,
 } from "@axis2/heimdall-client/browser";
-import type { Entry, EntrySummary, Group, Vault } from "../shared/protocol.ts";
+import type { Entry, EntrySummary, Group, SecurityReport, Vault } from "../shared/protocol.ts";
 import { ApiFailure, api, describeError, setPageUser } from "./api.ts";
 import { CLEAR_AFTER_SECONDS, copy } from "./clipboard.ts";
 import { Generator } from "./generator/Generator.tsx";
@@ -32,6 +32,7 @@ import { EntryEditor } from "./vault/EntryEditor.tsx";
 import { EntryList } from "./vault/EntryList.tsx";
 import { EntryView, type CopyKind } from "./vault/EntryView.tsx";
 import { GroupDialog } from "./vault/GroupDialog.tsx";
+import { SecurityList } from "./vault/SecurityList.tsx";
 import { ShareDialog } from "./vault/ShareDialog.tsx";
 import { Sidebar, type View } from "./vault/Sidebar.tsx";
 import { createBody, draftOf, isDirty, newDraft, patchBody, type Draft } from "./vault/draft.ts";
@@ -69,6 +70,8 @@ const SECRET_KINDS: ReadonlySet<CopyKind> = new Set(["password", "code", "setup 
 export default function App() {
   const [me, setMe] = useState<Me | null>(null);
   const [vault, setVault] = useState<Vault | null>(null);
+  // Weak and reused passwords, as the server finds them; null until it has looked.
+  const [security, setSecurity] = useState<SecurityReport | null>(null);
   const [loadError, setLoadError] = useState("");
   const [view, setView] = useState<View>({ kind: "all" });
   const [query, setQuery] = useState("");
@@ -160,6 +163,25 @@ export default function App() {
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, [me, signedOut, loadVault, showError]);
 
+  // Looked at again whenever one of the user's own entries changes.
+  const ownRevs = useMemo(
+    () => vault && vault.entries.flatMap((e) => (e.role === "owner" ? `${e.id}:${e.rev}` : [])).join(),
+    [vault],
+  );
+  useEffect(() => {
+    if (ownRevs === null || signedOut) return;
+    let stale = false;
+    const timer = setTimeout(() => {
+      api<SecurityReport>("/api/security")
+        .then((report) => !stale && setSecurity(report))
+        .catch((err) => !stale && showError(err));
+    }, 300);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [ownRevs, signedOut, showError]);
+
   useEffect(() => {
     if (!selectedId) return setEntry(null);
     let stale = false;
@@ -217,6 +239,14 @@ export default function App() {
       items = items.filter((e) => matches(e, words, e.groupId ? paths.get(e.groupId) : undefined));
     } else if (view.kind === "group") {
       items = items.filter((e) => e.groupId === view.id);
+    } else if (view.kind === "security") {
+      // In the order they are shown, for ↑ and ↓.
+      const at = new Map(
+        security?.entries.map((e) => [e.id, e.strength === "critical" ? -2 : e.strength === "weak" ? -1 : e.reuse!]),
+      );
+      return items
+        .filter((e) => at.has(e.id))
+        .sort((a, b) => at.get(a.id)! - at.get(b.id)! || compareText(a.title, b.title));
     } else {
       // All entries are the user's own; a search finds those shared with them too.
       items = items.filter((e) => e.role === "owner");
@@ -224,13 +254,23 @@ export default function App() {
     return inBin
       ? items.sort((a, b) => (b.deletedAt ?? "").localeCompare(a.deletedAt ?? ""))
       : items.sort((a, b) => compareText(a.title, b.title) || compareText(a.username, b.username));
-  }, [vault, view, inBin, words, paths]);
+  }, [vault, view, inBin, words, paths, security]);
 
   // Group paths are shown when the list mixes groups.
   const listPaths = useMemo(() => {
     if (view.kind === "group" && words.length === 0) return null;
     return new Map(list.map((e) => [e.id, placeOf(e)]));
   }, [list, view, words, placeOf]);
+
+  /** What is wrong with the password of the entry on screen. */
+  const risk = useMemo(() => {
+    const found = entry && security?.entries.find((e) => e.id === entry.id);
+    if (!found) return null;
+    const same = new Set(security!.entries.filter((e) => e.reuse !== null && e.reuse === found.reuse).map((e) => e.id));
+    same.delete(found.id);
+    const sameAs = (vault?.entries ?? []).filter((e) => same.has(e.id)).map((e) => e.title || "Untitled");
+    return { strength: found.strength, sameAs: sameAs.sort(compareText) };
+  }, [entry, security, vault]);
 
   const copyValue = useCallback(async (kind: CopyKind, value: string) => {
     const secret = SECRET_KINDS.has(kind);
@@ -539,7 +579,9 @@ export default function App() {
         ? "All entries"
         : view.kind === "bin"
           ? "Recycle bin"
-          : (paths.get(view.id) ?? []).join(" › ");
+          : view.kind === "security"
+            ? "Security"
+            : (paths.get(view.id) ?? []).join(" › ");
   const emptyText =
     words.length > 0
       ? "No matching entries."
@@ -566,6 +608,7 @@ export default function App() {
           groups={vault.groups}
           entries={vault.entries}
           view={view}
+          atRisk={security && security.entries.length}
           onView={selectView}
           onNewGroup={(parentId) => setDialog({ kind: "group", parentId })}
           onEditGroup={(group) => setDialog({ kind: "group", group, parentId: group.parentId })}
@@ -624,14 +667,24 @@ export default function App() {
           </div>
         </div>
         <div className="flex-1 overflow-y-auto">
-          <EntryList
-            entries={list}
-            selectedId={draft?.id ?? selectedId}
-            paths={listPaths}
-            emptyText={emptyText}
-            inBin={inBin}
-            onOpen={openEntry}
-          />
+          {view.kind === "security" && words.length === 0 ? (
+            <SecurityList
+              report={security}
+              entries={list}
+              selectedId={draft?.id ?? selectedId}
+              paths={listPaths!}
+              onOpen={openEntry}
+            />
+          ) : (
+            <EntryList
+              entries={list}
+              selectedId={draft?.id ?? selectedId}
+              paths={listPaths}
+              emptyText={emptyText}
+              inBin={inBin}
+              onOpen={openEntry}
+            />
+          )}
         </div>
       </section>
 
@@ -675,6 +728,7 @@ export default function App() {
               key={entry.id}
               entry={entry}
               place={placeOf(entry)}
+              risk={risk}
               onEdit={() => setDraft(draftOf(entry))}
               onDelete={() => moveToBin(entry.id)}
               onCopyTo={() => setDialog({ kind: "copy", entry: summaryOf(entry) })}
