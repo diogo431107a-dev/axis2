@@ -2,6 +2,11 @@
 
 What changed in Fafnir, newest first. Each version is tagged in git as `fafnir-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
+## Unreleased
+
+- **The Worth chart's months no longer overlap.** The last two labels could be drawn on top of each other. They are now spaced evenly, counting back from the latest month.
+- **A memory limit.** Fafnir can't use more than 1 GB of memory, far more than it needs. Past that it restarts, instead of crowding out the mail server.
+
 ## 0.0.10 — 2027-01-01
 
 - **One main currency.** **Settings…**, in the sidebar, sets the currency of every total and report: US dollars, as until now, or reais. In reais, what you spent or received in reais counts exactly as typed, whatever the dollar did, and what you bought with reais counts as what you paid. Each account keeps its own currency, and none of your entries change, so you can switch back and forth.
