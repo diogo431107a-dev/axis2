@@ -235,6 +235,13 @@ describe("the page", () => {
     assert.equal(css.headers.get("content-type"), "text/css; charset=utf-8");
     const etag = css.headers.get("etag") ?? "";
     assert.equal((await b.get("/stoa/assets/stoa.css", { "if-none-match": `W/${etag}` })).status, 304);
+    const sound = await b.get("/stoa/assets/seneca.mp3", { range: "bytes=10-19" });
+    const size = STOA_ASSETS.get("seneca.mp3")?.body.length;
+    assert.equal(sound.status, 206);
+    assert.equal(sound.headers.get("content-range"), `bytes 10-19/${size}`);
+    assert.equal(sound.headers.get("content-length"), "10");
+    assert.equal((await b.get("/stoa/assets/seneca.mp3", { range: "bytes=0-" })).status, 206);
+    assert.equal((await b.get("/stoa/assets/seneca.mp3", { range: "bytes=9999999-" })).status, 416);
     // The policy refuses style="…": the scripts write data-css instead (dom.ts).
     for (const [name, { body }] of STOA_ASSETS)
       if (/\.[jt]s$/.test(name)) assert.doesNotMatch(body.toString("utf8"), /\sstyle="[^…]/, name);

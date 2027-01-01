@@ -1,5 +1,9 @@
 # Heimdall 2 changelog
 
+## Unreleased
+
+- **Stoa: a Listen button under the last passage.** The recording no longer starts on its own. Press Listen to hear it and Stop to end it. It is loaded only when you press the button, and if it can't be played, the page says so.
+
 ## 0.0.77 — 2027-01-01
 
 - **Stoa speaks at the end.** When you leave, a recording plays from the moment the words start falling on the page. The last screen stays until you click, and clicking fades the sound out. If your browser blocks sound, the page is the same, in silence.
