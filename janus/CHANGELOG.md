@@ -2,6 +2,10 @@
 
 What changed in Janus, newest first. Each version is tagged in git as `janus-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
+## Unreleased
+
+- **Strangers can't slow Janus down.** Janus read what it was sent before checking who sent it, so large requests from anyone could make it stop answering. It checks the sign-in first now.
+
 ## 0.0.19 — 2026-12-31
 
 - **Security.** The new **Security** item, above the recycle bin, counts the entries whose passwords need changing and lists them: **Critical** ones are guessed almost at once (`senha123`, a name and a year), **Weak** ones with some effort, and **Reused** ones are the same in more than one account. The entry itself says so too, under its password. Until now only the password generator had a strength bar: the passwords you had saved were never checked.
