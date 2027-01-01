@@ -2,6 +2,11 @@
 
 What changed in Valhalla 2, newest first. Each version is tagged in git as `valhalla2-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
+## Unreleased
+
+- A library Valhalla doesn't use directly is up to date, which clears its security warnings.
+- **A memory limit.** Valhalla can't use more than 2 GB of memory, far more than it needs. Past that it restarts, instead of crowding out the mail server.
+
 ## 0.0.11 — 2026-12-16
 
 - **Export a chat as a page to keep.** In a chat, **Chat** → **Download as HTML** saves the conversation as one HTML file that opens anywhere, without Valhalla: the companion's newest profile picture and name at the top, the chat day by day, and each picture after its message with its caption (click one to see it full size). The pictures are inside the file. Your turns carry your name from the `<user_persona>` part of the companion's profile, which you can change before downloading.
