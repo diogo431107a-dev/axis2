@@ -41,7 +41,6 @@ import {
   PROMPT_LIMITS,
   SAMPLERS,
   readPrompt,
-  wrongShape,
   type PromptDef,
   type StudioSettings,
   type Take,
@@ -49,6 +48,7 @@ import {
 import { DEF, esc, frontH, setCards } from "./cards.ts";
 import { fillIcons, icon } from "./icons.ts";
 import { api, loadCards, type Me } from "./net.ts";
+import { readPicture } from "./picture.ts";
 
 interface StudioData {
   hasKey: boolean;
@@ -626,35 +626,14 @@ async function generate(stage: number) {
   poll();
 }
 
-/** A file as a data: address, the only kind besides the site's own that the page may show pictures from. */
-function dataUrl(file: File): Promise<string> {
-  return new Promise((done, fail) => {
-    const r = new FileReader();
-    r.onload = () => done(String(r.result));
-    r.onerror = () => fail(r.error ?? new Error("The file couldn't be read"));
-    r.readAsDataURL(file);
-  });
-}
-
 /** Adds a picture from the admin's computer to a stage's, as it is, if it shows and has the right shape. */
 async function upload(stage: number, file: File) {
   if (panel.kind !== "card") return;
   const card = panel.id;
-  if (file.size > 20 * 1024 * 1024) return toast("The picture is larger than 20 MB");
-  const img = new Image();
-  let url: string;
-  try {
-    url = await dataUrl(file);
-    img.src = url;
-    await img.decode();
-  } catch {
-    return toast("That file can't be shown as a picture");
-  }
-  const wrong = wrongShape(img.naturalWidth, img.naturalHeight);
-  if (wrong) return toast(wrong);
+  const picture = await readPicture(file);
+  if ("error" in picture) return toast(picture.error);
   toast("Uploading…");
-  const image = url.slice(url.indexOf(",") + 1);
-  const out = await api<Take>("POST", "/studio/uploads", { card, stage, name: file.name, image });
+  const out = await api<Take>("POST", "/studio/uploads", { card, stage, name: file.name, image: picture.image });
   if (out.status !== 200) return toast(out.data.error ?? "The picture couldn't be uploaded");
   // The server may have dropped the stage's oldest take to make room, so its list is the one to show.
   const list = await api<{ takes: Take[] }>("GET", "/studio/takes");
