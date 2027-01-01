@@ -23,7 +23,7 @@ import type { PayPal } from "./paypal.ts";
 import { burnTime, hashPassword, needsRehash, verifyPassword } from "./password.ts";
 import { Sessions, endsAt, type Session } from "./sessions.ts";
 import { Settings } from "./settings.ts";
-import { Limiter } from "./throttle.ts";
+import { Limiter, clientKey } from "./throttle.ts";
 import { TIER_LABELS, canOpen, higherTier, isPublicTier, isVisible } from "./tiers.ts";
 import { CONFIRM_TTL_MS, EMAIL_CHANGE_TTL_MS, RESET_TTL_MS, Tokens, WELCOME_TTL_MS } from "./tokens.ts";
 import { Users, emailProblem, nameProblem, passwordProblem, usernameProblem, type User } from "./users.ts";
@@ -100,6 +100,8 @@ interface Ctx {
   url: URL;
   nonce: string;
   ip: string;
+  /** What the limits count this client as (throttle.ts). */
+  client: string;
   token: string | undefined;
   current: Current | null;
 }
@@ -329,13 +331,13 @@ export function createApp(cfg: AppConfig) {
   }
 
   /** Runs a password check for this client, unless one is already running or it is locked out. */
-  async function guarded<T>(ip: string, fn: () => Promise<T>): Promise<T | "busy"> {
-    if (inFlight.has(ip)) return "busy";
-    inFlight.add(ip);
+  async function guarded<T>(client: string, fn: () => Promise<T>): Promise<T | "busy"> {
+    if (inFlight.has(client)) return "busy";
+    inFlight.add(client);
     try {
       return await fn();
     } finally {
-      inFlight.delete(ip);
+      inFlight.delete(client);
     }
   }
 
@@ -360,14 +362,14 @@ export function createApp(cfg: AppConfig) {
         loginPage({ nonce: ctx.nonce }, { login, next, registerOpen: settings.registrationOpen(), ...o }),
       );
 
-    const locked = loginFailures.retryAfter(ctx.ip);
+    const locked = loginFailures.retryAfter(ctx.client);
     if (locked > 0) return show(429, { lockedMs: locked });
 
     const user = users.byLogin(login);
-    const ok = await guarded(ctx.ip, () => checkPassword(user, password));
+    const ok = await guarded(ctx.client, () => checkPassword(user, password));
     if (ok === "busy") return show(429, { error: "A sign-in is already in progress. Please wait a moment." });
     if (!ok || !user) {
-      const { remaining, blockedMs } = loginFailures.record(ctx.ip);
+      const { remaining, blockedMs } = loginFailures.record(ctx.client);
       if (blockedMs > 0) {
         console.warn(`${ctx.ip} must wait ${blockedMs / MINUTE} minutes after failed sign-ins`);
         return show(429, { lockedMs: blockedMs });
@@ -376,7 +378,7 @@ export function createApp(cfg: AppConfig) {
         error: `Wrong username or password. ${remaining} attempt${remaining === 1 ? "" : "s"} left before a 15-minute wait.`,
       });
     }
-    loginFailures.clear(ctx.ip);
+    loginFailures.clear(ctx.client);
 
     if (user.emailConfirmedAt === null) return page(ctx, 403, unconfirmedPage({ nonce: ctx.nonce }, login));
 
@@ -399,9 +401,9 @@ export function createApp(cfg: AppConfig) {
   }
 
   /** Whether this client and address may ask for another email now. Counts the request if so. */
-  function mailAllowed(ip: string, address: string): boolean {
-    if (mailsPerIp.retryAfter(ip) > 0) return false;
-    mailsPerIp.record(ip);
+  function mailAllowed(client: string, address: string): boolean {
+    if (mailsPerIp.retryAfter(client) > 0) return false;
+    mailsPerIp.record(client);
     const key = address.toLowerCase();
     if (mailsPerAddress.retryAfter(key) > 0) return false;
     mailsPerAddress.record(key);
@@ -459,7 +461,7 @@ export function createApp(cfg: AppConfig) {
       console.warn(`Registration from ${ctx.ip} ignored: the hidden field was filled in`);
       return sent();
     }
-    if (mailsPerIp.retryAfter(ctx.ip) > 0) {
+    if (mailsPerIp.retryAfter(ctx.client) > 0) {
       return fail(429, "Too many accounts asked for from your network. Please try again in an hour.");
     }
 
@@ -477,7 +479,7 @@ export function createApp(cfg: AppConfig) {
     const existing = users.byEmail(email);
     if (existing) {
       // Same answer as for a new address, so nobody learns which addresses have accounts here.
-      if (mailAllowed(ctx.ip, email)) {
+      if (mailAllowed(ctx.client, email)) {
         if (existing.emailConfirmedAt === null) {
           const token = tokens.create(existing.id, "confirm", CONFIRM_TTL_MS);
           await send(mails.confirmMail(existing.email, existing.name, link("/confirm", token)));
@@ -488,7 +490,7 @@ export function createApp(cfg: AppConfig) {
       return sent();
     }
 
-    if (!mailAllowed(ctx.ip, email)) {
+    if (!mailAllowed(ctx.client, email)) {
       return fail(429, "Too many emails asked for. Please try again in a few minutes.");
     }
     let user: User;
@@ -531,7 +533,7 @@ export function createApp(cfg: AppConfig) {
     if (!sameOrigin(ctx.req)) return refuseForm(ctx);
     const login = (form.get("login") ?? "").trim();
     const user = users.byLogin(login);
-    if (user && user.emailConfirmedAt === null && mailAllowed(ctx.ip, user.email)) {
+    if (user && user.emailConfirmedAt === null && mailAllowed(ctx.client, user.email)) {
       const token = tokens.create(user.id, "confirm", CONFIRM_TTL_MS);
       await send(mails.confirmMail(user.email, user.name, link("/confirm", token)));
     }
@@ -589,7 +591,7 @@ export function createApp(cfg: AppConfig) {
     const email = (form.get("email") ?? "").trim();
     const problem = emailProblem(email);
     if (problem) return page(ctx, 400, forgotPage({ nonce: ctx.nonce }, { error: problem, email }));
-    if (mailsPerIp.retryAfter(ctx.ip) > 0) {
+    if (mailsPerIp.retryAfter(ctx.client) > 0) {
       return page(
         ctx,
         429,
@@ -597,7 +599,7 @@ export function createApp(cfg: AppConfig) {
       );
     }
     const user = users.byEmail(email);
-    if (mailAllowed(ctx.ip, email) && user) {
+    if (mailAllowed(ctx.client, email) && user) {
       const token = tokens.create(user.id, "reset", RESET_TTL_MS);
       await send(mails.resetMail(user.email, user.name, link("/reset", token)));
     }
@@ -683,7 +685,7 @@ export function createApp(cfg: AppConfig) {
         {
           next,
           notice: done ? DONE_NOTICES[done] : undefined,
-          lockedMs: loginFailures.retryAfter(ctx.ip),
+          lockedMs: loginFailures.retryAfter(ctx.client),
           registerOpen: settings.registrationOpen(),
         },
       ),
@@ -1038,13 +1040,14 @@ export function createApp(cfg: AppConfig) {
     const problem = emailProblem(email);
     if (problem) return fail(400, problem);
     if (email.toLowerCase() === cur.user.email.toLowerCase()) return fail(400, "That is already your email.");
-    if (loginFailures.retryAfter(ctx.ip) > 0) return fail(429, "Too many wrong passwords. Please wait 15 minutes.");
-    const ok = await guarded(ctx.ip, () => checkPassword(cur.user, form.get("password") ?? ""));
+    if (loginFailures.retryAfter(ctx.client) > 0) return fail(429, "Too many wrong passwords. Please wait 15 minutes.");
+    const ok = await guarded(ctx.client, () => checkPassword(cur.user, form.get("password") ?? ""));
     if (ok !== true) {
-      loginFailures.record(ctx.ip);
+      loginFailures.record(ctx.client);
       return fail(401, "The password is wrong.");
     }
-    if (!mailAllowed(ctx.ip, email)) return fail(429, "Too many emails asked for. Please try again in a few minutes.");
+    if (!mailAllowed(ctx.client, email))
+      return fail(429, "Too many emails asked for. Please try again in a few minutes.");
     if (users.byEmail(email)) {
       await send(mails.emailInUseMail(email));
     } else {
@@ -1155,10 +1158,10 @@ export function createApp(cfg: AppConfig) {
     if (password !== (form.get("confirm") ?? "")) return fail(400, "The two new passwords are different.");
     const problem = passwordProblem(password, cur.user.username);
     if (problem) return fail(400, problem);
-    if (loginFailures.retryAfter(ctx.ip) > 0) return fail(429, "Too many wrong passwords. Please wait 15 minutes.");
-    const ok = await guarded(ctx.ip, () => checkPassword(cur.user, form.get("current") ?? ""));
+    if (loginFailures.retryAfter(ctx.client) > 0) return fail(429, "Too many wrong passwords. Please wait 15 minutes.");
+    const ok = await guarded(ctx.client, () => checkPassword(cur.user, form.get("current") ?? ""));
     if (ok !== true) {
-      loginFailures.record(ctx.ip);
+      loginFailures.record(ctx.client);
       return fail(401, "The current password is wrong.");
     }
     users.setPasswordHash(cur.user.id, await hashPassword(password));
@@ -1236,7 +1239,7 @@ export function createApp(cfg: AppConfig) {
     if (!got) return;
     const { cur, form } = got;
     if (!asAdmin(ctx, cur)) return;
-    const locked = loginFailures.retryAfter(ctx.ip);
+    const locked = loginFailures.retryAfter(ctx.client);
     if (locked > 0) {
       return page(
         ctx,
@@ -1244,12 +1247,12 @@ export function createApp(cfg: AppConfig) {
         sudoPage(signedInCtx(ctx, cur), `Too many wrong passwords. Try again in ${waitText(locked)}.`),
       );
     }
-    const ok = await guarded(ctx.ip, () => checkPassword(cur.user, form.get("password") ?? ""));
+    const ok = await guarded(ctx.client, () => checkPassword(cur.user, form.get("password") ?? ""));
     if (ok !== true) {
-      loginFailures.record(ctx.ip);
+      loginFailures.record(ctx.client);
       return page(ctx, 401, sudoPage(signedInCtx(ctx, cur), "The password is wrong."));
     }
-    loginFailures.clear(ctx.ip);
+    loginFailures.clear(ctx.client);
     sessions.grantSudo(cur.session);
     redirect(ctx.res, "/admin");
   }
@@ -1573,12 +1576,14 @@ export function createApp(cfg: AppConfig) {
     const url = new URL(req.url ?? "/", publicOrigin);
     const token = readCookie(req, COOKIE_NAME);
     const found = sessions.get(token);
+    const ip = clientIp(req);
     const ctx: Ctx = {
       req,
       res,
       url,
       nonce: randomBytes(16).toString("base64"),
-      ip: clientIp(req),
+      ip,
+      client: clientKey(ip),
       token,
       current: found && token ? { ...found, user: withPaidTier(found.user), token } : null,
     };

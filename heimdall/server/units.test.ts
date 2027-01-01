@@ -18,9 +18,9 @@ import { parseModule } from "./modules.ts";
 import { parsePayPalSettings, payPalClient, readOrder } from "./paypal.ts";
 import { hashPassword, needsRehash, setPasswordCostForTests, verifyPassword } from "./password.ts";
 import { longEnd, longEndDay } from "./sessions.ts";
-import { Limiter } from "./throttle.ts";
+import { Limiter, clientKey } from "./throttle.ts";
 import { canOpen, isVisible, tiersAbove } from "./tiers.ts";
-import { passwordProblem, usernameProblem } from "./users.ts";
+import { emailProblem, passwordProblem, usernameProblem } from "./users.ts";
 import { christmasSeason } from "./views/bifrost-look.ts";
 
 test("html escapes everything put into it, unless it is html or raw", () => {
@@ -44,6 +44,35 @@ test("passwords: verify, refuse, and upgrade when the cost changes", async () =>
   assert.equal(needsRehash(hash), true);
   assert.equal(await verifyPassword("correct horse battery", hash), true, "old hashes still verify");
   setPasswordCostForTests(1024);
+});
+
+test("limits count an IPv6 /64 as one client, and IPv4 addresses one by one", () => {
+  assert.equal(clientKey("203.0.113.7"), "203.0.113.7");
+  assert.equal(clientKey("::ffff:203.0.113.7"), "203.0.113.7");
+  const home = clientKey("2001:db8:0:12:aaaa:bbbb:cccc:dddd");
+  assert.equal(home, "2001:db8:0:12::/64");
+  assert.equal(clientKey("2001:0db8:0000:0012::1"), home);
+  assert.equal(clientKey("2001:db8:0:12::"), home);
+  assert.notEqual(clientKey("2001:db8:0:13::1"), home);
+  assert.equal(clientKey("2001:db8::1"), "2001:db8:0:0::/64");
+  assert.equal(clientKey("::1"), "0:0:0:0::/64");
+  assert.equal(clientKey("unknown"), "unknown");
+});
+
+test("an email address is only an address", () => {
+  for (const ok of ["ana@example.com", "ana.b+axis@mail.example.com.br", "o'neil@example.com", "joão@exemplo.com.br"]) {
+    assert.equal(emailProblem(ok), null, ok);
+  }
+  for (const bad of [
+    "a<b@example.com",
+    "x(c)@example.com",
+    "a,b@example.com",
+    '"a"@example.com',
+    "b@example.com>",
+    "b@c",
+  ]) {
+    assert.notEqual(emailProblem(bad), null, bad);
+  }
 });
 
 test("a limiter blocks after the limit, for the lock time, then forgets", () => {

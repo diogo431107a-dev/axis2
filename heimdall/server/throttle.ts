@@ -1,5 +1,29 @@
 // Limits on how often something may happen per key (a client IP, an email address), kept in
 // memory: a restart forgets them.
+import { isIP } from "node:net";
+
+/**
+ * What a client's IP address counts as for the limits. IPv6 gives a home or a server at least a
+ * /64, billions of billions of addresses, so the whole /64 counts as one client.
+ */
+export function clientKey(ip: string): string {
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip);
+  if (mapped) return mapped[1]!;
+  if (isIP(ip) !== 6) return ip;
+  const [head = "", tail] = ip.toLowerCase().split("%")[0]!.split("::");
+  const groups = head ? head.split(":") : [];
+  if (tail !== undefined) {
+    // A trailing IPv4 part ("1.2.3.4") fills two groups.
+    const after = tail ? tail.split(":").reduce((n, g) => n + (g.includes(".") ? 2 : 1), 0) : 0;
+    const zeros = 8 - groups.length - after;
+    for (let n = 0; n < zeros; n++) groups.push("0");
+    groups.push(...(tail ? tail.split(":") : []));
+  }
+  return `${groups
+    .slice(0, 4)
+    .map((g) => g.replace(/^0+(?=.)/, ""))
+    .join(":")}::/64`;
+}
 
 export class Limiter {
   private readonly entries = new Map<string, { count: number; resetAt: number }>();
