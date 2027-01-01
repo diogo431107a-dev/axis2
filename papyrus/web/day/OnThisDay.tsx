@@ -2,9 +2,11 @@ import { useEffect, useState } from "react";
 import { History } from "lucide-react";
 import type { DaySummary, Journal } from "../../shared/protocol.ts";
 import { api, query } from "../api.ts";
-import { JOURNAL_COLORS, MOOD_COLORS } from "../colors.ts";
+import { JOURNAL_COLORS } from "../colors.ts";
 import { longDate, yearsAgo } from "../format.ts";
+import { IncompleteFlag } from "../ui/Incomplete.tsx";
 import { Link } from "../ui/Link.tsx";
+import { MoodFace } from "./MoodFace.tsx";
 
 interface OnThisDayProps {
   date: string;
@@ -59,7 +61,8 @@ export function OnThisDay({ date, journals, revision, onError }: OnThisDayProps)
                       {journal.name}
                     </span>
                   )}
-                  {m.mood && <span className={`h-2 w-2 rounded-full ${MOOD_COLORS[m.mood].bg}`} aria-hidden />}
+                  {m.mood && <MoodFace mood={m.mood} />}
+                  <IncompleteFlag page={m} />
                 </div>
                 <p className="font-serif text-sm text-stone-700">
                   {m.preview || <em className="text-stone-400">No text</em>}

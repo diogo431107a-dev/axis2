@@ -4,6 +4,7 @@ import {
   CalendarDays,
   Database,
   FileText,
+  Flag,
   Flame,
   Grid3x3,
   Pencil,
@@ -14,7 +15,8 @@ import {
   User,
 } from "lucide-react";
 import type { Me } from "@axis2/heimdall-client/browser";
-import type { Journal, TagCount } from "../shared/protocol.ts";
+import type { Journal, SmartCounts, TagCount } from "../shared/protocol.ts";
+import { INCOMPLETE_QUERY, SMART_TAGS, type SmartTag } from "../shared/smart.ts";
 import { MiniCalendar } from "./calendar/MiniCalendar.tsx";
 import { JOURNAL_COLORS } from "./colors.ts";
 import { go, type Route } from "./nav.ts";
@@ -34,6 +36,7 @@ interface SidebarProps {
   date: string;
   today: string;
   tags: TagCount[];
+  smartTags: SmartCounts | null;
   streak: number;
   binCount: number;
   revision: number;
@@ -49,7 +52,7 @@ const navItem = (active: boolean) =>
   }`;
 
 export function Sidebar(props: SidebarProps) {
-  const { me, route, journals, journal, date, today, tags, streak, binCount, revision } = props;
+  const { me, route, journals, journal, date, today, tags, smartTags, streak, binCount, revision } = props;
   const { onDialog, onNavigate, onError } = props;
   const searching = route.kind === "search" ? route.q : "";
   const [q, setQ] = useState(searching);
@@ -64,6 +67,7 @@ export function Sidebar(props: SidebarProps) {
     return () => clearTimeout(timer);
   }, [q, searching, route.kind]);
 
+  const view = route.kind === "day" && route.view === true;
   const filter = (r: Route) => ("journalId" in r ? r.journalId : null);
 
   return (
@@ -115,7 +119,7 @@ export function Sidebar(props: SidebarProps) {
           {journals.map((j) => (
             <li key={j.id} className="group relative">
               <Link
-                to={{ kind: "day", journalId: j.id, date }}
+                to={{ kind: "day", journalId: j.id, date, view }}
                 onClick={onNavigate}
                 className={navItem(route.kind === "day" && route.journalId === j.id)}
               >
@@ -141,6 +145,7 @@ export function Sidebar(props: SidebarProps) {
       <MiniCalendar
         journalId={journal.id}
         date={date}
+        view={view}
         today={today}
         revision={revision}
         onPick={onNavigate}
@@ -177,6 +182,35 @@ export function Sidebar(props: SidebarProps) {
           </Link>
         </li>
       </ul>
+
+      {smartTags && smartTags.incomplete > 0 && (
+        <div>
+          <h2 className="mb-1 px-4 text-xs font-semibold tracking-wide text-stone-400 uppercase">Smart tags</h2>
+          <ul className="flex flex-wrap gap-1 px-3">
+            <SmartTagLink
+              name="Incomplete"
+              hint={`No mood, or ${SMART_TAGS["few-tags"].hint.toLowerCase()}`}
+              q={INCOMPLETE_QUERY}
+              count={smartTags.incomplete}
+              searching={searching}
+              onNavigate={onNavigate}
+            />
+            {(Object.keys(SMART_TAGS) as SmartTag[])
+              .filter((s) => smartTags[s] > 0)
+              .map((s) => (
+                <SmartTagLink
+                  key={s}
+                  name={SMART_TAGS[s].name}
+                  hint={SMART_TAGS[s].hint}
+                  q={SMART_TAGS[s].query}
+                  count={smartTags[s]}
+                  searching={searching}
+                  onNavigate={onNavigate}
+                />
+              ))}
+          </ul>
+        </div>
+      )}
 
       {tags.length > 0 && (
         <div>
@@ -242,5 +276,35 @@ export function Sidebar(props: SidebarProps) {
         </li>
       </ul>
     </nav>
+  );
+}
+
+interface SmartTagLinkProps {
+  name: string;
+  hint: string;
+  /** the search it opens */
+  q: string;
+  count: number;
+  searching: string;
+  onNavigate: () => void;
+}
+
+/** A tag Papyrus works out itself: no #, and a dashed edge instead. */
+function SmartTagLink({ name, hint, q, count, searching, onNavigate }: SmartTagLinkProps) {
+  return (
+    <li>
+      <Link
+        to={{ kind: "search", q, journalId: null }}
+        onClick={onNavigate}
+        title={hint}
+        className={`inline-flex items-center gap-1 rounded-full border border-dashed border-amber-600/60 px-2 py-0.5 text-xs ${
+          searching === q ? "bg-amber-200 text-amber-950" : "text-stone-600 hover:bg-amber-100 hover:text-amber-900"
+        }`}
+      >
+        {q === INCOMPLETE_QUERY && <Flag className="h-3 w-3 text-amber-700" aria-hidden />}
+        {name}
+        <span className="text-stone-400">{count}</span>
+      </Link>
+    </li>
   );
 }

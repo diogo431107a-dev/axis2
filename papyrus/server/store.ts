@@ -11,17 +11,20 @@ import {
   type Journal,
   type Mood,
   type Page,
+  type PageNeighbours,
   type PageSaved,
   type SearchAnswer,
   type SearchHit,
   type Settings,
+  type SmartCounts,
   type Streak,
   type TagCount,
   type Template,
 } from "../shared/protocol.ts";
 import { parseQuery, type Term } from "../shared/query.ts";
+import { ENOUGH_TAGS } from "../shared/smart.ts";
 import { tagsOf } from "../shared/tags.ts";
-import { countWords, normalize, normalizeWithMap, preview } from "../shared/words.ts";
+import { countWords, normalize, normalizeWithMap, preview, withoutMarks } from "../shared/words.ts";
 
 // The only place journals are read and written. Every query names the owner (a Heimdall
 // user id), so nobody reaches another user's journals; a row that belongs to someone else
@@ -89,6 +92,8 @@ export const DEFAULT_SETTINGS: Settings = { prompts: null };
 const EMPTY_SAVED: PageSaved = { rev: 0, words: 0, tags: [], updatedAt: null };
 const PREVIEW_CHARS = 160;
 const MEMORY_CHARS = 300;
+/** How many #tags a page has. */
+const TAG_COUNT = "(SELECT count(*) FROM page_tags t WHERE t.page_id = p.id)";
 
 function invalid(message: string): never {
   throw new StoreError(400, message, "invalid");
@@ -239,6 +244,17 @@ export function createStore(db: DatabaseSync) {
      WHERE p.owner = $owner AND p.date BETWEEN $from AND $to AND ($journal IS NULL OR p.journal_id = $journal)
      ORDER BY p.date`,
   );
+  const selectPrevious = db.prepare(
+    `SELECT ${SUMMARY} FROM pages p WHERE p.owner = ? AND p.journal_id = ? AND p.date < ? ORDER BY p.date DESC LIMIT 1`,
+  );
+  const selectNext = db.prepare(
+    `SELECT ${SUMMARY} FROM pages p
+     WHERE p.owner = ? AND p.journal_id = ? AND p.date > ? AND p.date <= ? ORDER BY p.date LIMIT 1`,
+  );
+  const countAround = db.prepare(
+    `SELECT count(*) FILTER (WHERE date < ?) AS before, count(*) AS total FROM pages
+     WHERE owner = ? AND journal_id = ? AND date <= ?`,
+  );
   const selectMemories = db.prepare(
     `SELECT ${SUMMARY} FROM live_pages p
      WHERE p.owner = $owner AND substr(p.date, 6) IN (SELECT value FROM json_each($days)) AND p.date < $date
@@ -253,6 +269,13 @@ export function createStore(db: DatabaseSync) {
   const selectTags = db.prepare(
     `SELECT t.tag, count(*) AS count FROM page_tags t JOIN live_pages p ON p.id = t.page_id
      WHERE p.owner = ? GROUP BY t.tag ORDER BY t.tag`,
+  );
+
+  const countSmartTags = db.prepare(
+    `SELECT count(*) FILTER (WHERE mood IS NULL) AS "no-mood", count(*) FILTER (WHERE tags = 0) AS "no-tags",
+       count(*) FILTER (WHERE tags < ${ENOUGH_TAGS}) AS "few-tags",
+       count(*) FILTER (WHERE mood IS NULL OR tags < ${ENOUGH_TAGS}) AS incomplete
+     FROM (SELECT p.mood, ${TAG_COUNT} AS tags FROM live_pages p WHERE p.owner = ?)`,
   );
 
   const selectTemplates = db.prepare("SELECT * FROM templates WHERE owner = ? ORDER BY created_at, id");
@@ -466,6 +489,12 @@ export function createStore(db: DatabaseSync) {
       case "mood":
         // A page without a mood matches no mood: coalesce turns NULL into false, so -mood:5 finds it.
         return [`coalesce(p.mood ${t.op} ?, 0)`, [t.value]];
+      case "no-mood":
+        return ["p.mood IS NULL", []];
+      case "tag-count":
+        return [`${TAG_COUNT} ${t.op} ?`, [t.value]];
+      case "incomplete":
+        return [`(p.mood IS NULL OR ${TAG_COUNT} < ${ENOUGH_TAGS})`, []];
       case "before":
         return ["p.date < ?", [t.value]];
       case "after":
@@ -606,6 +635,22 @@ export function createStore(db: DatabaseSync) {
       return rows.map((row) => toSummary(row, PREVIEW_CHARS));
     },
 
+    /** The written days just before and after one in its journal, up to today, and its place among them. */
+    neighbours(owner: string, journalId: string, day: string, query: { today?: unknown }): PageNeighbours {
+      liveJournal(owner, journalId);
+      date(day);
+      const today = date(query.today, "today");
+      const previous = selectPrevious.get(owner, journalId, day) as unknown as SummaryRow | undefined;
+      const next = selectNext.get(owner, journalId, day, today) as unknown as SummaryRow | undefined;
+      const card = (row: SummaryRow) => toSummary({ ...row, head: withoutMarks(row.head) }, PREVIEW_CHARS);
+      const counts = countAround.get(day, owner, journalId, today) as { before: number; total: number };
+      return {
+        previous: previous ? card(previous) : null,
+        next: next ? card(next) : null,
+        ...counts,
+      };
+    },
+
     /** The pages of the same day in earlier years, newest first. */
     onThisDay(owner: string, query: { date?: unknown; journal?: unknown }): DaySummary[] {
       const day = date(query.date);
@@ -637,6 +682,11 @@ export function createStore(db: DatabaseSync) {
       return selectTags.all(owner) as unknown as TagCount[];
     },
 
+    /** How many of the owner's pages have each smart tag, and how many any. */
+    smartTags(owner: string): SmartCounts {
+      return { ...(countSmartTags.get(owner) as unknown as SmartCounts) };
+    },
+
     /** Pages matching a search (see shared/query.ts), newest first. */
     search(owner: string, query: { q?: unknown; journal?: unknown }): SearchAnswer {
       const q = text(query.q ?? "", "The search", LIMITS.queryChars);
@@ -665,6 +715,7 @@ export function createStore(db: DatabaseSync) {
           journalId: row.journal_id,
           date: row.date,
           mood: row.mood,
+          tags: tagsOf(row.text),
           ...snippetOf(row.text, terms),
         })),
         more: rows.length > LIMITS.searchResults,

@@ -39,6 +39,7 @@
     "concurrently": "^9.1.2",
     "happy-dom": "^20.14.0",
     "lucide-react": "^0.525.0",
+    "marked": "18.4.2",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "tailwindcss": "^4.1.11",

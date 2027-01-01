@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { addDays, addMonths, anniversaryDays, daysBetween, isDate, today, weekday } from "./dates.ts";
 import { parseQuery } from "./query.ts";
 import { tagsOf } from "./tags.ts";
-import { countWords, normalize, normalizeWithMap, preview } from "./words.ts";
+import { countWords, normalize, normalizeWithMap, preview, withoutMarks } from "./words.ts";
 
 describe("dates", () => {
   it.each(["2026-10-12", "2024-02-29", "1000-01-01", "9999-12-31"])("accepts %s", (d) => {
@@ -79,6 +79,9 @@ describe("words", () => {
     expect(countWords("Hello, world! It's 2026.")).toBe(4);
     expect(countWords("Olá, coração")).toBe(2);
     expect(countWords("   ")).toBe(0);
+  });
+  it("drops Markdown marks, but not #tags", () => {
+    expect(withoutMarks("# Title\n- **one** `x`\n> #tag 2 * 3")).toBe("Title\none x\n#tag 2 * 3");
   });
   it("makes one-line previews", () => {
     expect(preview("one\n\ntwo   three", 50)).toBe("one two three");

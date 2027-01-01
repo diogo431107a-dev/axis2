@@ -13,6 +13,8 @@ interface MiniCalendarProps {
   journalId: string;
   /** the day shown; the calendar opens on its month */
   date: string;
+  /** days open in the view mode, where only written ones can be chosen */
+  view: boolean;
   today: string;
   revision: number;
   onPick?: () => void;
@@ -20,7 +22,7 @@ interface MiniCalendarProps {
 }
 
 /** A month in the sidebar: a dot under each day written, in the colour of its mood. */
-export function MiniCalendar({ journalId, date, today, revision, onPick, onError }: MiniCalendarProps) {
+export function MiniCalendar({ journalId, date, view, today, revision, onPick, onError }: MiniCalendarProps) {
   const [month, setMonth] = useState(monthStart(date));
   const [days, setDays] = useState<DaySummary[]>([]);
 
@@ -79,15 +81,15 @@ export function MiniCalendar({ journalId, date, today, revision, onPick, onError
             <button
               key={day}
               type="button"
-              disabled={day > today}
+              disabled={day > today || (view && !written)}
               onClick={() => {
                 onPick?.();
-                go({ kind: "day", journalId, date: day });
+                go({ kind: "day", journalId, date: day, view });
               }}
               aria-label={day}
               aria-current={day === date ? "date" : undefined}
               className={`relative flex h-7 flex-col items-center justify-center rounded-md enabled:hover:bg-stone-200/70
-                ${day === date ? "bg-amber-100 font-semibold text-amber-900" : outside || day > today ? "text-stone-300" : "text-stone-600"}
+                ${day === date ? "bg-amber-100 font-semibold text-amber-900" : outside || day > today || (view && !written) ? "text-stone-300" : "text-stone-600"}
                 ${day === today && day !== date ? "font-semibold text-amber-800" : ""}`}
             >
               {Number(day.slice(8))}

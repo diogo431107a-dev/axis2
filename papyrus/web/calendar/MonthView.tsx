@@ -7,6 +7,7 @@ import { JOURNAL_COLORS, MOOD_COLORS, NO_MOOD } from "../colors.ts";
 import { monthName, weekdayNames } from "../format.ts";
 import { go } from "../nav.ts";
 import { iconButton, secondaryButton } from "../ui/buttons.ts";
+import { IncompleteFlag } from "../ui/Incomplete.tsx";
 import { JournalFilter } from "../ui/JournalFilter.tsx";
 import { Link } from "../ui/Link.tsx";
 import { byDay, dayMood, monthGrid } from "./calendar.ts";
@@ -116,7 +117,8 @@ export function MonthView({ journals, journalId, month, today, defaultJournal, r
                         aria-hidden
                       />
                     )}
-                    <span className="line-clamp-3 font-serif">{p.preview || "…"}</span>
+                    <span className="line-clamp-3 min-w-0 flex-1 font-serif">{p.preview || "…"}</span>
+                    <IncompleteFlag page={p} />
                   </span>
                 );
               })}

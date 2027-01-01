@@ -41,6 +41,14 @@ export function countWords(text: string): number {
   return n;
 }
 
+/** A text without its commonest Markdown marks (headings, quotes, lists, bold, code), for a preview of how it reads. */
+export function withoutMarks(text: string): string {
+  return text
+    .replace(/^[ \t]*(?:#{1,6}|>|[-*+]|\d+[.)])[ \t]+/gm, "")
+    .replace(/\*\*(.+?)\*\*/g, "$1")
+    .replaceAll("`", "");
+}
+
 /** The start of a text on one line, at most `max` characters, cut at a space if one is near. */
 export function preview(text: string, max: number): string {
   const line = text

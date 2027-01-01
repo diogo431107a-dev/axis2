@@ -5,7 +5,8 @@ import { isDate } from "../shared/dates.ts";
 
 export type Route =
   | { kind: "home" }
-  | { kind: "day"; journalId: string; date: string }
+  /** view: reading the page rather than writing it */
+  | { kind: "day"; journalId: string; date: string; view?: boolean }
   /** month: any day of it */
   | { kind: "month"; month: string; journalId: string | null }
   | { kind: "year"; year: number; journalId: string | null }
@@ -22,7 +23,9 @@ export function parseRoute(url: { pathname: string; search: string } = location)
   const journalId = params.get("journal");
   const journal = journalId && new RegExp(`^${ID}$`, "i").test(journalId) ? journalId.toLowerCase() : null;
   let m = DAY.exec(url.pathname);
-  if (m && isDate(m[2])) return { kind: "day", journalId: m[1]!.toLowerCase(), date: m[2] };
+  if (m && isDate(m[2])) {
+    return { kind: "day", journalId: m[1]!.toLowerCase(), date: m[2], view: params.has("view") };
+  }
   m = MONTH.exec(url.pathname);
   if (m && isDate(`${m[1]}-01`)) return { kind: "month", month: `${m[1]}-01`, journalId: journal };
   m = YEAR.exec(url.pathname);
@@ -43,7 +46,7 @@ export function pathOf(route: Route): string {
     case "home":
       return "/";
     case "day":
-      return `/j/${route.journalId}/${route.date}`;
+      return `/j/${route.journalId}/${route.date}${route.view ? "?view" : ""}`;
     case "month":
       return withJournal(`/calendar/${route.month.slice(0, 7)}`, route.journalId);
     case "year":

@@ -1,9 +1,11 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { Journal, SearchAnswer, SearchHit } from "../../shared/protocol.ts";
 import { api, query } from "../api.ts";
-import { JOURNAL_COLORS, MOOD_COLORS } from "../colors.ts";
+import { JOURNAL_COLORS } from "../colors.ts";
+import { MoodFace } from "../day/MoodFace.tsx";
 import { longDate } from "../format.ts";
 import { go } from "../nav.ts";
+import { IncompleteFlag } from "../ui/Incomplete.tsx";
 import { JournalFilter } from "../ui/JournalFilter.tsx";
 import { Link } from "../ui/Link.tsx";
 
@@ -76,7 +78,8 @@ export function SearchView({ journals, q, journalId, revision, onError }: Search
                       {journal.name}
                     </span>
                   )}
-                  {hit.mood && <span className={`h-2 w-2 rounded-full ${MOOD_COLORS[hit.mood].bg}`} aria-hidden />}
+                  {hit.mood && <MoodFace mood={hit.mood} />}
+                  <IncompleteFlag page={hit} />
                 </div>
                 <p className="font-serif text-sm text-stone-700">
                   <Marked hit={hit} />
@@ -114,6 +117,8 @@ function SearchHelp() {
     ["-work", "pages without the word"],
     ["#travel", "pages with the tag, or a tag under it (#travel/japan)"],
     ["mood:5   mood:>=4   mood:<3", "by mood, from 1 (awful) to 5 (great)"],
+    ["is:incomplete", "pages without a mood or with fewer than 3 tags"],
+    ["mood:none   tags:0   tags:<3", "only one of those"],
     ["before:2026-01-01   after:2025-06-30", "by day"],
   ];
   return (

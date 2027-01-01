@@ -1,6 +1,8 @@
 // The API's wire format: what the server sends and accepts, and the limits it enforces.
 // Uses no Node or DOM APIs, so both the server and the page import it.
 
+import type { SmartTag } from "./smart.ts";
+
 /** Sent with every request: the user the page belongs to. The API answers 409 if someone else is signed in. */
 export const USER_HEADER = "X-Papyrus-User";
 
@@ -34,6 +36,15 @@ export type Color = (typeof COLORS)[number];
 
 export type Mood = 1 | 2 | 3 | 4 | 5;
 export const MOOD_NAMES: Record<Mood, string> = { 1: "Awful", 2: "Bad", 3: "Okay", 4: "Good", 5: "Great" };
+export const MOOD_EMOJI: Record<Mood, string> = { 1: "😢", 2: "🙁", 3: "😐", 4: "🙂", 5: "😄" };
+/** What each mood means, for the tooltip on its emoji. */
+export const MOOD_HINTS: Record<Mood, string> = {
+  1: "A really hard day.",
+  2: "More went wrong than right.",
+  3: "An ordinary day, neither good nor bad.",
+  4: "More went right than wrong.",
+  5: "One of the best days.",
+};
 
 export interface Journal {
   id: string;
@@ -105,6 +116,15 @@ export interface DaySummary {
   preview: string;
 }
 
+/** GET /api/pages/:journalId/:date/neighbours: the written days around one, for turning pages. */
+export interface PageNeighbours {
+  previous: DaySummary | null;
+  next: DaySummary | null;
+  /** how many of the journal's pages come before this day, and how many it has */
+  before: number;
+  total: number;
+}
+
 /** GET /api/streak */
 export interface Streak {
   /** days in a row with a page, ending today or yesterday; 0 if neither has one */
@@ -115,6 +135,9 @@ export interface TagCount {
   tag: string;
   count: number;
 }
+
+/** GET /api/smart-tags: how many pages have each smart tag (see smart.ts). "few-tags" counts pages without any too. */
+export type SmartCounts = Record<SmartTag, number> & { incomplete: number };
 
 /** GET /api/search */
 export interface SearchAnswer {
@@ -127,6 +150,7 @@ export interface SearchHit {
   journalId: string;
   date: string;
   mood: Mood | null;
+  tags: string[];
   /** part of the text around the first match, on one line */
   snippet: string;
   /** [start, end) of each match in the snippet */

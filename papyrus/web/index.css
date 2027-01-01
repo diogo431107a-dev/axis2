@@ -12,3 +12,64 @@ body,
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
+
+/* A page in the view mode (web/day/markdown.ts makes its HTML; Tailwind resets every element's look). */
+@layer components {
+  .page-text {
+    @apply font-serif text-lg leading-relaxed break-words text-stone-800;
+  }
+  .page-text > :first-child {
+    @apply mt-0;
+  }
+  .page-text :is(p, ul, ol, blockquote, pre, table) {
+    @apply my-4;
+  }
+  .page-text :is(h1, h2, h3, h4, h5, h6) {
+    @apply mt-8 mb-3 text-lg font-semibold text-stone-900;
+  }
+  .page-text h1 {
+    @apply text-2xl;
+  }
+  .page-text h2 {
+    @apply text-xl;
+  }
+  .page-text :is(ul, ol) {
+    @apply list-disc pl-6;
+  }
+  .page-text ol {
+    @apply list-decimal;
+  }
+  .page-text li :is(p, ul, ol) {
+    @apply my-1;
+  }
+  .page-text li:has(> input[type="checkbox"]) {
+    @apply list-none;
+  }
+  .page-text blockquote {
+    @apply border-l-4 border-stone-200 pl-4 text-stone-500;
+  }
+  .page-text code {
+    @apply rounded bg-stone-100 px-1 py-0.5 text-sm;
+  }
+  .page-text pre {
+    @apply overflow-x-auto rounded-lg bg-stone-100 p-4;
+  }
+  .page-text pre code {
+    @apply bg-transparent p-0;
+  }
+  .page-text table {
+    @apply block overflow-x-auto text-base;
+  }
+  .page-text :is(th, td) {
+    @apply border border-stone-200 px-3 py-1.5 text-left;
+  }
+  .page-text a {
+    @apply text-amber-800 underline;
+  }
+  .page-text a[data-tag] {
+    @apply no-underline hover:underline;
+  }
+  .page-text hr {
+    @apply my-8 border-stone-200;
+  }
+}
