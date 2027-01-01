@@ -16,6 +16,9 @@ UMask=0077
 EnvironmentFile=/etc/axis2/suite.env
 EnvironmentFile=/etc/axis2/mimir.env
 Environment=NODE_ENV=production
+# Never crowds out the mail server: past this, the kernel stops it, not something else, and it
+# starts again. Far more than it needs.
+MemoryMax=1G
 ExecStart=/usr/bin/node /opt/axis2/mimir/dist/server/index.js
 Restart=on-failure
 RestartSec=2
