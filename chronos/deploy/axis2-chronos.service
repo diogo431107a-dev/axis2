@@ -21,6 +21,9 @@ Environment=NODE_ENV=production
 # $CREDENTIALS_DIRECTORY/smtp-password. The installer makes it empty if it is missing; while it is
 # empty, no daily emails are sent.
 LoadCredential=smtp-password:/etc/axis2/chronos-smtp.password
+# Never crowds out the mail server: past this, the kernel stops it, not something else, and it
+# starts again. Far more than it needs.
+MemoryMax=1G
 ExecStart=/usr/bin/node /opt/axis2/chronos/dist/server/index.js
 Restart=on-failure
 RestartSec=2

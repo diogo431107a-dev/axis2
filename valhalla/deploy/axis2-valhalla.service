@@ -44,6 +44,9 @@ LoadCredential=speech-api-key:/etc/axis2/valhalla-speech.key
 # companion that chooses none (grok:eve would be Grok's Eve, on the xAI key).
 Environment=SPEECH_REGION=brazilsouth
 Environment=SPEECH_VOICE=en-US-AvaMultilingualNeural
+# Never crowds out the mail server: past this, the kernel stops it, not something else, and it
+# starts again. Far more than it needs.
+MemoryMax=2G
 ExecStart=/usr/bin/node /opt/axis2/valhalla/dist/server/index.js
 Restart=on-failure
 RestartSec=2

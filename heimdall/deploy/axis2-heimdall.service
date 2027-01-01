@@ -30,6 +30,9 @@ LoadCredential=smtp-password:/etc/axis2/heimdall-smtp.password
 # to the service as $CREDENTIALS_DIRECTORY/paypal. The installer makes it empty if it is missing;
 # while it is empty, payments are off.
 LoadCredential=paypal:/etc/axis2/heimdall-paypal.secret
+# Never crowds out the mail server: past this, the kernel stops it, not something else, and it
+# starts again. Far more than it needs.
+MemoryMax=1G
 ExecStart=/usr/bin/node /opt/axis2/heimdall/dist/server/index.js
 Restart=on-failure
 RestartSec=2

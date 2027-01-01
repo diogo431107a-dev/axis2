@@ -1,5 +1,9 @@
 # Runar changelog
 
+## Unreleased
+
+- **A memory limit.** Runar can't use more than 1 GB of memory, far more than it needs. Past that it restarts, instead of crowding out the mail server.
+
 ## 0.0.4 — 2027-01-01
 
 - **Safer pages.** A page with certain HTML typed in it could show some of it as real HTML, such as a picture or a link, instead of as the text typed. It is always text now, in the wiki and in the editor's preview.

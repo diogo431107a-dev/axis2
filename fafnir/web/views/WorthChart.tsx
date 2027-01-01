@@ -72,7 +72,7 @@ export function WorthChart({ points }: { points: WorthPoint[] }) {
   const barWidth = Math.max(2, Math.min(24, band * 0.6));
   const y = (v: number) => MARGIN.top + ((high - v) / (high - low)) * plotHeight;
   const centre = (i: number) => MARGIN.left + band * i + band / 2;
-  // A label every few months, so they never run into each other: "2026-02" is about 46 px wide.
+  // A label every few months, counted back from the last one, so they never run into each other: "2026-02" is about 46 px wide.
   const every = Math.max(1, Math.ceil(56 / band));
 
   const line: string[] = [];
@@ -149,7 +149,7 @@ export function WorthChart({ points }: { points: WorthPoint[] }) {
           return (
             <g key={p.month} className={active === i ? "column on" : "column"}>
               {bars}
-              {(i % every === 0 || i === points.length - 1) && (
+              {(points.length - 1 - i) % every === 0 && (
                 <text className="tick" x={centre(i)} y={HEIGHT - 8} textAnchor="middle">
                   {p.month}
                 </text>

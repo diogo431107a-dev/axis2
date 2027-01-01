@@ -277,7 +277,8 @@ export function nameProblem(name: string): string | null {
 }
 
 export function emailProblem(email: string): string | null {
-  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+  // No punctuation that means something around an address in a mail: what is stored is what is mailed.
+  if (email.length > 254 || !/^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[^\s@<>()[\]\\,;:"]+$/.test(email))
     return "That doesn't look like an email address.";
   if (INVISIBLE.test(email)) return "The email address has characters that can't be used.";
   return null;

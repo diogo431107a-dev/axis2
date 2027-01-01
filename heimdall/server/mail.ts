@@ -54,7 +54,7 @@ export function smtpMailer(s: SmtpSettings): Mailer {
   });
   return {
     async send({ to, subject, text }) {
-      await transport.sendMail({ from: s.from, to, subject, text });
+      await transport.sendMail({ from: s.from, to: { name: "", address: to }, subject, text });
     },
   };
 }

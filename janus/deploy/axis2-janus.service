@@ -20,6 +20,9 @@ LoadCredential=janus-key:/etc/axis2/janus.key
 EnvironmentFile=/etc/axis2/suite.env
 EnvironmentFile=/etc/axis2/janus.env
 Environment=NODE_ENV=production
+# Never crowds out the mail server: past this, the kernel stops it, not something else, and it
+# starts again. Far more than it needs.
+MemoryMax=1G
 ExecStart=/usr/bin/node /opt/axis2/janus/dist/server/index.js
 Restart=on-failure
 RestartSec=2
