@@ -1,0 +1,993 @@
+/* Stoa's look: soot, sepia, aged paper and a few faded pigments. One look only, in light and dark mode. */
+@font-face {
+  font-family: "GFS Didot";
+  src: url("gfs-didot.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: Commissioner;
+  src: url("commissioner-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: Commissioner;
+  src: url("commissioner-600.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --bg: #dccba6;
+  --ink: #1f1610;
+  --soft: #57432e;
+  --blue: #21180f;
+  --red: #3b2b1c;
+  --mark: #8a3b2d;
+  --line: #b59d73;
+  --fill: #465d6b;
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    400 17px/1.55 Commissioner,
+    "Segoe UI",
+    sans-serif;
+  overflow-x: clip;
+}
+h1,
+h2,
+h3,
+.n {
+  font-family: "GFS Didot", Didot, "Times New Roman", serif;
+  font-weight: 400;
+  line-height: 1.1;
+  margin: 0;
+  text-wrap: balance;
+}
+h1 {
+  font-size: clamp(34px, 6vw, 60px);
+}
+h2 {
+  font-size: clamp(32px, 4.6vw, 50px);
+}
+h3 {
+  font-size: 24px;
+}
+p {
+  margin: 0;
+  max-width: 64ch;
+}
+.soft {
+  color: var(--soft);
+}
+[hidden] {
+  display: none !important;
+}
+.band {
+  padding: clamp(44px, 6vw, 84px) max(5vw, 16px);
+}
+.in {
+  max-width: 1180px;
+  margin: auto;
+  display: grid;
+  gap: clamp(20px, 3vw, 34px);
+}
+.blue {
+  background: var(--blue);
+  color: #efe5cb;
+}
+.red {
+  background: var(--red);
+  color: #efe5cb;
+}
+.blue .soft,
+.red .soft {
+  color: #efe5cb;
+}
+.head {
+  display: grid;
+  gap: 10px;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+  min-height: 44px;
+}
+.go {
+  background: #dccba6;
+  color: #1f1610;
+  border: 0;
+  padding: 12px 24px;
+  font-weight: 600;
+}
+.alt {
+  background: none;
+  border: 2px solid currentColor;
+  padding: 10px 22px;
+  font-weight: 600;
+}
+:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+}
+.st {
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  display: block;
+  width: 100%;
+}
+.body .st,
+.cnt .st,
+.trade .st,
+.pet .st {
+  display: grid;
+  align-content: start;
+}
+.st .n {
+  width: fit-content;
+  background: linear-gradient(currentColor, currentColor) 0 100%/0 2px no-repeat;
+}
+@media (hover: hover) {
+  .st:hover .n {
+    background-size: 100% 2px;
+    transition: background-size 2.5s linear;
+  }
+}
+/* age: paper grain and the dark edges of an old plate */
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 20;
+}
+body::before {
+  opacity: 0.2;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .1 0 0 0 0 .07 0 0 0 0 .04 1.6 0 0 0 -.45'/%3E%3C/filter%3E%3Crect width='320' height='320' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+body::after {
+  background: radial-gradient(ellipse at center, transparent 62%, #0d0a0738);
+}
+.n {
+  font-variant-numeric: tabular-nums lining-nums;
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+#scene,
+#doorscene {
+  display: block;
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+}
+.sky {
+  position: relative;
+  color: #efe5cb;
+  background: #14100b url("stoa.webp") 50% 100% / cover;
+  overflow: hidden;
+}
+@media (max-width: 700px) {
+  .sky {
+    background-position: 13% 100%;
+  }
+}
+.sky .txt {
+  position: relative;
+  max-width: 1244px;
+  margin: auto;
+  padding: clamp(24px, 4vw, 52px) max(5vw, 16px);
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+#door .sky {
+  min-height: max(100vh, 640px);
+}
+#door .txt p {
+  font-size: 19px;
+  max-width: 46ch;
+}
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+#ask {
+  min-height: 100vh;
+  background:
+    linear-gradient(#0d0a07e0, #0d0a07d4),
+    url("stoa.webp") 50% 100% / cover;
+  color: #efe5cb;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(70px, 24vw, 300px);
+  gap: 24px;
+  padding: clamp(24px, 5vw, 64px) max(5vw, 16px) 0;
+}
+#ask form {
+  display: grid;
+  gap: 22px;
+  align-content: start;
+  max-width: 640px;
+  padding-bottom: 40px;
+}
+#ask input {
+  width: 100%;
+  background: #efe5cb;
+  color: #281d14;
+  border: 0;
+  padding: 14px 16px;
+  font-size: 20px;
+  min-height: 56px;
+  border-radius: 0;
+  color-scheme: light;
+}
+.opts {
+  display: grid;
+  gap: 8px;
+}
+.opts button {
+  background: #efe5cb1c;
+  border: 2px solid #efe5cb00;
+  color: #efe5cb;
+  text-align: left;
+  padding: 12px 16px;
+  font-size: 18px;
+}
+.opts button:hover {
+  background: #efe5cb30;
+}
+.opts button[aria-pressed="true"] {
+  background: #efe5cb;
+  color: #281d14;
+}
+.step {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 150px) 64px;
+  gap: 8px;
+}
+.step input {
+  text-align: center;
+}
+.step button {
+  background: #efe5cb26;
+  border: 0;
+  font-size: 26px;
+  color: #efe5cb;
+}
+#q {
+  outline: 0;
+}
+#why {
+  color: #efe5cb;
+}
+#err {
+  min-height: 26px;
+  font-weight: 600;
+}
+#pillar {
+  align-self: end;
+  width: 100%;
+  height: min(84vh, 760px);
+  display: block;
+}
+#sug {
+  display: grid;
+  gap: 2px;
+}
+#sug:empty {
+  display: none;
+}
+#ask .go {
+  min-width: 120px;
+}
+#idk {
+  border-color: #efe5cb90;
+}
+#back {
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  color: #efe5cb;
+}
+@media (max-width: 600px) {
+  #ask {
+    gap: 14px;
+  }
+  #ask .alt,
+  #ask .go {
+    padding-inline: 14px;
+  }
+}
+
+#wait {
+  min-height: 100vh;
+  background:
+    linear-gradient(#0d0a07e0, #0d0a07d4),
+    url("stoa.webp") 50% 100% / cover;
+  color: #efe5cb;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  gap: 5vw;
+  align-items: center;
+  padding: 32px max(6vw, 16px);
+}
+#wait svg {
+  width: 100%;
+  max-height: 78vh;
+}
+#wait blockquote {
+  margin: 0;
+  font:
+    400 clamp(24px, 3.2vw, 38px)/1.25 "GFS Didot",
+    Didot,
+    "Times New Roman",
+    serif;
+  min-height: 5.4em;
+}
+#wait > div {
+  display: grid;
+  gap: clamp(28px, 5vw, 56px);
+}
+#passage,
+#progress {
+  display: grid;
+  gap: 18px;
+}
+#passage {
+  transition: opacity 0.9s;
+}
+#passage.out {
+  opacity: 0;
+}
+#ws {
+  color: #e7dbbd;
+}
+#progress {
+  gap: 12px;
+  max-width: 520px;
+}
+#bar {
+  display: block;
+  height: 6px;
+  border: 1px solid #efe5cb99;
+}
+#bar s {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: #efe5cb;
+}
+#wt {
+  min-height: 1.6em;
+  font-size: 15px;
+  color: #cbbb95;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 640px) {
+  #wait {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+  }
+  #wait svg {
+    max-height: 34vh;
+  }
+}
+
+#hero {
+  height: clamp(600px, 92vh, 860px);
+}
+#hero .txt p {
+  font-size: 18px;
+  max-width: 52ch;
+}
+#hero h1 {
+  max-width: 20ch;
+}
+.day {
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(28px, 4vw, 64px);
+}
+#sh,
+#shs {
+  transform-origin: 300px 300px;
+  transition: transform 0.16s cubic-bezier(0.35, 1.9, 0.6, 1);
+}
+#clock {
+  width: 100%;
+  max-width: 620px;
+  justify-self: center;
+}
+.dayt {
+  display: grid;
+  gap: 24px;
+}
+#ticks {
+  font:
+    400 21px/1.35 "GFS Didot",
+    Didot,
+    "Times New Roman",
+    serif;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 860px) {
+  .day {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.dial {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 22px 28px;
+}
+.dial .n {
+  font-size: 30px;
+}
+.dial p {
+  font-size: 16px;
+}
+
+.grid {
+  width: 100%;
+  display: block;
+  cursor: crosshair;
+  touch-action: manipulation;
+}
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  font-size: 15px;
+}
+.key span::before {
+  content: "";
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  margin-right: 7px;
+  background: var(--c);
+  border: 2px solid var(--b, var(--c));
+  vertical-align: -2px;
+}
+#read {
+  min-height: 28px;
+  font-weight: 600;
+}
+
+.led {
+  display: grid;
+}
+.led .st {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr) minmax(0, 1fr);
+  gap: 4px 20px;
+  align-items: baseline;
+  padding: 12px 0;
+  border-top: 1px solid #efe5cb4d;
+}
+.led .n {
+  font-size: clamp(20px, 3.7vw, 44px);
+}
+.led .st .n:last-child {
+  color: #d8ab58;
+}
+.led .hd {
+  border: 0;
+  font-weight: 600;
+}
+@media (max-width: 560px) {
+  .led .st {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .led .st > :first-child {
+    grid-column: 1/-1;
+  }
+  .led .hd > :first-child {
+    display: none;
+  }
+}
+
+.body {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 36px 48px;
+}
+.body .n {
+  font-size: clamp(26px, 3vw, 32px);
+  color: var(--mark);
+  display: block;
+}
+.body b {
+  display: block;
+  font-weight: 600;
+}
+.body .lf {
+  display: block;
+}
+.body i {
+  display: flex;
+  height: 10px;
+  border: 2px solid var(--fill);
+  margin-top: 10px;
+}
+.body i::before {
+  content: "";
+  width: var(--w);
+  background: var(--fill);
+}
+
+#track {
+  width: 100%;
+  height: 150px;
+  display: block;
+}
+.big {
+  font-size: clamp(44px, 9vw, 104px);
+}
+.trio {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 26px 36px;
+}
+.trio .n {
+  font-size: 30px;
+  display: block;
+}
+
+#strip {
+  display: flex;
+  height: 96px;
+}
+#strip button {
+  border: 0;
+  width: var(--w);
+  background: var(--c);
+  color: var(--t, #efe5cb);
+  padding: 6px;
+  font-weight: 600;
+  font-size: 14px;
+  overflow: hidden;
+  min-height: 0;
+}
+.where {
+  display: grid;
+  gap: 0;
+}
+.where .st {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 20px;
+  border-top: 1px solid var(--line);
+  padding: 16px 0;
+}
+.where .n {
+  font-size: 30px;
+}
+.where i {
+  grid-column: 1/-1;
+  display: block;
+  height: 14px;
+  width: var(--w);
+  background: var(--c);
+}
+.yours .n {
+  font-size: clamp(44px, 7vw, 76px);
+  color: var(--mark);
+}
+.trade {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 24px 36px;
+}
+.trade .n {
+  font-size: 38px;
+  display: block;
+  color: var(--mark);
+}
+
+.cnt {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 34px 44px;
+}
+.cnt .n {
+  font-size: 54px;
+  display: block;
+}
+.cnt b {
+  font-weight: 600;
+}
+.tal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 10px;
+}
+.tal s {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--q);
+}
+.cnt .n {
+  color: var(--q);
+}
+
+.ms {
+  display: grid;
+}
+.ms div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 20px;
+  padding: 13px 0;
+  border-top: 1px solid var(--line);
+}
+.ms .past {
+  color: var(--soft);
+}
+.ms .now {
+  background: var(--blue);
+  color: #efe5cb;
+  padding-inline: 14px;
+  border: 0;
+}
+.ms .n {
+  font-size: 23px;
+}
+
+.cosmos {
+  background: #34271a;
+  color: #efe5cb;
+}
+.cosmos .soft {
+  color: #e7dbbd;
+}
+.cosmos .body .n,
+.plan .n {
+  color: #a9c0c8;
+}
+.plan {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  gap: 22px;
+}
+.plan .n {
+  font-size: 32px;
+}
+.pet {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 26px 40px;
+  border-top: 1px solid #efe5cb4d;
+  padding-top: 22px;
+}
+.pet h3 {
+  grid-column: 1/-1;
+  font-size: 28px;
+}
+.pet .n {
+  color: #b3c19c;
+  font-size: clamp(34px, 4vw, 46px);
+  display: block;
+}
+#pets {
+  display: grid;
+  gap: 40px;
+}
+#back3 {
+  width: 100%;
+  display: block;
+}
+.ev {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 22px 40px;
+}
+.ev .n {
+  font-size: 30px;
+  display: block;
+  color: var(--mark);
+}
+#curve {
+  width: 100%;
+  height: 280px;
+  display: block;
+}
+.fac {
+  display: grid;
+}
+.fac div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.odd {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: clamp(30px, 4vw, 52px) clamp(32px, 6vw, 84px);
+}
+.odd .st {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  font-size: 18px;
+}
+.odd .n {
+  font-size: clamp(44px, 6vw, 72px);
+  line-height: 1;
+  color: var(--q);
+}
+.odd .st:last-child {
+  grid-column: 1/-1;
+  border-top: 1px solid #efe5cb4d;
+  padding-top: clamp(26px, 4vw, 44px);
+  font:
+    400 clamp(23px, 3vw, 36px)/1.3 "GFS Didot",
+    Didot,
+    "Times New Roman",
+    serif;
+}
+.odd .st:last-child .n {
+  font-size: clamp(90px, 15vw, 170px);
+  line-height: 0.9;
+}
+.odd .st:last-child span + span {
+  max-width: 26em;
+}
+#end .in {
+  justify-items: start;
+}
+#end .n {
+  font-size: clamp(110px, 24vw, 280px);
+  line-height: 0.85;
+}
+
+#tip {
+  position: fixed;
+  z-index: 5;
+  width: max-content;
+  max-width: min(340px, calc(100vw - 24px));
+  background: #281d14;
+  color: #efe5cb;
+  padding: 12px 15px;
+  font-size: 15px;
+  line-height: 1.45;
+  pointer-events: none;
+  border: 1px solid #efe5cb59;
+}
+#fin {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  background: #0d0a07;
+  color: #efe5cb;
+  opacity: 0;
+  transition: opacity 3s;
+  cursor: default;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  justify-items: center;
+  gap: 3vw;
+  padding: 0 max(4vw, 20px) 0 0;
+  overflow: hidden auto;
+}
+#fin.on {
+  opacity: 1;
+}
+#fin img {
+  width: 100%;
+  height: 100vh;
+  object-fit: cover;
+  object-position: 50% 22%;
+  opacity: 0;
+  transition: opacity 5s;
+  -webkit-mask-image: linear-gradient(90deg, #000 68%, transparent);
+  mask-image: linear-gradient(90deg, #000 68%, transparent);
+}
+#leaf {
+  background: linear-gradient(100deg, #b6a279, #d0be96 32%, #c6b38a);
+  color: #211911;
+  padding: clamp(22px, 4vw, 58px) clamp(20px, 3.6vw, 52px);
+  max-width: 640px;
+  opacity: 0;
+  transition: opacity 4s;
+}
+#lat {
+  font:
+    400 clamp(21px, 2.7vw, 35px)/1.42 "GFS Didot",
+    Didot,
+    Georgia,
+    serif;
+}
+#lat span {
+  display: inline-block;
+  visibility: hidden;
+}
+#lat.fall span {
+  visibility: visible;
+  animation: drop 1.25s var(--d) cubic-bezier(0.3, 0, 0.45, 1) both;
+}
+@keyframes drop {
+  0% {
+    color: #dccba6;
+    transform: translate(var(--x), -95vh) rotate(var(--r));
+  }
+  50% {
+    color: #dccba6;
+  }
+  75% {
+    color: #1f1610;
+  }
+  82% {
+    transform: translate(0, 0) rotate(0);
+  }
+  90% {
+    transform: translateY(-4px);
+  }
+  100% {
+    transform: none;
+  }
+}
+#eng {
+  border-top: 1px solid #21191166;
+  margin-top: clamp(16px, 2.4vw, 30px);
+  padding-top: clamp(14px, 2vw, 26px);
+  opacity: 0;
+  transition: opacity 4s;
+}
+#eng p {
+  font-size: clamp(16px, 1.5vw, 20px);
+}
+#eng cite {
+  display: block;
+  font-style: normal;
+  font-size: 14px;
+  margin-top: 12px;
+  color: #5c4531;
+}
+#fin .in2 {
+  opacity: 1 !important;
+}
+@media (max-width: 700px) {
+  #fin {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 0;
+    padding: 0 16px 20px;
+  }
+  #fin img {
+    width: 100vw;
+    height: 46vh;
+    object-position: 50% 12%;
+    -webkit-mask-image: linear-gradient(#000 70%, transparent);
+    mask-image: linear-gradient(#000 70%, transparent);
+  }
+}
+
+.fine {
+  font-size: 15px !important;
+}
+#endp {
+  font-size: 20px;
+}
+.key .lived {
+  --c: var(--fill);
+}
+.key .this {
+  --c: var(--mark);
+}
+.key .later {
+  --c: transparent;
+  --b: var(--line);
+}
+#axis .st {
+  font-size: 20px;
+}
+#axis .n {
+  display: block;
+  margin-bottom: 10px;
+}
+#well {
+  font:
+    400 clamp(24px, 3.2vw, 38px)/1.25 "GFS Didot",
+    Didot,
+    "Times New Roman",
+    serif;
+}
+/* The date field: text, and a small Monday-first month to pick from. */
+.date {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+.date button {
+  background: #efe5cb26;
+  border: 0;
+  color: #efe5cb;
+  padding: 0 18px;
+}
+.month {
+  grid-column: 1/-1;
+  background: #efe5cb;
+  color: #281d14;
+  padding: 12px;
+}
+.month .nav {
+  display: grid;
+  grid-template-columns: 44px 44px 1fr 44px 44px;
+  align-items: center;
+  text-align: center;
+  font-weight: 600;
+}
+.month button {
+  background: none;
+  color: #281d14;
+  padding: 0;
+  min-height: 38px;
+  width: 100%;
+}
+.month button:hover:enabled {
+  background: #281d1424;
+}
+.month button[aria-pressed="true"] {
+  background: #281d14;
+  color: #efe5cb;
+}
+.month button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.month .days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+}
+.month .days span {
+  font-size: 13px;
+  padding: 6px 0;
+  color: #57432e;
+}
+#sug {
+  margin-top: 8px;
+}
+body.leaving {
+  overflow: hidden;
+}
+.nowrap {
+  white-space: nowrap;
+}
+.still-yours {
+  padding-top: 14px;
+}

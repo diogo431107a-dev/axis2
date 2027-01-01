@@ -18,7 +18,9 @@ server/
   db.ts          the database and its migrations
   users.ts       accounts, and the rules for usernames, names, emails and passwords
   sessions.ts    sessions and their lifetimes
-  usage.ts       session time and active time per day, for Home
+  usage.ts       session time and active time per day, for Home and Stoa
+  stoa.ts        Stoa's answers, and the files of its page
+  copy-assets.ts puts Stoa's pictures, fonts and stylesheet in dist (part of the build)
   tokens.ts      the links sent by email
   tiers.ts       the plans and what each opens
   modules.ts     the installed modules (and other apps, from deploy/links), read from /etc/axis2/modules.d
@@ -28,6 +30,7 @@ server/
   html.ts        the escaping template tag
   cli.ts         the server command (axis2-heimdall)
   views/         the pages and the emails
+web/stoa/        Stoa's page in the browser: its calculations, script, look, pictures and fonts
 deploy/
   axis2-heimdall.service   systemd unit
   axis2-heimdall.caddy     Caddy site
@@ -74,6 +77,18 @@ The command works on the database directly, as the service's own user. It is als
 ## Bifrost
 
 Bifrost (`/bifrost`) is the page with the modules, where signing in leads. The user's favorites come first, marked with ☆. Every other module follows under its plan, the ones the user opens most first. Modules of higher plans are listed at the end, with how to get them.
+
+## Stoa
+
+Stoa (`/stoa`) is a life clock in the spirit of the Stoics. It opens from the small tombstone in the corner of every page, and nothing else ever points to it. It asks some questions, estimates a lifespan and turns it into large numbers.
+
+- **The 24 seconds of loading are there on purpose**, to read the passages and settle in. Nothing needs loading. It can't be skipped.
+- **The answers** are in `stoa_answers` in `heimdall.db`, one row per user, deleted with the account. Health issues and orgasms never leave the browser, and the server refuses them. The name and the country come from the account. The nightly backups include the answers, so a copy of forgotten ones stays there until the backups expire.
+- **The life clock is the one 12-hour clock in Axis 2:** born at midnight, gone by 11:59 PM. Every real date and time is written the suite's way.
+- **"Your time in Axis"** is the total active time on Home, since the first day any was counted.
+- **Its security policy is its own** (`STOA_CSP`): files only from Heimdall, no inline styles or scripts. Every other page keeps the strict one. Scripts write `data-css="…"` instead of `style="…"` (`dom.ts`).
+- **Passages are word for word** from published translations. The calculations must keep giving the numbers in `server/stoa-expected.json`.
+- **Credits:** life expectancy from the UN's World Population Prospects 2024; cities from GeoNames (CC BY 4.0); the fonts GFS Didot and Commissioner (OFL, licences beside them). The pictures are the owner's.
 
 ## Payments (Draupnir)
 

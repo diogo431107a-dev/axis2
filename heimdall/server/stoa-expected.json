@@ -1,0 +1,545 @@
+{
+  "timeZone": "America/Sao_Paulo",
+  "now": "2027-01-01T18:00:00.000Z",
+  "note": "Output of source/engine.js. The TypeScript port must match to 6 significant digits.",
+  "cases": [
+    {
+      "name": "helena",
+      "profile": {
+        "name": "Helena",
+        "born": "1988-05-14",
+        "sex": "f",
+        "country": "Brazil",
+        "home": "Porto Alegre, RS, Brazil",
+        "dream": "Athens, Greece",
+        "way": 0,
+        "smoke": 1,
+        "drink": 1,
+        "move": 1,
+        "health": [],
+        "sleep": 7,
+        "screen": 4,
+        "work": 44,
+        "friends": 3,
+        "pets": ["cat"],
+        "climax": 6,
+        "books": 7,
+        "coffee": 3
+      },
+      "estimate": {
+        "birth": "1988-05-14T03:00:00.000Z",
+        "now": "2027-01-01T18:00:00.000Z",
+        "age": 38.63631697,
+        "e0": 78.98,
+        "left": 41.85431982,
+        "base": 42.27828225,
+        "total": 80.49063679,
+        "frac": 0.4800100796,
+        "factors": [
+          {
+            "k": "smoke",
+            "label": "Used to smoke",
+            "hr": 1.1,
+            "years": -0.9186918541
+          },
+          {
+            "k": "drink",
+            "label": "Drinks now and then",
+            "hr": 0.95,
+            "years": 0.493341344
+          }
+        ],
+        "hr": 1.045,
+        "end": "2068-11-08T17:26:01.500Z",
+        "low": 64.11209422,
+        "mid": 82.26384917,
+        "high": 94.17983225
+      },
+      "budget": {
+        "day": {
+          "sleep": 7,
+          "work": 5.681318681,
+          "screen": 4,
+          "care": 3.5,
+          "yours": 3.818681319
+        },
+        "years": {
+          "sleep": 12.20750995,
+          "work": 6.240853538,
+          "screen": 6.97571997,
+          "care": 6.103754974,
+          "yours": 10.32648139
+        },
+        "workYears": 26.36368303,
+        "over": false
+      },
+      "chanceAt80": 0.5764246192,
+      "climax": [2010.627898, 1660.457236]
+    },
+    {
+      "name": "man40",
+      "profile": {
+        "name": "Helena",
+        "born": "1986-09-04",
+        "sex": "m",
+        "country": "Brazil",
+        "home": "Porto Alegre, RS, Brazil",
+        "dream": "Athens, Greece",
+        "way": 0,
+        "smoke": 0,
+        "drink": 0,
+        "move": 0,
+        "health": [],
+        "sleep": 7,
+        "screen": 4,
+        "work": 44,
+        "friends": 3,
+        "pets": ["cat"],
+        "climax": 2,
+        "books": 7,
+        "coffee": 3
+      },
+      "estimate": {
+        "birth": "1986-09-04T03:00:00.000Z",
+        "now": "2027-01-01T18:00:00.000Z",
+        "age": 40.3283435,
+        "e0": 72.76,
+        "left": 36.49633416,
+        "base": 36.20938831,
+        "total": 76.82467765,
+        "frac": 0.5249399637,
+        "factors": [
+          {
+            "k": "smoke",
+            "label": "Never smoked",
+            "hr": 0.8,
+            "years": 2.092494586
+          },
+          {
+            "k": "drink",
+            "label": "Doesn’t drink",
+            "hr": 0.97,
+            "years": 0.2869458497
+          },
+          {
+            "k": "move",
+            "label": "Hardly exercises",
+            "hr": 1.25,
+            "years": -2.113681372
+          }
+        ],
+        "hr": 0.97,
+        "end": "2063-07-01T18:17:45.148Z",
+        "low": 60.75712275,
+        "mid": 78.43092336,
+        "high": 90.28039765
+      },
+      "budget": {
+        "day": {
+          "sleep": 7,
+          "work": 5.681318681,
+          "screen": 4,
+          "care": 3.5,
+          "yours": 3.818681319
+        },
+        "years": {
+          "sleep": 10.64476413,
+          "work": 5.840314291,
+          "screen": 6.082722359,
+          "care": 5.322382064,
+          "yours": 8.606151313
+        },
+        "workYears": 24.6716565,
+        "over": false
+      },
+      "chanceAt80": 0.443272419,
+      "climax": [3257.72914, 2246.812785]
+    },
+    {
+      "name": "heavy",
+      "profile": {
+        "name": "Helena",
+        "born": "1988-05-14",
+        "sex": "m",
+        "country": "Brazil",
+        "home": "Porto Alegre, RS, Brazil",
+        "dream": "Athens, Greece",
+        "way": 0,
+        "smoke": 3,
+        "drink": 3,
+        "move": 0,
+        "health": ["heart", "diabetes"],
+        "sleep": 5,
+        "screen": 4,
+        "work": 44,
+        "friends": 3,
+        "pets": ["cat"],
+        "climax": 6,
+        "books": 7,
+        "coffee": 3
+      },
+      "estimate": {
+        "birth": "1988-05-14T03:00:00.000Z",
+        "now": "2027-01-01T18:00:00.000Z",
+        "age": 38.63631697,
+        "e0": 72.76,
+        "left": 21.75704465,
+        "base": 37.80825824,
+        "total": 60.39336161,
+        "frac": 0.6397444344,
+        "factors": [
+          {
+            "k": "smoke",
+            "label": "Smokes daily",
+            "hr": 2.25,
+            "years": -6.982988424
+          },
+          {
+            "k": "drink",
+            "label": "Drinks most days",
+            "hr": 1.35,
+            "years": -2.513453931
+          },
+          {
+            "k": "move",
+            "label": "Hardly exercises",
+            "hr": 1.25,
+            "years": -1.860130852
+          },
+          {
+            "k": "heart",
+            "label": "Heart disease",
+            "hr": 1.8,
+            "years": -5.003941843
+          },
+          {
+            "k": "diabetes",
+            "label": "Diabetes",
+            "hr": 1.6,
+            "years": -3.975458738
+          },
+          {
+            "k": "sleep",
+            "label": "Sleeps under 6 hours",
+            "hr": 1.1,
+            "years": -0.7880841425
+          }
+        ],
+        "hr": 6,
+        "end": "2048-10-04T08:20:13.526Z",
+        "low": 46.90131316,
+        "mid": 61.10258286,
+        "high": 72.34009172
+      },
+      "budget": {
+        "day": {
+          "sleep": 5,
+          "work": 5.681318681,
+          "screen": 4,
+          "care": 3.5,
+          "yours": 5.818681319
+        },
+        "years": {
+          "sleep": 4.532717634,
+          "work": 5.150362675,
+          "screen": 3.626174108,
+          "care": 3.172902344,
+          "yours": 5.274887884
+        },
+        "workYears": 21.75704465,
+        "over": false
+      },
+      "chanceAt80": 0.006425318918,
+      "climax": [8742.461428, 4906.675156]
+    },
+    {
+      "name": "old",
+      "profile": {
+        "name": "Helena",
+        "born": "1930-01-01",
+        "sex": "f",
+        "country": "Brazil",
+        "home": "Porto Alegre, RS, Brazil",
+        "dream": "Athens, Greece",
+        "way": 0,
+        "smoke": 1,
+        "drink": 1,
+        "move": 1,
+        "health": [],
+        "sleep": 7,
+        "screen": 4,
+        "work": 0,
+        "friends": 3,
+        "pets": ["cat"],
+        "climax": 6,
+        "books": 7,
+        "coffee": 3
+      },
+      "estimate": {
+        "birth": "1930-01-01T03:00:00.000Z",
+        "now": "2027-01-01T18:00:00.000Z",
+        "age": 97.00301854,
+        "e0": 78.98,
+        "left": 2.574171058,
+        "base": 2.668318155,
+        "total": 99.5771896,
+        "frac": 0.9741489887,
+        "factors": [
+          {
+            "k": "smoke",
+            "label": "Used to smoke",
+            "hr": 1.1,
+            "years": -0.2074371691
+          },
+          {
+            "k": "drink",
+            "label": "Drinks now and then",
+            "hr": 0.95,
+            "years": 0.1062041427
+          }
+        ],
+        "hr": 1.045,
+        "end": "2029-07-29T22:43:12.519Z",
+        "low": 97.34093559,
+        "mid": 99.04146859,
+        "high": 102.6055449
+      },
+      "budget": {
+        "day": {
+          "sleep": 7,
+          "work": 0,
+          "screen": 4,
+          "care": 3.5,
+          "yours": 9.5
+        },
+        "years": {
+          "sleep": 0.7507998919,
+          "work": 0,
+          "screen": 0.4290285097,
+          "care": 0.375399946,
+          "yours": 1.01894271
+        },
+        "workYears": 0,
+        "over": false
+      },
+      "chanceAt80": 1,
+      "climax": [25331.6582, 177.9121081]
+    },
+    {
+      "name": "unknown",
+      "profile": {
+        "name": null,
+        "born": null,
+        "sex": "f",
+        "country": null,
+        "home": null,
+        "dream": null,
+        "way": null,
+        "smoke": null,
+        "drink": null,
+        "move": null,
+        "health": null,
+        "sleep": null,
+        "screen": null,
+        "work": null,
+        "friends": null,
+        "pets": [],
+        "climax": null,
+        "books": null,
+        "coffee": null
+      },
+      "estimate": {
+        "birth": "1996-01-02T05:34:48.000Z",
+        "now": "2027-01-01T18:00:00.000Z",
+        "age": 31,
+        "e0": 75.89,
+        "left": 47.43586097,
+        "base": 47.43586097,
+        "total": 78.43586097,
+        "frac": 0.3952273822,
+        "factors": [],
+        "hr": 1,
+        "end": "2074-06-09T08:13:07.754Z",
+        "low": 61.88253009,
+        "mid": 80.32687579,
+        "high": 92.28182662
+      },
+      "budget": {
+        "day": {
+          "sleep": 7.5,
+          "work": 5.164835165,
+          "screen": 3,
+          "care": 3.5,
+          "yours": 4.835164835
+        },
+        "years": {
+          "sleep": 14.82370655,
+          "work": 7.316849817,
+          "screen": 5.929482621,
+          "care": 6.917729725,
+          "yours": 12.44809225
+        },
+        "workYears": 34,
+        "over": false
+      },
+      "chanceAt80": 0.5113533904,
+      "climax": null
+    }
+  ],
+  "typical": {
+    "sleep": {
+      "18": {
+        "m": 8,
+        "f": 8
+      },
+      "30": {
+        "m": 7,
+        "f": 7
+      },
+      "40": {
+        "m": 7,
+        "f": 7
+      },
+      "60": {
+        "m": 7,
+        "f": 7
+      },
+      "80": {
+        "m": 7.5,
+        "f": 7.5
+      }
+    },
+    "screen": {
+      "18": {
+        "m": 4.5,
+        "f": 4.5
+      },
+      "30": {
+        "m": 3.5,
+        "f": 3.5
+      },
+      "40": {
+        "m": 3.5,
+        "f": 3.5
+      },
+      "60": {
+        "m": 4,
+        "f": 4
+      },
+      "80": {
+        "m": 5,
+        "f": 5
+      }
+    },
+    "work": {
+      "18": {
+        "m": 35,
+        "f": 35
+      },
+      "30": {
+        "m": 42,
+        "f": 42
+      },
+      "40": {
+        "m": 42,
+        "f": 42
+      },
+      "60": {
+        "m": 30,
+        "f": 30
+      },
+      "80": {
+        "m": 4,
+        "f": 4
+      }
+    },
+    "friends": {
+      "18": {
+        "m": 8,
+        "f": 8
+      },
+      "30": {
+        "m": 4,
+        "f": 4
+      },
+      "40": {
+        "m": 3,
+        "f": 3
+      },
+      "60": {
+        "m": 3,
+        "f": 3
+      },
+      "80": {
+        "m": 4,
+        "f": 4
+      }
+    },
+    "books": {
+      "18": {
+        "m": 4,
+        "f": 4
+      },
+      "30": {
+        "m": 4,
+        "f": 4
+      },
+      "40": {
+        "m": 4,
+        "f": 4
+      },
+      "60": {
+        "m": 4,
+        "f": 4
+      },
+      "80": {
+        "m": 6,
+        "f": 6
+      }
+    },
+    "coffee": {
+      "18": {
+        "m": 1,
+        "f": 1
+      },
+      "30": {
+        "m": 2,
+        "f": 2
+      },
+      "40": {
+        "m": 2,
+        "f": 2
+      },
+      "60": {
+        "m": 2,
+        "f": 2
+      },
+      "80": {
+        "m": 2,
+        "f": 2
+      }
+    },
+    "climax": {
+      "18": {
+        "m": 3,
+        "f": 6.5
+      },
+      "30": {
+        "m": 2.5,
+        "f": 5.5
+      },
+      "40": {
+        "m": 2,
+        "f": 4
+      },
+      "60": {
+        "m": 1,
+        "f": 2
+      },
+      "80": {
+        "m": 0.5,
+        "f": 1
+      }
+    }
+  }
+}

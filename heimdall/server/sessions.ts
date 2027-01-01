@@ -213,6 +213,11 @@ export class Sessions {
     return this.usage.summary(userId);
   }
 
+  /** The user's active time in total, and since when it is counted. */
+  activeTotal(userId: string): ReturnType<Usage["activeTotal"]> {
+    return this.usage.activeTotal(userId);
+  }
+
   /** Opens the admin panel for SUDO_MS, after the password was entered again. */
   grantSudo(session: Session): void {
     session.sudoUntil = this.clock() + SUDO_MS;

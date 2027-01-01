@@ -67,6 +67,24 @@ export function sendText(res: ServerResponse, status: number, text: string): voi
   res.end(text);
 }
 
+/** A file of a page. The browser may keep it, and asks each time whether it is still the same one. */
+export function sendFile(
+  req: IncomingMessage,
+  res: ServerResponse,
+  file: { type: string; etag: string; body: Buffer },
+): void {
+  const headers = { ETag: file.etag, "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff" };
+  // Caddy marks the tag of a file it compressed: W/"…" or "…-gzip".
+  const known = (req.headers["if-none-match"] ?? "").includes(file.etag.slice(1, -1));
+  if (known) {
+    res.writeHead(304, headers);
+    res.end();
+    return;
+  }
+  res.writeHead(200, { ...headers, "Content-Type": file.type, "Content-Length": file.body.length });
+  res.end(file.body);
+}
+
 export function sendPage(
   res: ServerResponse,
   status: number,

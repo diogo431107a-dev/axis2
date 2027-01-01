@@ -149,6 +149,14 @@ export class Usage {
     });
   }
 
+  /** Active time in total, and the first day any was counted (today if there is none yet), for Stoa. */
+  activeTotal(userId: string): { ms: number; since: string } {
+    const r = this.db
+      .prepare("SELECT SUM(active_ms) AS ms, MIN(day) AS since FROM usage_days WHERE user_id = ? AND active_ms > 0")
+      .get(userId) as { ms: number | null; since: string | null };
+    return { ms: r.ms ?? 0, since: r.since ?? dayAt(this.clock(), this.timeZone) };
+  }
+
   /** The sums for the main screen. Settle first. */
   summary(userId: string): (Omit<Period, "from" | "to"> & UsageSum)[] {
     const sum = (from: string, to: string) =>

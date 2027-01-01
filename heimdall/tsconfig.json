@@ -5,5 +5,6 @@
     "outDir": "dist/server"
   },
   "include": ["server"],
-  "exclude": ["server/**/*.test.ts", "server/test-helpers.ts"]
+  "exclude": ["server/**/*.test.ts", "server/test-helpers.ts"],
+  "references": [{ "path": "./tsconfig.web.json" }]
 }

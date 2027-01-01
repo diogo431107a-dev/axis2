@@ -1,0 +1,13 @@
+{
+  // The browser's part: Stoa's page. The server also uses a few of its files (the calculations).
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": [],
+    "rootDir": "web",
+    "outDir": "dist/web",
+    "tsBuildInfoFile": "dist/tsconfig.web.tsbuildinfo"
+  },
+  "include": ["web"]
+}

@@ -11,7 +11,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsc -b && node server/write-versions.ts",
+    "build": "tsc -b && node server/write-versions.ts && node server/copy-assets.ts",
     "typecheck": "tsc -b",
     "test": "node --test \"server/**/*.test.ts\"",
     "start": "node dist/server/index.js",

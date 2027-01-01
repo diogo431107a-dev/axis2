@@ -1,5 +1,6 @@
 // Heimdall's database: users, their sessions, the links sent by email, the feed of deleted
-// users for the modules, Bifrost's counts and favorites, how long each user was signed in and active, the record of admin actions, and Draupnir's payments.
+// users for the modules, Bifrost's counts and favorites, how long each user was signed in and active,
+// their answers in Stoa, the record of admin actions, and Draupnir's payments.
 //
 // One SQLite file in the default rollback-journal mode (no WAL), so a backup is that one file.
 // Every time is a Unix time in milliseconds (INTEGER), compared as numbers.
@@ -161,6 +162,15 @@ const migrations: ((db: DatabaseSync) => void)[] = [
         user_id      TEXT PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
         signed_until INTEGER NOT NULL DEFAULT 0,
         active_at    INTEGER NOT NULL DEFAULT 0     -- the last request
+      );
+    `);
+  },
+  // v10: what each user answered in Stoa, as JSON. Never the health and orgasm answers (stoa.ts).
+  (db) => {
+    db.exec(`
+      CREATE TABLE stoa_answers (
+        user_id TEXT PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+        answers TEXT NOT NULL
       );
     `);
   },

@@ -15,7 +15,17 @@ import {
   type Payment,
 } from "./billing.ts";
 import { countryName, isCountry } from "./countries.ts";
-import { BodyTooLarge, readCookie, readForm, redirect, securityHeaders, sendJson, sendPage, sendText } from "./http.ts";
+import {
+  BodyTooLarge,
+  readCookie,
+  readForm,
+  redirect,
+  securityHeaders,
+  sendFile,
+  sendJson,
+  sendPage,
+  sendText,
+} from "./http.ts";
 import type { Html } from "./html.ts";
 import type { Mail, Mailer } from "./mail.ts";
 import type { ModuleEntry } from "./modules.ts";
@@ -23,6 +33,7 @@ import type { PayPal } from "./paypal.ts";
 import { burnTime, hashPassword, needsRehash, verifyPassword } from "./password.ts";
 import { Sessions, endsAt, type Session } from "./sessions.ts";
 import { Settings } from "./settings.ts";
+import { ASSETS, STOA_ASSETS, STOA_COUNTRIES, STOA_CSP, StoaAnswers, parseAnswers } from "./stoa.ts";
 import { Limiter, clientKey } from "./throttle.ts";
 import { TIER_LABELS, canOpen, higherTier, isPublicTier, isVisible } from "./tiers.ts";
 import { CONFIRM_TTL_MS, EMAIL_CHANGE_TTL_MS, RESET_TTL_MS, Tokens, WELCOME_TTL_MS } from "./tokens.ts";
@@ -42,6 +53,7 @@ import {
 } from "./views/auth.ts";
 import * as mails from "./views/emails.ts";
 import { christmasSeason } from "./views/bifrost-look.ts";
+import { stoaPage } from "./views/stoa.ts";
 import { draupnirPage } from "./views/draupnir.ts";
 import { appsPage, homePage, upgradePage } from "./views/home.ts";
 import type { PageContext } from "./views/layout.ts";
@@ -83,7 +95,7 @@ const DONE_NOTICES: Readonly<Record<string, string>> = {
 };
 
 /** Pages inside Heimdall that ?next= may name. */
-const LOCAL_NEXT = new Set(["/", "/bifrost", "/upgrade", "/draupnir", "/account", "/admin"]);
+const LOCAL_NEXT = new Set(["/", "/bifrost", "/upgrade", "/draupnir", "/account", "/admin", "/stoa"]);
 
 /** How many ids /internal/names takes at once. */
 const MAX_NAMES = 200;
@@ -112,6 +124,7 @@ export function createApp(cfg: AppConfig) {
   const sessions = new Sessions(cfg.db, clock, cfg.billingTimeZone ?? DEFAULT_TIME_ZONE);
   const tokens = new Tokens(cfg.db, clock);
   const settings = new Settings(cfg.db);
+  const stoa = new StoaAnswers(cfg.db);
   const billing = new Billing(cfg.db, clock, cfg.billingTimeZone ?? DEFAULT_TIME_ZONE);
   const paypal = cfg.paypal ?? null;
   const publicOrigin = new URL(cfg.publicUrl).origin;
@@ -994,13 +1007,55 @@ export function createApp(cfg: AppConfig) {
   // ---- Signed in: the account page ----------------------------------------------------------
 
   function showAccount(ctx: Ctx, cur: Current, status: number, m: AccountMessages): void {
-    page(ctx, status, accountPage(signedInCtx(ctx, cur), cur.session, sessions.forUser(cur.user.id), m));
+    page(
+      ctx,
+      status,
+      accountPage(signedInCtx(ctx, cur), cur.session, sessions.forUser(cur.user.id), stoa.has(cur.user.id), m),
+    );
   }
 
   function getAccount(ctx: Ctx): void {
     const cur = requireUser(ctx);
     if (!cur) return;
     showAccount(ctx, cur, 200, { notice: takeFlash(cur.session) });
+  }
+
+  // ---- Stoa -----------------------------------------------------------------------------------
+
+  function getStoa(ctx: Ctx): void {
+    const cur = requireUser(ctx);
+    if (!cur) return;
+    page(
+      ctx,
+      200,
+      stoaPage({
+        user: cur.user,
+        csrf: cur.session.csrf,
+        answers: stoa.get(cur.user.id),
+        countries: STOA_COUNTRIES,
+        change: ctx.url.searchParams.get("change") === "1",
+        axis: sessions.activeTotal(cur.user.id),
+      }),
+      { "Content-Security-Policy": STOA_CSP },
+    );
+  }
+
+  /** Keeps the answers. Stoa's script sends them, and only needs to know whether it worked. */
+  async function postStoaAnswers(ctx: Ctx): Promise<void> {
+    const got = await signedInForm(ctx);
+    if (!got) return;
+    const answers = parseAnswers(got.form.get("answers") ?? "", clock());
+    if (!answers) return sendText(ctx.res, 400, "Those are not Stoa's answers");
+    stoa.save(got.cur.user.id, answers);
+    sendText(ctx.res, 200, "ok");
+  }
+
+  async function postStoaForget(ctx: Ctx): Promise<void> {
+    const got = await signedInForm(ctx);
+    if (!got) return;
+    stoa.forget(got.cur.user.id);
+    setFlash(got.cur.session, "Your answers for Stoa are deleted.");
+    redirect(ctx.res, "/account");
   }
 
   /** Reads a signed-in form: refused unless it comes from this session's own page. */
@@ -1538,6 +1593,7 @@ export function createApp(cfg: AppConfig) {
     "/draupnir/return": getDraupnirReturn,
     "/account": getAccount,
     "/admin": getAdmin,
+    "/stoa": getStoa,
     "/whoami": getWhoami,
     "/internal/deleted": getDeleted,
     "/internal/email": getEmail,
@@ -1564,6 +1620,8 @@ export function createApp(cfg: AppConfig) {
     "/account/password": postAccountPassword,
     "/account/sessions/end": postEndSession,
     "/account/sessions/end-others": postEndOtherSessions,
+    "/stoa/answers": postStoaAnswers,
+    "/stoa/forget": postStoaForget,
     "/admin/sudo": postSudo,
     "/admin/registration": postAdminRegistration,
     "/admin/users": postAdminCreate,
@@ -1594,6 +1652,8 @@ export function createApp(cfg: AppConfig) {
         const route = GET[url.pathname];
         if (route) return await route(ctx);
         if (url.pathname.startsWith("/bifrost/go/")) return getAppGo(ctx, url.pathname.slice("/bifrost/go/".length));
+        const file = url.pathname.startsWith(ASSETS) && STOA_ASSETS.get(url.pathname.slice(ASSETS.length));
+        if (file) return sendFile(req, res, file);
       } else if (method === "POST") {
         const route = POST[url.pathname];
         if (route) return await route(ctx);
