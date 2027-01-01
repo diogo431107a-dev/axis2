@@ -1,5 +1,9 @@
 # Heimdall 2 changelog
 
+## Unreleased
+
+- **Stoa speaks at the end.** When you leave, a recording plays from the moment the words start falling on the page. The last screen stays until you click, and clicking fades the sound out. If your browser blocks sound, the page is the same, in silence.
+
 ## 0.0.75 — 2027-01-01
 
 - **Stoa, a life clock.** The small tombstone in the corner of every Heimdall page opens it. Stoa asks a few questions, estimates a lifespan, and shows your life as one day on a clock, in weeks, heartbeats, distances and dates. It estimates; it doesn't predict, and it isn't medical advice.

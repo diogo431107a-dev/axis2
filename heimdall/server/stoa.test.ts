@@ -228,7 +228,7 @@ describe("the page", () => {
 
   test("its files come from a fixed list, and are sent again only when they changed", async () => {
     const b = t.browser();
-    for (const name of ["stoa.css", "stoa.webp", "seneca.webp", "gfs-didot.woff2", "tombstone.webp"])
+    for (const name of ["stoa.css", "stoa.webp", "seneca.webp", "seneca.mp3", "gfs-didot.woff2", "tombstone.webp"])
       assert.ok(STOA_ASSETS.has(name), name);
     const css = await b.get("/stoa/assets/stoa.css");
     assert.equal(css.status, 200);
