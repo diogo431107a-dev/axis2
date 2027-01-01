@@ -164,7 +164,7 @@ export const CARD_SET_FORMAT = "jormungandr-cards";
 
 /** A card in a card-set file: its definition, whether it is in the game, and its prompts. */
 export interface SetCard extends CardDef {
-  /** Pulled and met in battle. A new card left without it stays out of the game until it is put in. */
+  /** Pulled and met in battle. A new card left without it starts in the game. */
   inGame?: boolean;
   /** Base, +1 and +2; null (or missing) leaves that stage's prompt as it is. */
   prompts?: (PromptDef | null)[];

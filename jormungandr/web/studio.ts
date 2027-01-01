@@ -261,7 +261,7 @@ function cardFormH(d: CardDef, isNew: boolean): string {
   </div>
   <div class="st-prev" id="cardPrev">${previewH(d)}</div>
   <div class="acts"><button class="btn pri" type="submit">${icon("device-floppy")}${isNew ? "Make the card" : "Save the card"}</button>
-  ${isNew ? '<span class="muted">A new card stays out of the game until you put it in.</span>' : ""}</div>
+  ${isNew ? '<span class="muted">A new card is in the game at once. You can take it out afterwards.</span>' : ""}</div>
   </form>`;
 }
 
@@ -456,7 +456,7 @@ function setPanelH(): string {
   <p>Every card with its three prompts, and the settings, as one JSON file to keep, edit with any tool, and import again: here or on another Jörmungandr.</p>
   <div class="acts"><button class="btn" data-act="export">${icon("file-export")}Download the card set</button></div>
   <h3>Import</h3>
-  <p>Cards and prompts are matched by the card's id: new ones are added, the rest changed to the file's. Nothing is ever deleted. A new card stays out of the game unless the file says <code>"inGame": true</code>. A prompt left <code>null</code> stays as it is.</p>
+  <p>Cards and prompts are matched by the card's id: new ones are added, the rest changed to the file's. Nothing is ever deleted. A new card starts in the game unless the file says <code>"inGame": false</code>. A prompt left <code>null</code> stays as it is.</p>
   ${importH}
   </section>`;
 }
@@ -551,7 +551,7 @@ async function saveCard(form: HTMLFormElement) {
   if (out.status !== 200) return toast(out.data.error ?? "The card couldn't be saved");
   delete form.dataset.dirty;
   await reloadCards();
-  toast(isNew ? `${def.name} is made: out of the game until you put it in` : `${def.name} is saved`);
+  toast(isNew ? `${def.name} is made, and in the game` : `${def.name} is saved`);
   if (isNew) {
     panel = { kind: "card", id: def.id };
     render();
