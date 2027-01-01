@@ -1,5 +1,9 @@
 # Loggbok changelog
 
+## Unreleased
+
+- **A memory limit.** Loggbok can't use more than 1 GB of memory, far more than it needs. Past that it restarts, instead of crowding out the mail server.
+
 ## 0.0.18 — 2027-01-01
 
 - **Safer view mode.** An entry with certain HTML typed in it could show some of it as real HTML, such as a picture or a link, instead of as the text typed. It is always text now. This matters most for entries shared with you.
