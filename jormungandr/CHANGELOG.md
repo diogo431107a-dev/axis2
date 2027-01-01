@@ -1,5 +1,9 @@
 # Jörmungandr changelog
 
+## Unreleased
+
+- **Nothing shows before you sign in.** On a slow connection, Jörmungandr's top bar appeared for a moment before the sign-in page. Now there is only a line saying it is opening until Heimdall answers. No data was ever shown there.
+
 ## 0.0.11 — 2027-01-01
 
 - **Upload your own pictures in the studio.** Each of a card's three pictures now has **Upload a picture…**, next to the ones CivitAI makes. It takes a JPEG, PNG or WebP up to 20 MB, at 832 × 1216 or any size in the same proportions, and keeps the file exactly as it is. A picture of another shape is refused, and you are told its size. An uploaded picture joins the stage's other pictures, and **Use** makes it the card's for everyone. It works without a CivitAI key.

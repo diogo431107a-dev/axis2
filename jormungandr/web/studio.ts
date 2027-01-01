@@ -866,6 +866,7 @@ async function boot() {
   fillIcons();
   const who = await api<Me>("GET", "/me");
   if (who.status === 401) return;
+  $(".top")!.hidden = false;
   if (who.status !== 200 || !who.data.admin) {
     $("#view")!.innerHTML = `<h1>Card studio</h1><p class="err">${esc(
       who.status === 200 ? "The card studio is for admins." : (who.data.error ?? "Jörmungandr can't be reached."),
