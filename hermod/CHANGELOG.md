@@ -1,5 +1,10 @@
 # Hermod changelog
 
+## Unreleased
+
+- **Newer mail library.** The library that sends Hermod's mail is up to date, which clears the security warnings about its old version. Nothing changes in the mails.
+- **A memory limit.** Hermod can't use more than 1 GB of memory, far more than it needs. Past that it restarts, instead of crowding out the mail server.
+
 ## 0.0.4 — 2026-12-15
 
 - **Letters are sealed.** Once you schedule a letter, it can't be read, changed, moved to another day or cancelled until it arrives in your inbox. The list shows only its date. Hermod asks before sealing it. Letters already waiting are sealed too.
