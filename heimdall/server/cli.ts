@@ -10,6 +10,7 @@ import { openDb } from "./db.ts";
 import { hashPassword } from "./password.ts";
 import { Sessions } from "./sessions.ts";
 import { TIER_LABELS, isTier } from "./tiers.ts";
+import { Tokens } from "./tokens.ts";
 import { Users, emailProblem, nameProblem, passwordProblem, usernameProblem } from "./users.ts";
 
 const USAGE = `Usage: heimdall <command>
@@ -149,6 +150,7 @@ switch (command) {
     const password = await askNewPassword(user.username);
     users.setPasswordHash(user.id, await hashPassword(password));
     users.confirmEmail(user.id);
+    new Tokens(db).cancel(user.id, "email", "reset");
     const ended = new Sessions(db).endAllForUser(user.id);
     audit("reset password", user.username);
     console.log(`${user.username} has a new password; ${ended} session(s) ended.`);

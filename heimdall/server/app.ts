@@ -637,6 +637,7 @@ export function createApp(cfg: AppConfig) {
     if (!tokens.consume(token, "reset")) return expiredLink(ctx, "Ask for a new one with “Forgot your password?”.");
     users.setPasswordHash(user.id, await hashPassword(password));
     users.confirmEmail(user.id); // following the link proved the address
+    tokens.cancel(user.id, "email"); // maybe asked for by whoever the old password got away to
     const ended = sessions.endAllForUser(user.id);
     console.log(`${user.username} set a new password by email; ${ended} session(s) ended`);
     redirect(ctx.res, "/?done=reset", ctx.current?.user.id === user.id ? { "Set-Cookie": clearCookie() } : {});
@@ -1089,6 +1090,7 @@ export function createApp(cfg: AppConfig) {
       );
     }
     users.setEmail(used.userId, used.newEmail);
+    tokens.cancel(used.userId, "reset"); // sent to the old address
     console.log(`${users.byId(used.userId)?.username} changed their email`);
     if (ctx.current?.user.id === used.userId) {
       setFlash(ctx.current.session, "Your email is changed.");
@@ -1160,11 +1162,14 @@ export function createApp(cfg: AppConfig) {
       return fail(401, "The current password is wrong.");
     }
     users.setPasswordHash(cur.user.id, await hashPassword(password));
+    // Links asked for before the change may be someone else's doing.
+    const cancelled = tokens.cancel(cur.user.id, "email");
+    tokens.cancel(cur.user.id, "reset");
     const ended = sessions.endAllForUser(cur.user.id, cur.session.id);
     console.log(`${cur.user.username} changed their password; ${ended} other session(s) ended`);
     setFlash(
       cur.session,
-      `Your password is changed.${ended > 0 ? ` ${ended} other device${ended === 1 ? " was" : "s were"} signed out.` : ""}`,
+      `Your password is changed.${ended > 0 ? ` ${ended} other device${ended === 1 ? " was" : "s were"} signed out.` : ""}${cancelled > 0 ? " The email change that was waiting is cancelled." : ""}`,
     );
     redirect(ctx.res, "/account");
   }
