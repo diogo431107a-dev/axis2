@@ -108,7 +108,7 @@ export function createStore(db: DatabaseSync, artFolder: string, now: () => Date
   }
 
   /**
-   * Writes a card: a new one goes last, out of the game unless `inGame` says otherwise; an existing
+   * Writes a card: a new one goes last, in the game unless `inGame` is false; an existing
    * one keeps its place, and its state unless `inGame` is given. Returns whether anything changed.
    * The caller checks the definition (readCardDef) and runs it in a transaction with whatever else
    * it changes.
@@ -122,7 +122,7 @@ export function createStore(db: DatabaseSync, artFolder: string, now: () => Date
         def.id,
         p,
         json,
-        inGame ? 0 : 1,
+        inGame === false ? 1 : 0,
         at(),
       );
       bumpCards();

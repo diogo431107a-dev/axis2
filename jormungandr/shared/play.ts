@@ -264,6 +264,7 @@ function pick(list: Unit[], rule: string): Unit[] {
   const by = (
     {
       highAtk: (a: Unit, b: Unit) => current(b, "atk") - current(a, "atk"),
+      lowAtk: (a: Unit, b: Unit) => current(a, "atk") - current(b, "atk"),
       lowHp: (a: Unit, b: Unit) => a.hp - b.hp,
       highHp: (a: Unit, b: Unit) => b.hp - a.hp,
       lowDef: (a: Unit, b: Unit) => current(a, "def") - current(b, "def"),

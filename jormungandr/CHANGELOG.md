@@ -4,6 +4,9 @@
 
 - **Upload your own pictures in the studio.** Each of a card's three pictures now has **Upload a picture…**, next to the ones CivitAI makes. It takes a JPEG, PNG or WebP up to 20 MB, at 832 × 1216 or any size in the same proportions, and keeps the file exactly as it is. A picture of another shape is refused, and you are told its size. An uploaded picture joins the stage's other pictures, and **Use** makes it the card's for everyone. It works without a CivitAI key.
 - **The album's upload checks the picture too.** The **Upload…** button under a zoomed card follows the studio's rule: 832 × 1216 or the same proportions. Pictures already on cards stay as they are.
+- **New cards start in the game.** A card made in the studio, or new in an imported card set, can be pulled and met in battle at once, drawn as a silhouette until it has a picture. **Take it out of the game** still retires it. To bring a card in retired, its card set says `"inGame": false`. Cards you already have stay as they are.
+- **Two more targets for cards.** A skill can aim at **the enemy with the highest HP**, and a card can attack the enemy with the **lowest ATK**. Cards you already have keep their targets until you change them in the studio.
+- **The album says what it counts.** The number beside the cards discovered was called "evolution pictures", but it counts the evolutions (+1 and +2) you have owned yourself, not the pictures uploaded. It now says "evolutions discovered".
 - **A new picture no longer shows as one you just threw away.** After throwing away the newest picture, the next one could appear in the studio with the old image.
 
 ## 0.0.6 — 2026-12-31

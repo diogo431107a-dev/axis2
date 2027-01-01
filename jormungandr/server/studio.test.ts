@@ -138,12 +138,16 @@ describe("the studio", () => {
     assert.equal((out.body!.settings as { model: string }).model, "");
   });
 
-  test("adds a card out of the game, changes it, and puts it in", async () => {
+  test("adds a card in the game, changes it, takes it out, and puts it in", async () => {
     const made = await api("root", "POST", "/api/studio/cards", { card: SCYLLA });
     assert.equal(made.status, 200);
     let cards = (await api("ana", "GET", "/api/cards")).body!.cards as { id: string; retired: boolean }[];
     assert.equal(cards.at(-1)!.id, "scylla");
-    assert.equal(cards.at(-1)!.retired, true, "a new card stays out of the game");
+    assert.equal(cards.at(-1)!.retired, false, "a new card starts in the game");
+    const out = await api("root", "PUT", "/api/studio/cards/scylla", { card: SCYLLA, inGame: false });
+    assert.equal(out.status, 200);
+    cards = (await api("ana", "GET", "/api/cards")).body!.cards as { id: string; retired: boolean }[];
+    assert.equal(cards.at(-1)!.retired, true);
 
     assert.equal((await api("root", "POST", "/api/studio/cards", { card: SCYLLA })).status, 409);
     const bad = await api("root", "PUT", "/api/studio/cards/scylla", { card: { ...SCYLLA, r: "XR" } });
@@ -310,6 +314,7 @@ describe("the studio", () => {
       cards: [
         { ...set.cards.at(-1)!, tag: "Now with seven heads", prompts: [null, PROMPT] },
         { ...SCYLLA, id: "charybdis", name: "Charybdis", prompts: [PROMPT] } as CardSet["cards"][number],
+        { ...SCYLLA, id: "triton", name: "Triton", inGame: false } as CardSet["cards"][number],
       ],
     };
     const preview = await api("root", "PUT", "/api/studio/set?preview=1", next);
@@ -320,11 +325,12 @@ describe("the studio", () => {
     const s = applied.body!.summary as Record<"cards" | "prompts" | "settings", Record<string, number>>;
     assert.deepEqual(
       [s.cards.added, s.cards.changed, s.prompts.added, s.prompts.unchanged, s.settings.changed],
-      [1, 1, 2, 0, 1],
+      [2, 1, 2, 0, 1],
     );
     const cards = (await api("ana", "GET", "/api/cards")).body!.cards as { id: string; retired: boolean }[];
-    assert.equal(cards.length, STARTER_CARDS.length + 2, "nothing deleted");
-    assert.equal(cards.find((c) => c.id === "charybdis")!.retired, true, "out of the game until put in");
+    assert.equal(cards.length, STARTER_CARDS.length + 3, "nothing deleted");
+    assert.equal(cards.find((c) => c.id === "charybdis")!.retired, false, "in the game unless the file says otherwise");
+    assert.equal(cards.find((c) => c.id === "triton")!.retired, true);
     const studioNow = (await api("root", "GET", "/api/studio")).body!;
     assert.equal((studioNow.settings as { steps: number }).steps, 30);
     assert.deepEqual((studioNow.prompts as Record<string, unknown[]>).scylla![1], PROMPT);

@@ -170,11 +170,11 @@ export function createStudio({
 
   // ---- Cards ---------------------------------------------------------------------------------
 
-  /** A new card, out of the game until an admin puts it in. */
+  /** A new card, in the game until an admin takes it out. */
   function createCard(input: unknown): CardDef {
     const def = checked(() => readCardDef(input));
     if (store.cardExists(def.id)) throw new StoreError(409, `There is already a card "${def.id}"`);
-    transaction(() => store.writeCard(def, false));
+    transaction(() => store.writeCard(def));
     return def;
   }
 
@@ -422,8 +422,8 @@ export function createStudio({
   }
 
   /**
-   * Brings in a card-set file: cards are matched by id, new ones added (out of the game unless the
-   * file puts them in), existing ones changed; prompts likewise. Nothing is ever deleted. The
+   * Brings in a card-set file: cards are matched by id, new ones added (in the game unless the
+   * file keeps them out), existing ones changed; prompts likewise. Nothing is ever deleted. The
    * settings it carries replace the studio's.
    */
   function importSet(input: unknown, preview: boolean): ImportResult {
