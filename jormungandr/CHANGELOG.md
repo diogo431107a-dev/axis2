@@ -1,6 +1,6 @@
 # Jörmungandr changelog
 
-## Unreleased
+## 0.0.15 — 2027-01-01
 
 - **A memory limit.** Jörmungandr can't use more than 1 GB of memory, far more than it needs. Past that it restarts, instead of crowding out the mail server.
 

@@ -2,6 +2,14 @@
 
 Each module has its own changelog in its folder. This file lists the releases of Axis 2 as a whole, with every module's version at the time.
 
+## 0.0.275 — 2027-01-01
+
+- **A memory limit for every module.** None can use more than 1 GB, or 2 GB for Valhalla, so a module in trouble restarts instead of crowding out the mail server. Valgrind already had one. It starts working on each module as you install it.
+- **Newer libraries.** The ones that send and read mail for Heimdall, Chronos, Hermod and Atman, and one inside Valhalla, are up to date. That clears every known security warning.
+- **Heimdall: stricter limits.** The limits on sign-in tries and mails count a whole IPv6 network as one client, and email addresses with characters that don't belong in them are refused. See Heimdall's changelog.
+- **Fafnir:** the months of the Worth chart no longer overlap.
+- Modules: Heimdall 0.0.72, Atman 0.0.28, Angel Saga 0.0.16, Loggbok 0.0.20, Vinr 0.0.14, Chronos 0.0.19, Yggdrasil 0.0.23, Janus 0.0.23, Papyrus 0.0.13, Valkyrie 0.0.13, Mimir 0.0.11, Urd 0.0.10, Every Man is a Star 0.0.7, Fafnir Personal Finances 0.0.13, Tyr 0.0.7, Althing 0.0.7, Valhalla 0.0.14, Hermod 0.0.7, Jörmungandr 0.0.15, Valgrind 0.0.4, Skalds 0.0.4, Runar 0.0.6.
+
 ## 0.0.250 — 2027-01-01
 
 - **Security fixes.** Janus and Yggdrasil check who is asking before reading what they are sent, so strangers can't slow them down. Loggbok and Runar always show typed HTML as text. In Heimdall, a new password cancels an email change that was still waiting, and a new email cancels password links sent to the old address. See their changelogs.

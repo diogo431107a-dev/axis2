@@ -2,7 +2,7 @@
 
 What changed in Fafnir, newest first. Each version is tagged in git as `fafnir-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
-## Unreleased
+## 0.0.13 — 2027-01-01
 
 - **The Worth chart's months no longer overlap.** The last two labels could be drawn on top of each other. They are now spaced evenly, counting back from the latest month.
 - **A memory limit.** Fafnir can't use more than 1 GB of memory, far more than it needs. Past that it restarts, instead of crowding out the mail server.

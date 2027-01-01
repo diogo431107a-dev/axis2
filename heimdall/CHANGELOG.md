@@ -1,6 +1,6 @@
 # Heimdall 2 changelog
 
-## Unreleased
+## 0.0.72 — 2027-01-01
 
 - **Newer mail library.** The library that sends Heimdall's mail is up to date, which clears the security warnings about its old version. Nothing changes in the mails.
 - **Sign-in limits hold for IPv6 too.** Addresses of the same IPv6 network now count as one, so someone can't get more tries at a password, or ask for more mails, by changing address within it.

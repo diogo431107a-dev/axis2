@@ -2,7 +2,7 @@
 
 What changed in Tyr, newest first. Each version is tagged in git as `tyr-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
-## Unreleased
+## 0.0.7 — 2027-01-01
 
 - **A memory limit.** Tyr can't use more than 1 GB of memory, far more than it needs. Past that it restarts, instead of crowding out the mail server.
 

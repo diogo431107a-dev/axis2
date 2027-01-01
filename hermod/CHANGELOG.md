@@ -1,6 +1,6 @@
 # Hermod changelog
 
-## Unreleased
+## 0.0.7 — 2027-01-01
 
 - **Newer mail library.** The library that sends Hermod's mail is up to date, which clears the security warnings about its old version. Nothing changes in the mails.
 - **A memory limit.** Hermod can't use more than 1 GB of memory, far more than it needs. Past that it restarts, instead of crowding out the mail server.

@@ -2,7 +2,7 @@
 
 What changed in Valhalla 2, newest first. Each version is tagged in git as `valhalla2-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
-## Unreleased
+## 0.0.14 — 2027-01-01
 
 - A library Valhalla doesn't use directly is up to date, which clears its security warnings.
 - **A memory limit.** Valhalla can't use more than 2 GB of memory, far more than it needs. Past that it restarts, instead of crowding out the mail server.

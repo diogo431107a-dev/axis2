@@ -2,7 +2,7 @@
 
 What changed in Yggdrasil, newest first. Each version is tagged in git as `yggdrasil-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
-## Unreleased
+## 0.0.23 — 2027-01-01
 
 - **A memory limit.** Yggdrasil can't use more than 1 GB of memory, far more than it needs. Past that it restarts, instead of crowding out the mail server.
 

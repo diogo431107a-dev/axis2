@@ -1,6 +1,6 @@
 # Chronos changelog
 
-## Unreleased
+## 0.0.19 — 2027-01-01
 
 - **Newer mail library.** The library that sends Chronos's mail is up to date, which clears the security warnings about its old version. Nothing changes in the mails.
 - **A memory limit.** Chronos can't use more than 1 GB of memory, far more than it needs. Past that it restarts, instead of crowding out the mail server.
