@@ -2,7 +2,7 @@
 
 What changed in Papyrus, newest first. Each version is tagged in git as `papyrus-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
-## Unreleased
+## 0.0.11 — 2027-01-01
 
 - **View mode.** The **View** button on a page (or the **V** key) shows it to be read: Markdown appears as headings, bold, lists, quotes, links and tables, and a click on a `#tag` searches for it. **Write** (or **V** again) goes back.
 - **Turning pages.** In view mode the arrows, and ← → on the keyboard, go to the previous or next day you wrote, skipping blank days. Two cards at the end of the page show which entries those are, the top says where you are (entry 12 of 87), and the small calendar only opens days with an entry. **Today** goes back to writing today's page.
