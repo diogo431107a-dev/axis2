@@ -1,6 +1,6 @@
 # Heimdall 2 changelog
 
-## Unreleased
+## 0.0.68 — 2027-01-01
 
 - **A new password cancels a waiting email change.** Resetting or changing your password now stops any link to change your email that hasn't been opened yet, and the Account page says so when you change it there. If you did ask for the email change yourself, ask again.
 - **A new email cancels old password links.** A "Forgot your password?" link sent to your old address stops working once your email changes.

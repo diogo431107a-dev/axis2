@@ -1,6 +1,6 @@
 # Jörmungandr changelog
 
-## Unreleased
+## 0.0.13 — 2027-01-01
 
 - **Nothing shows before you sign in.** On a slow connection, Jörmungandr's top bar appeared for a moment before the sign-in page. Now there is only a line saying it is opening until Heimdall answers. No data was ever shown there.
 

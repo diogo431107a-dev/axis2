@@ -1,6 +1,6 @@
 {
   "name": "atman",
-  "version": "0.0.23",
+  "version": "0.0.25",
   "private": true,
   "description": "Atman, the Axis 2 Getting Things Done module",
   "type": "module",

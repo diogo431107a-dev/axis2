@@ -2,7 +2,7 @@
 
 What changed in Janus, newest first. Each version is tagged in git as `janus-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
-## Unreleased
+## 0.0.21 — 2027-01-01
 
 - **Strangers can't slow Janus down.** Janus read what it was sent before checking who sent it, so large requests from anyone could make it stop answering. It checks the sign-in first now.
 

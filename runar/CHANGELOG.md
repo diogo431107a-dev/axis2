@@ -1,6 +1,6 @@
 # Runar changelog
 
-## Unreleased
+## 0.0.4 — 2027-01-01
 
 - **Safer pages.** A page with certain HTML typed in it could show some of it as real HTML, such as a picture or a link, instead of as the text typed. It is always text now, in the wiki and in the editor's preview.
 

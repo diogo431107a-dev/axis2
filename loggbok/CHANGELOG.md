@@ -1,6 +1,6 @@
 # Loggbok changelog
 
-## Unreleased
+## 0.0.18 — 2027-01-01
 
 - **Safer view mode.** An entry with certain HTML typed in it could show some of it as real HTML, such as a picture or a link, instead of as the text typed. It is always text now. This matters most for entries shared with you.
 

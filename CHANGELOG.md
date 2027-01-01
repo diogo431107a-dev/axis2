@@ -2,6 +2,12 @@
 
 Each module has its own changelog in its folder. This file lists the releases of Axis 2 as a whole, with every module's version at the time.
 
+## 0.0.250 — 2027-01-01
+
+- **Security fixes.** Janus and Yggdrasil check who is asking before reading what they are sent, so strangers can't slow them down. Loggbok and Runar always show typed HTML as text. In Heimdall, a new password cancels an email change that was still waiting, and a new email cancels password links sent to the old address. See their changelogs.
+- **Jörmungandr, Atman and Valgrind: nothing shows before you sign in.** On a slow connection, part of the page appeared for a moment before the sign-in page.
+- Modules: Heimdall 0.0.68, Atman 0.0.25, Angel Saga 0.0.14, Loggbok 0.0.18, Vinr 0.0.12, Chronos 0.0.16, Yggdrasil 0.0.21, Janus 0.0.21, Papyrus 0.0.11, Valkyrie 0.0.11, Mimir 0.0.9, Urd 0.0.8, Every Man is a Star 0.0.5, Fafnir Personal Finances 0.0.10, Tyr 0.0.5, Althing 0.0.5, Valhalla 0.0.11, Hermod 0.0.4, Jörmungandr 0.0.13, Valgrind 0.0.4, Skalds 0.0.2, Runar 0.0.4.
+
 ## 0.0.241 — 2027-01-01
 
 - **Fafnir: one main currency, and no exchange rates on the pages.** **Settings…** picks the currency of every total, US dollars or reais, and the coin crypto adds up in, Bitcoin at first. Each account and entry shows one amount, in its own currency, and only coins also say what they're worth. Your entries don't change. See Fafnir's changelog.

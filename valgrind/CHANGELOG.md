@@ -1,6 +1,6 @@
 # Valgrind changelog
 
-## Unreleased
+## 0.0.4 — 2027-01-01
 
 - **Nothing shows before you sign in.** On a slow connection, Valgrind's title screen appeared for a moment before the sign-in page. Now there is only "Opening the gate…" until Heimdall answers.
 

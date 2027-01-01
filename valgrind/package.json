@@ -1,6 +1,6 @@
 {
   "name": "valgrind",
-  "version": "0.0.2",
+  "version": "0.0.4",
   "private": true,
   "description": "Valgrind — a turn-based 3D RPG",
   "type": "module",
