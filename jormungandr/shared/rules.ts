@@ -57,6 +57,7 @@ export const ROLE: Readonly<Record<Role, readonly [number, number, number]>> = {
 export const ATTACKS = {
   all: "Attacks all enemies",
   highAtk: "Attacks 1 enemy · highest ATK",
+  lowAtk: "Attacks 1 enemy · lowest ATK",
   lowHp: "Attacks 1 enemy · lowest HP",
   highHp: "Attacks 1 enemy · highest HP",
   lowDef: "Attacks 1 enemy · lowest DEF",
@@ -74,6 +75,7 @@ export const TARGETS = {
   allAllies: "all allies",
   "enemy:highAtk": "the enemy with the highest ATK",
   "enemy:lowHp": "the enemy with the lowest HP",
+  "enemy:highHp": "the enemy with the highest HP",
   "enemy:highDef": "the enemy with the highest DEF",
   "enemy:men": "one enemy, men first",
   "ally:lowHp": "the ally with the lowest HP",

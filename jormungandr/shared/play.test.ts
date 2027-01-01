@@ -133,6 +133,20 @@ describe("battles", () => {
     }
   });
 
+  test("a skill finds the enemy with the highest HP, and an attack the one with the lowest ATK", () => {
+    const hero = card({
+      id: "hero",
+      a: "lowAtk",
+      sk: [{ n: "Envy", w: "greatly", k: "debuff", s: "def", t: "enemy:highHp", when: "start", dur: 0, once: false }],
+    });
+    const foes = (["str", "aoe", "sup", "bal", "bal"] as const).map((role, i) => card({ id: `foe${i}`, role }));
+    const all: Cards = new Map([readCardDef(hero), ...foes].map((c) => [c.id, c]));
+    const hand = (ids: string[]) => ids.map((id) => ({ u: 0, id, s: 0, e: 0 }));
+    const { F } = simulate(all, hand(Array<string>(5).fill("hero")), hand(foes.map((c) => c.id)), "easy", () => 0);
+    assert.deepEqual(F.find((f) => f.kind === "skill")!.tg, [[1, 2]], "the support has the most HP");
+    assert.deepEqual(F.find((f) => f.kind === "atk")!.tg, [[1, 1]], "the area attacker has the least ATK");
+  });
+
   test("a brutal rival beats the starter team", () => {
     const g = newPlayer(freshGame);
     const mine = g.team.map((u) => g.cards.find((c) => c.u === u)!);

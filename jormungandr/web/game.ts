@@ -327,7 +327,7 @@ function vAlbum() {
   const got = ALBUM.filter((d) => S.seen[d.id]).length;
   const evo = ALBUM.reduce((n, d) => n + (S.seen[d.id] ? S.seen[d.id]![1] + S.seen[d.id]![2] : 0), 0);
   return `<div class="hh"><div><h1>Album</h1><p class="muted">Every card you have ever owned, even ones you fed or merged away. Tap an evolved card to see its next evolution.${me.admin ? " As an admin you see every card, and can give each its pictures from the zoom." : ""}</p></div>
- <div class="stats4" style="min-width:min(100%,320px)"><div><b>${got}/${ALBUM.length}</b><small>cards discovered</small></div><div><b>${evo}</b><small>evolution pictures</small></div></div></div>
+ <div class="stats4" style="min-width:min(100%,320px)"><div><b>${got}/${ALBUM.length}</b><small>cards discovered</small></div><div><b>${evo}</b><small>evolutions discovered</small></div></div></div>
  <div class="alb">${ALBUM.map((d, i) => {
    const sn = S.seen[d.id] ?? (me.admin ? [1, 1, 1] : undefined);
    const no = "No. " + String(i + 1).padStart(2, "0");
