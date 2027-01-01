@@ -1,33 +1,11 @@
-// What a form's dollars need: "type the dollars instead" and the day's rates. Apart from Dollars.tsx
-// so that file only exports a component.
+// What a form's value needs: "type what it was worth instead" and the day's rates. Apart from Value.tsx
+// so that file only exports components.
 import { useEffect, useState } from "react";
-import { unitOf } from "../../shared/currencies.ts";
-import type { Currency, IsoDate, Rate, RatedCurrency } from "../../shared/protocol.ts";
+import { convert as convertWith, isCoin } from "../../shared/currencies.ts";
+import type { Currency, Fiat, IsoDate, Rate, RatedCurrency } from "../../shared/protocol.ts";
 import { api } from "../api.ts";
 import { parseAmount } from "../format.ts";
-
-/** Whether the user is typing the dollars themselves, and what they typed. */
-export function useTypedDollars() {
-  const [typing, setTyping] = useState(false);
-  const [text, setText] = useState("");
-  return { typing, setTyping, text, setText };
-}
-export type TypedDollars = ReturnType<typeof useTypedDollars>;
-
-/**
- * The dollars to send with a save, with the sign of `amount`. undefined means "work them out from the
- * rate"; null means what was typed can't be read.
- */
-export function typedUsd(
-  typed: TypedDollars,
-  currency: Currency | undefined,
-  amount: number,
-): number | undefined | null {
-  if (currency === undefined || currency === "USD" || !typed.typing) return undefined;
-  const usd = parseAmount(typed.text);
-  if (usd === null) return null;
-  return amount < 0 ? -Math.abs(usd) : Math.abs(usd);
-}
+import { useSettings } from "../settings.ts";
 
 export type DayRates = Record<RatedCurrency, Rate | null>;
 
@@ -56,20 +34,34 @@ export function useRates(date: IsoDate, enabled: boolean): { loading: boolean; r
 
 /**
  * An amount in another currency at the day's rates, for suggesting what to type; null if a rate is
- * missing. It goes through dollars without rounding on the way, so a few satoshis don't come out as zero.
+ * missing.
  */
-export function convert(amount: number, from: Currency, to: Currency, rates: DayRates | null): number | null {
-  if (from === to) return amount;
-  const rateOf = (currency: RatedCurrency) => rates?.[currency]?.value;
+export const convert = (amount: number, from: Currency, to: Currency, rates: DayRates | null): number | null =>
+  convertWith(amount, from, to, (currency) => rates?.[currency]?.value);
 
-  let cents = amount;
-  if (from !== "USD") {
-    const rate = rateOf(from);
-    if (rate === undefined) return null;
-    cents = from === "BRL" ? amount / rate : (amount / unitOf(from)) * rate * 100;
-  }
-  if (to === "USD") return Math.round(cents);
-  const rate = rateOf(to);
-  if (rate === undefined) return null;
-  return Math.round(to === "BRL" ? cents * rate : (cents / 100 / rate) * unitOf(to));
+/**
+ * Whether the user is typing what an amount was worth, and what they typed. It's typed in the main
+ * currency if it can be turned into the dollars the books keep, and in dollars otherwise.
+ */
+export function useTypedValue(currency: Currency | undefined, date: IsoDate) {
+  const { currency: main } = useSettings();
+  const [typing, setTyping] = useState(false);
+  const [text, setText] = useState("");
+  const coin = isCoin(currency);
+  const { loading, rates } = useRates(date, coin);
+  const unit: Fiat = coin && main === "BRL" && rates?.BRL ? "BRL" : "USD";
+  return { typing, setTyping, text, setText, unit, rates, loading: coin && loading };
+}
+export type TypedValue = ReturnType<typeof useTypedValue>;
+
+/**
+ * The dollars to send with a save, with the sign of `amount`. undefined means "work them out from the
+ * rate"; null means what was typed can't be read.
+ */
+export function typedUsd(typed: TypedValue, currency: Currency | undefined, amount: number): number | undefined | null {
+  if (currency === undefined || currency === "USD" || !typed.typing) return undefined;
+  const value = typed.loading ? null : parseAmount(typed.text, typed.unit);
+  const usd = value === null ? null : convert(Math.abs(value), typed.unit, "USD", typed.rates);
+  if (usd === null) return null;
+  return amount < 0 ? -usd : usd;
 }

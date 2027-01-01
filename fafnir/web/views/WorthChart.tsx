@@ -1,19 +1,19 @@
 import { useEffect, useRef, useState } from "react";
-import { WORTH_PARTS, type WorthPoint } from "../../shared/protocol.ts";
-import { PART_NAMES, money, showMonth } from "../format.ts";
+import { WORTH_PARTS, type Currency, type WorthPoint } from "../../shared/protocol.ts";
+import { PART_NAMES, money, showMonth, symbolOf } from "../format.ts";
+import { useSettings } from "../settings.ts";
 
 const HEIGHT = 260;
 const MARGIN = { top: 14, right: 16, bottom: 28, left: 58 };
 const GAP = 2;
 
-/** Whole dollars, compact from a thousand up, for the axis. */
-function axisMoney(cents: number): string {
-  const dollars = cents / 100;
-  const size = Math.abs(dollars);
-  const sign = dollars < 0 ? "−" : "";
-  if (size >= 1_000_000) return `${sign}$${+(size / 1_000_000).toFixed(1)}M`;
-  if (size >= 1_000) return `${sign}$${+(size / 1_000).toFixed(1)}K`;
-  return `${sign}$${Math.round(size)}`;
+/** Whole dollars or reais, compact from a thousand up, for the axis. */
+function axisMoney(cents: number, currency: Currency): string {
+  const size = Math.abs(cents) / 100;
+  const symbol = `${cents < 0 ? "−" : ""}${symbolOf(currency)}`;
+  if (size >= 1_000_000) return `${symbol}${+(size / 1_000_000).toFixed(1)}M`;
+  if (size >= 1_000) return `${symbol}${+(size / 1_000).toFixed(1)}K`;
+  return `${symbol}${Math.round(size)}`;
 }
 
 /** Four or five round steps covering the range, always including zero. */
@@ -45,6 +45,7 @@ function bar(x: number, y0: number, y1: number, width: number, roundEnd: boolean
  * total as a line over them. Pointing at, or focusing, a month shows its figures.
  */
 export function WorthChart({ points }: { points: WorthPoint[] }) {
+  const { currency } = useSettings();
   const wrap = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(640);
   const [active, setActive] = useState<number | null>(null);
@@ -116,7 +117,7 @@ export function WorthChart({ points }: { points: WorthPoint[] }) {
               y2={y(v)}
             />
             <text className="tick" x={MARGIN.left - 8} y={y(v)} dy="0.32em" textAnchor="end">
-              {axisMoney(v)}
+              {axisMoney(v, currency)}
             </text>
           </g>
         ))}
@@ -178,7 +179,7 @@ export function WorthChart({ points }: { points: WorthPoint[] }) {
             width={band}
             height={plotHeight}
             tabIndex={0}
-            aria-label={`${showMonth(p.month)}: ${p.total === null ? "no rate yet" : money(p.total)}`}
+            aria-label={`${showMonth(p.month)}: ${p.total === null ? "no rate yet" : money(p.total, currency)}`}
             onPointerEnter={() => setActive(i)}
             onFocus={() => setActive(i)}
             onBlur={() => setActive(null)}
@@ -193,14 +194,14 @@ export function WorthChart({ points }: { points: WorthPoint[] }) {
             left: Math.min(Math.max(centre(active) - 100, 0), width - 200),
           }}
         >
-          <p className="tip-value">{shown.total === null ? "No rate yet" : money(shown.total)}</p>
+          <p className="tip-value">{shown.total === null ? "No rate yet" : money(shown.total, currency)}</p>
           <p className="tip-label">{showMonth(shown.month)}</p>
           {shown.parts && (
             <ul>
               {WORTH_PARTS.filter((k) => shown.parts![k] !== 0).map((k) => (
                 <li key={k}>
                   <span className={`key-line part-${k}`} aria-hidden />
-                  <strong>{money(shown.parts![k])}</strong> {PART_NAMES[k]}
+                  <strong>{money(shown.parts![k], currency)}</strong> {PART_NAMES[k]}
                 </li>
               ))}
             </ul>

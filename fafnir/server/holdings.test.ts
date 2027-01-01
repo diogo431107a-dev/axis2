@@ -3,7 +3,7 @@ import { coinCosts, type CoinChange } from "./holdings.ts";
 
 const BTC = 100_000_000;
 
-const change = (kind: string, amount: number, usd: number): CoinChange => ({ coin: "BTC", kind, amount, usd });
+const change = (kind: string, amount: number, value: number): CoinChange => ({ coin: "BTC", kind, amount, value });
 const btc = (...changes: CoinChange[]) => coinCosts(changes).get("BTC")!;
 
 describe("what a coin cost", () => {
@@ -85,8 +85,8 @@ describe("what a coin cost", () => {
 
   it("keeps coins apart", () => {
     const costs = coinCosts([
-      { coin: "BTC", kind: "exchanged", amount: BTC, usd: 5_000_000 },
-      { coin: "ICP", kind: "received", amount: BTC, usd: 1_000 },
+      { coin: "BTC", kind: "exchanged", amount: BTC, value: 5_000_000 },
+      { coin: "ICP", kind: "received", amount: BTC, value: 1_000 },
     ]);
     expect(costs.get("BTC")!.cost).toBe(5_000_000);
     expect(costs.get("ICP")!.cost).toBe(1_000);

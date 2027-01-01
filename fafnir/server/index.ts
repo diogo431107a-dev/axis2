@@ -92,6 +92,10 @@ app.get("/api/rates", async (req, res) => {
   res.json(rates.lookupAll(date));
 });
 
+app.put("/api/settings", (req, res) => {
+  res.json(ledger.changeSettings(owner(req), req.body));
+});
+
 app.get("/api/holdings", async (req, res) => {
   await rates.ensure(today());
   res.json(ledger.holdings(owner(req)));

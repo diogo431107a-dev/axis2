@@ -4,22 +4,30 @@ import { WORTH_PARTS, type Book, type Currency, type WorthHistory, type WorthPar
 import { CURRENCIES, CURRENCY_INFO } from "../../shared/currencies.ts";
 import { api, describeError } from "../api.ts";
 import { PART_NAMES, money, showMonth } from "../format.ts";
+import { useSettings } from "../settings.ts";
 import { WorthChart } from "./WorthChart.tsx";
 
 /** Which part of what the user is worth an account's balance belongs to; the server's rule, kept in step. */
-function partOf(kind: string, usd: number): WorthPart {
-  if (usd < 0) return "debts";
+function partOf(kind: string, value: number): WorthPart {
+  if (value < 0) return "debts";
   if (kind === "crypto") return "crypto";
   if (kind === "asset") return "owned";
   if (kind === "lent") return "lent";
   return "money";
 }
 
-function ShareBars({ rows, of }: { rows: { key: string; label: string; usd: number; swatch?: string }[]; of: number }) {
+function ShareBars({
+  rows,
+  of,
+}: {
+  rows: { key: string; label: string; value: number; swatch?: string }[];
+  of: number;
+}) {
+  const { currency } = useSettings();
   return (
     <ul className="bars shares">
       {rows.map((r) => {
-        const share = of > 0 ? (r.usd / of) * 100 : 0;
+        const share = of > 0 ? (r.value / of) * 100 : 0;
         return (
           <li key={r.key}>
             <span>
@@ -30,7 +38,7 @@ function ShareBars({ rows, of }: { rows: { key: string; label: string; usd: numb
               <span style={{ width: `${Math.max(1, share)}%` }} />
             </span>
             <span className="amount">
-              {money(r.usd)} <small className="muted">{share.toFixed(share < 10 ? 1 : 0)}%</small>
+              {money(r.value, currency)} <small className="muted">{share.toFixed(share < 10 ? 1 : 0)}%</small>
             </span>
           </li>
         );
@@ -41,6 +49,7 @@ function ShareBars({ rows, of }: { rows: { key: string; label: string; usd: numb
 
 /** What the user is worth over time, and where it sits today. */
 export function Worth({ book, version }: { book: Book; version: number }) {
+  const { currency } = book.settings;
   const [history, setHistory] = useState<WorthHistory | null>(null);
   const [error, setError] = useState("");
 
@@ -62,9 +71,9 @@ export function Worth({ book, version }: { book: Book; version: number }) {
   const parts: Record<WorthPart, number> = { money: 0, crypto: 0, owned: 0, lent: 0, debts: 0 };
   const byCurrency = new Map<Currency, number>();
   for (const a of book.accounts) {
-    if (a.usdNow === null || a.usdNow === 0) continue;
-    parts[partOf(a.kind, a.usdNow)] += a.usdNow;
-    if (a.usdNow > 0) byCurrency.set(a.currency, (byCurrency.get(a.currency) ?? 0) + a.usdNow);
+    if (a.valueNow === null || a.valueNow === 0) continue;
+    parts[partOf(a.kind, a.valueNow)] += a.valueNow;
+    if (a.valueNow > 0) byCurrency.set(a.currency, (byCurrency.get(a.currency) ?? 0) + a.valueNow);
   }
   const have = book.have;
 
@@ -79,11 +88,11 @@ export function Worth({ book, version }: { book: Book; version: number }) {
     <>
       <section className="worth">
         <p className="label">What I'm worth</p>
-        <p className="worth-number">{money(have - book.owe)}</p>
+        <p className="worth-number">{money(have - book.owe, currency)}</p>
         {latest && yearAgo && yearAgo !== latest && (
           <p className="muted">
-            {latest.total! >= yearAgo.total! ? "Up" : "Down"} {money(Math.abs(latest.total! - yearAgo.total!))} since
-            the end of {showMonth(yearAgo.month)}.
+            {latest.total! >= yearAgo.total! ? "Up" : "Down"}{" "}
+            {money(Math.abs(latest.total! - yearAgo.total!), currency)} since the end of {showMonth(yearAgo.month)}.
           </p>
         )}
         {book.missingRate && (
@@ -128,10 +137,10 @@ export function Worth({ book, version }: { book: Book; version: number }) {
                     <tr key={p.month}>
                       <th scope="row">{showMonth(p.month)}</th>
                       {WORTH_PARTS.map((k) => (
-                        <td key={k}>{p.parts ? money(p.parts[k]) : "—"}</td>
+                        <td key={k}>{p.parts ? money(p.parts[k], currency) : "—"}</td>
                       ))}
                       <td>
-                        <strong>{p.total === null ? "—" : money(p.total)}</strong>
+                        <strong>{p.total === null ? "—" : money(p.total, currency)}</strong>
                       </td>
                     </tr>
                   ))}
@@ -156,7 +165,7 @@ export function Worth({ book, version }: { book: Book; version: number }) {
               rows={WORTH_PARTS.filter((k) => k !== "debts" && parts[k] > 0).map((k) => ({
                 key: k,
                 label: PART_NAMES[k],
-                usd: parts[k],
+                value: parts[k],
                 swatch: `part-${k}`,
               }))}
             />
@@ -164,8 +173,8 @@ export function Worth({ book, version }: { book: Book; version: number }) {
             <ShareBars
               of={have}
               rows={CURRENCIES.filter((c) => (byCurrency.get(c) ?? 0) > 0)
-                .map((c) => ({ key: c, label: `${CURRENCY_INFO[c].name} (${c})`, usd: byCurrency.get(c)! }))
-                .sort((a, b) => b.usd - a.usd)}
+                .map((c) => ({ key: c, label: `${CURRENCY_INFO[c].name} (${c})`, value: byCurrency.get(c)! }))
+                .sort((a, b) => b.value - a.value)}
             />
             {parts.debts < 0 && (
               <p className="debts-line">
@@ -173,7 +182,7 @@ export function Worth({ book, version }: { book: Book; version: number }) {
                   <span className="key-box part-debts" aria-hidden />
                   Debts, set against that
                 </span>
-                <span className="amount">{money(parts.debts)}</span>
+                <span className="amount">{money(parts.debts, currency)}</span>
               </p>
             )}
           </>

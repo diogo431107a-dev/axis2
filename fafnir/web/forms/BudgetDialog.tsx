@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import type { BudgetChange, BudgetLine, BudgetPeriod } from "../../shared/protocol.ts";
 import { api, describeError } from "../api.ts";
 import { parseAmount, plainAmount, showMonth } from "../format.ts";
+import { useSettings } from "../settings.ts";
 import { Dialog } from "../ui/Dialog.tsx";
 import { AmountInput } from "./AmountInput.tsx";
 
@@ -19,9 +20,10 @@ export function BudgetDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const settings = useSettings();
   const { budget } = line;
   const [period, setPeriod] = useState<BudgetPeriod>(budget?.period ?? "month");
-  const [currency, setCurrency] = useState<"USD" | "BRL">(budget?.currency ?? "BRL");
+  const [currency, setCurrency] = useState<"USD" | "BRL">(budget?.currency ?? settings.currency);
   const [text, setText] = useState(budget ? plainAmount(budget.amount, budget.currency) : "");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -75,10 +77,6 @@ export function BudgetDialog({
             </select>
           </label>
         </div>
-        <p className="dollars muted">
-          Spending in another currency counts at its day's rate, so a budget in reais stays in reais whatever the dollar
-          does.
-        </p>
         {error && (
           <p className="form-error" role="alert">
             {error}

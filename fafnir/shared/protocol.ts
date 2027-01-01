@@ -1,7 +1,7 @@
 // The API's wire format, used by the server and the page.
-import type { Coin, Currency } from "./currencies.ts";
+import type { Coin, Currency, Fiat } from "./currencies.ts";
 
-export { CURRENCIES, type Currency } from "./currencies.ts";
+export { CURRENCIES, type Currency, type Fiat } from "./currencies.ts";
 
 /** A page names the user whose money it shows, so its changes can't land on someone else's. */
 export const USER_HEADER = "X-Fafnir-User";
@@ -45,6 +45,14 @@ export const hasOwnPage = (kind: unknown): boolean => isLoan(kind) || kind === "
 export const CATEGORY_KINDS = ["expense", "income"] as const;
 export type CategoryKind = (typeof CATEGORY_KINDS)[number];
 
+/** How a user wants their money shown. It changes nothing in the books. */
+export interface Settings {
+  /** The main currency: every total and report is in it. */
+  currency: Fiat;
+  /** The main coin: what the Crypto page adds up in, and what a new crypto account starts as. */
+  coin: Coin;
+}
+
 /** Dates are the user's calendar day, YYYY-MM-DD. */
 export type IsoDate = string;
 
@@ -68,8 +76,8 @@ export interface MoneyAccount extends Account {
   currency: Currency;
   /** In the smallest unit of its own currency. */
   balance: number;
-  /** What the balance is worth in US cents at the latest rate or price; null while none is known. */
-  usdNow: number | null;
+  /** What the balance is worth in the main currency at the latest rate or price; null while none is known. */
+  valueNow: number | null;
 }
 
 /** The currencies with a rate: all but the US dollar, which everything is measured in. */
@@ -251,21 +259,23 @@ export interface BalanceCheckResult {
 
 export interface CategoryTotal {
   category: string;
-  /** In US cents. */
-  usd: number;
+  /** In the main currency. */
+  total: number;
 }
 
-/** One month's money, in US cents at the rates of the days it happened. */
+/** One month's money, in the main currency at the rates of the days it happened. */
 export interface MonthSummary {
   month: string;
   moneyIn: number;
   moneyOut: number;
   spending: CategoryTotal[];
+  /** Some of it couldn't be put into the main currency for want of a rate, so it's left out. */
+  missingRate: boolean;
   /** Why what the user is worth changed; null if a rate it needs isn't known. */
   change: WorthChange | null;
 }
 
-/** end = start + moneyIn - moneyOut + added + revalued + rates, all in US cents. */
+/** end = start + moneyIn - moneyOut + added + revalued + rates, all in the main currency. */
 export interface WorthChange {
   /** What the user was worth as the month began, at that day's rate. */
   start: number;
@@ -275,16 +285,17 @@ export interface WorthChange {
   added: number;
   /** New values typed for things the user owns. */
   revalued: number;
-  /** What's left: reais and coins worth more or fewer dollars, and what exchanging cost. */
+  /** What's left: coins and the other currency worth more or less than before, and what exchanging cost. */
   rates: number;
 }
 
 export interface Book {
+  settings: Settings;
   accounts: MoneyAccount[];
   categories: Account[];
   /** The latest rate and prices known; null where none has ever been fetched. */
   rates: Record<RatedCurrency, Rate | null>;
-  /** All in US cents at the latest rates. */
+  /** In the main currency at the latest rates. */
   have: number;
   owe: number;
   /** Whether a balance is left out of those because no rate is known. */
@@ -292,7 +303,7 @@ export interface Book {
   month: MonthSummary;
 }
 
-/** One coin, across all of a user's accounts. All dollars are in US cents. */
+/** One coin, across all of a user's accounts. Its value, cost and gain are in the main currency. */
 export interface Holding {
   coin: Coin;
   /** In the coin's smallest unit. */
@@ -307,12 +318,16 @@ export interface Holding {
   realized: number;
   /** More has gone out than was ever recorded coming in, so its cost is too low. */
   short: boolean;
+  /** Some of its cost couldn't be put into the main currency for want of a rate, so it's left out. */
+  missingRate: boolean;
   /** Where it sits. */
   accounts: { id: string; name: string; balance: number }[];
 }
 
 export interface Holdings {
   holdings: Holding[];
+  /** Every coin together, in the main coin's smallest unit; null while a price it needs isn't known. */
+  total: number | null;
 }
 
 /** One loan, read from its entries. Amounts are in its own currency, in the smallest unit. */
@@ -328,8 +343,8 @@ export interface LoanSummary {
   left: number;
   /** What has been paid beyond the whole loan. */
   overpaid: number;
-  /** What `left` is worth in US cents at the latest rate; null while none is known. */
-  usdLeft: number | null;
+  /** What `left` is worth in the main currency at the latest rate; null while none is known. */
+  valueLeft: number | null;
   /** What was borrowed or lent, including what was already owed when it was added. */
   taken: number;
   /** What has come off it, without the interest. */
@@ -355,8 +370,8 @@ export interface AssetSummary {
   entries: number;
   /** What it's worth, as last typed. */
   value: number;
-  /** `value` in US cents at the latest rate; null while none is known. */
-  usdValue: number | null;
+  /** `value` in the main currency at the latest rate; null while none is known. */
+  valueNow: number | null;
   /** What was paid for it, through the user's accounts or a loan. Zero if it was added as already owned. */
   paid: number;
   /** Its value when it was added as already owned. Zero if it was bought. */
@@ -380,7 +395,7 @@ export interface Assets {
 export const WORTH_PARTS = ["money", "crypto", "owned", "lent", "debts"] as const;
 export type WorthPart = (typeof WORTH_PARTS)[number];
 
-/** What the user was worth at the end of a month (or today), at that day's rates, in US cents. */
+/** What the user was worth at the end of a month (or today), at that day's rates, in the main currency. */
 export interface WorthPoint {
   month: string;
   date: IsoDate;
@@ -416,13 +431,11 @@ export interface BudgetLine {
   category: string;
   budget: Budget | null;
   /**
-   * In the budget's currency (US cents without a budget). Against a yearly budget, the year so far: from
+   * In the budget's currency (the main one without a budget). Against a yearly budget, the year so far: from
    * January through the end of the month.
    */
   spent: number;
-  /** In US cents, at the rates of the days it was spent. */
-  spentUsd: number;
-  /** Some spending couldn't be put into reais for want of a rate, so `spent` leaves it out. */
+  /** Some spending couldn't be put into that currency for want of a rate, so `spent` leaves it out. */
   missingRate: boolean;
 }
 
@@ -442,17 +455,25 @@ export interface BudgetChange {
   amount: number | null;
 }
 
-/** Several months of spending and income side by side, oldest first, in US cents. */
+/** Several months of spending and income side by side, oldest first, in the main currency. */
 export interface SpendingMonths {
   months: string[];
-  /** Each spending category with anything in those months; `usd` lines up with `months`. */
-  categories: { category: string; usd: number[] }[];
+  /** Each spending category with anything in those months; `totals` lines up with `months`. */
+  categories: { category: string; totals: number[] }[];
   moneyIn: number[];
   moneyOut: number[];
+  /** Some of it couldn't be put into the main currency for want of a rate, so it's left out. */
+  missingRate: boolean;
+}
+
+/** An entry as the page lists it. */
+export interface ListedEntry extends Entry {
+  /** What it was worth in the main currency on the day, with the sign of `amount`; null without a rate. */
+  value: number | null;
 }
 
 export interface EntryPage {
-  entries: Entry[];
+  entries: ListedEntry[];
   /** How many entries match, on all pages. */
   total: number;
 }

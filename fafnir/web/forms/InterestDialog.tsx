@@ -5,8 +5,8 @@ import { localDate, parseAmount, plainAmount } from "../format.ts";
 import { Dialog } from "../ui/Dialog.tsx";
 import { AmountInput } from "./AmountInput.tsx";
 import { DeleteEntry } from "./DeleteEntry.tsx";
-import { Dollars } from "./Dollars.tsx";
-import { typedUsd, useTypedDollars } from "./typed.ts";
+import { Value } from "./Value.tsx";
+import { typedUsd, useTypedValue } from "./typed.ts";
 import { DateField } from "./DateField.tsx";
 
 /** Adds interest to a loan with no money moving, so its balance matches the statement, or changes it. */
@@ -27,12 +27,11 @@ export function InterestDialog({
   const [text, setText] = useState(entry ? plainAmount(entry.amount, currency) : "");
   const [date, setDate] = useState(entry?.date ?? localDate());
   const [memo, setMemo] = useState(entry?.memo ?? "");
-  const typed = useTypedDollars();
+  const typed = useTypedValue(currency, date);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
   const amount = parseAmount(text, currency);
-  const unchanged = entry && amount === entry.amount && date === entry.date;
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -40,7 +39,7 @@ export function InterestDialog({
     if (amount === null || amount <= 0) return setError("Type the interest, like 45.00.");
     if (!date) return setError("Pick a date.");
     const usd = typedUsd(typed, currency, amount);
-    if (usd === null) return setError("Type the US dollar amount, like 18.45.");
+    if (usd === null) return setError("Type what it was worth, like 18.45.");
     const details = {
       kind: "interest" as const,
       date,
@@ -90,13 +89,7 @@ export function InterestDialog({
           <span>How much interest?</span>
           <AmountInput currency={currency} value={text} onChange={setText} />
         </label>
-        <Dollars
-          currency={currency}
-          amount={amount}
-          date={date}
-          typed={typed}
-          saved={unchanged ? entry.usd : undefined}
-        />
+        <Value currency={currency} amount={amount} typed={typed} />
         <div className="two">
           <label className="field">
             <span>Date</span>

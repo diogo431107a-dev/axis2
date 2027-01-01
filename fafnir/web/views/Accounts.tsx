@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { ChevronDown, ChevronRight, Plus } from "lucide-react";
 import { hasOwnPage, type Book, type MoneyAccount } from "../../shared/protocol.ts";
-import { KIND_NAMES, holdsDebt, money } from "../format.ts";
-import { BalanceText } from "./Home.tsx";
+import { KIND_NAMES } from "../format.ts";
+import { BalanceText, CoinValue } from "./Home.tsx";
 
 function AccountCard({
   account,
@@ -26,9 +26,7 @@ function AccountCard({
         </div>
         <div className="row-end">
           <BalanceText account={account} />
-          {account.currency !== "USD" && account.usdNow !== null && (
-            <small className="muted">≈ {money(holdsDebt(account) ? Math.abs(account.usdNow) : account.usdNow)}</small>
-          )}
+          <CoinValue account={account} />
         </div>
       </div>
       <div className="account-card-actions">

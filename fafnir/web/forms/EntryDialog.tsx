@@ -1,12 +1,12 @@
 import { useState, type FormEvent } from "react";
-import { isCoin, unitOf } from "../../shared/currencies.ts";
+import { isCoin } from "../../shared/currencies.ts";
 import {
   ENTRY_KINDS,
   hasOwnPage,
   type Account,
   type Book,
   type Currency,
-  type Entry,
+  type ListedEntry,
   type EntryChange,
   type EntryKind,
   type MoneyAccount,
@@ -18,8 +18,8 @@ import { localDate, money, parseAmount, plainAmount, showDate } from "../format.
 import { Dialog } from "../ui/Dialog.tsx";
 import { AmountInput } from "./AmountInput.tsx";
 import { DeleteEntry } from "./DeleteEntry.tsx";
-import { Dollars, ReadAs } from "./Dollars.tsx";
-import { convert, typedUsd, useRates, useTypedDollars, type DayRates } from "./typed.ts";
+import { ReadAs, Value } from "./Value.tsx";
+import { convert, typedUsd, useRates, useTypedValue, type DayRates } from "./typed.ts";
 import { DateField } from "./DateField.tsx";
 
 const KIND_LABELS: Record<EntryKind, string> = {
@@ -58,11 +58,11 @@ function AccountOptions({ accounts }: { accounts: MoneyAccount[] }) {
   ));
 }
 
-/** Which of two currencies a rate is the price of: the one worth more. */
-const PRICIER: Currency[] = ["BTC", "ICP", "USDC", "USD", "BRL"];
+/** How far from the day's rate two amounts can be before it's worth asking. */
+const FAR_OFF = 0.1;
 
-/** The rate that two amounts come to, next to the day's, so a bad exchange shows. */
-function RateNote({
+/** Asks, if two amounts are far from what the day's rate would make of them: one may be mistyped. */
+function FarOffNote({
   first,
   second,
   rates,
@@ -72,25 +72,12 @@ function RateNote({
   rates: DayRates | null;
 }) {
   if (!first.currency || !second.currency || !first.amount || !second.amount) return null;
-  if (first.amount <= 0 || second.amount <= 0 || first.currency === second.currency) return null;
-  const firstIsBase = PRICIER.indexOf(first.currency) < PRICIER.indexOf(second.currency);
-  const [base, quote] = firstIsBase ? [first, second] : [second, first];
-  const baseCurrency = base.currency!;
-  const quoteCurrency = quote.currency!;
-  const unit = unitOf(baseCurrency);
-  const brlPerDollar = baseCurrency === "USD" && quoteCurrency === "BRL";
-  // Reais per dollar reads to four places, like the rate it is compared with.
-  const show = (perBase: number) =>
-    brlPerDollar ? `R$ ${(perBase / 100).toFixed(4)}` : money(Math.round(perBase), quoteCurrency);
-  const reference = brlPerDollar
-    ? rates?.BRL
-      ? rates.BRL.value * 100
-      : null
-    : convert(unit, baseCurrency, quoteCurrency, rates);
+  const expected = convert(first.amount, first.currency, second.currency, rates);
+  if (!expected || Math.abs(second.amount / expected - 1) <= FAR_OFF) return null;
   return (
-    <p className="dollars muted">
-      That comes to {show((quote.amount! / base.amount!) * unit)} per {brlPerDollar ? "dollar" : baseCurrency}
-      {reference !== null && `. The day's reference is ${show(reference)}`}.
+    <p className="notice" role="status">
+      {money(first.amount, first.currency)} was worth about {money(expected, second.currency)} that day. Are both
+      amounts right?
     </p>
   );
 }
@@ -115,7 +102,7 @@ export function EntryDialog({
   onSaved,
 }: {
   book: Book;
-  entry?: Entry;
+  entry?: ListedEntry;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -150,13 +137,15 @@ export function EntryDialog({
   const [arrivedTyped, setArrivedTyped] = useState(Boolean(entry?.arrived));
   const [date, setDate] = useState(entry?.date ?? localDate());
   const [memo, setMemo] = useState(entry?.memo ?? "");
-  const typed = useTypedDollars();
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
   const from = book.accounts.find((a) => a.id === account);
   const to = book.accounts.find((a) => a.id === other);
   const exchanging = kind === "exchanged";
+  // What an exchange was worth is only asked for when nothing that says it has a known price.
+  const valued = exchanging && from?.currency === "USD" ? to?.currency : from?.currency;
+  const typed = useTypedValue(valued, date);
   const takesCategory = everyday && (kind === "spent" || kind === "received");
   const takesFee = everyday && (kind === "moved" || kind === "exchanged");
   // A price in the other currency is for reais and dollars. Paying with a coin is an exchange.
@@ -197,6 +186,7 @@ export function EntryDialog({
     setKind(next);
     setOther("");
     setForeign(false);
+    typed.setTyping(false);
     setError("");
   };
 
@@ -214,13 +204,8 @@ export function EntryDialog({
     }
     if (exchanging && (arrived === null || arrived <= 0)) return setError("Type how much arrived, like 180.00.");
     if (creatingCategory && !newCategory.trim()) return setError("Give the new category a name.");
-    // An exchange only asks for the dollars when the price of what values it isn't known.
-    const usd = inForeign
-      ? undefined
-      : exchanging
-        ? typedUsd(typed, from?.currency === "USD" ? to?.currency : from?.currency, 1)
-        : typedUsd(typed, from?.currency, amount);
-    if (usd === null) return setError("Type the US dollar amount, like 18.45.");
+    const usd = inForeign ? undefined : typedUsd(typed, valued, amount);
+    if (usd === null) return setError("Type what it was worth, like 18.45.");
 
     setSaving(true);
     try {
@@ -347,38 +332,30 @@ export function EntryDialog({
           <ReadAs text={amountShown} currency={from?.currency} />
           {inForeign && !amountTyped && (
             <small>
-              Worked out from the day's rate. Your {kind === "spent" ? "statement" : "bank"} may show a different
-              amount: type it here if so.
+              An estimate. Your {kind === "spent" ? "statement" : "bank"} may show a different amount: type it here if
+              so.
             </small>
           )}
         </label>
 
         {inForeign
           ? amountTyped && (
-              <RateNote
+              <FarOffNote
                 first={{ currency: foreignCurrency, amount: paid }}
                 second={{ currency: from?.currency, amount }}
                 rates={rates}
               />
             )
           : !exchanging && (
-              <Dollars
+              <Value
                 currency={from?.currency}
                 amount={amount}
-                date={date}
                 typed={typed}
-                saved={unchanged ? entry.usd : undefined}
+                saved={unchanged ? entry.value : undefined}
               />
             )}
 
-        {exchanging && typed.typing && (
-          <Dollars
-            currency={from?.currency === "USD" ? to?.currency : from?.currency}
-            amount={net}
-            date={date}
-            typed={typed}
-          />
-        )}
+        {exchanging && typed.typing && <Value currency={valued} amount={net} typed={typed} />}
 
         {canBeForeign && (
           <button
@@ -402,6 +379,7 @@ export function EntryDialog({
               value={account}
               onChange={(e) => {
                 setAccount(e.target.value);
+                typed.setTyping(false);
                 if (!takesCategory) setOther("");
               }}
             >
@@ -460,12 +438,10 @@ export function EntryDialog({
                 }}
               />
               <ReadAs text={arrivedShown} currency={to?.currency} />
-              {!arrivedTyped && (
-                <small>Worked out from the day's rate. Type what actually arrived if it differs.</small>
-              )}
+              {!arrivedTyped && <small>An estimate. Type what actually arrived if it differs.</small>}
             </label>
             {arrivedTyped && (
-              <RateNote
+              <FarOffNote
                 first={{ currency: from?.currency, amount: net }}
                 second={{ currency: to?.currency, amount: arrived }}
                 rates={rates}

@@ -118,7 +118,7 @@ describe("entries", () => {
     // The rate moves later: the entry stays, and the balance is valued at the new rate.
     rate = { ...RATE, value: 4 };
     expect(ledger.listEntries(ME, {}).entries[0]!.usd).toBe(2_000);
-    expect(account(bank).usdNow).toBe(-2_500);
+    expect(account(bank).valueNow).toBe(-2_500);
     expectEverythingBalances();
   });
 
@@ -320,8 +320,8 @@ describe("balances and totals", () => {
     expect(month.moneyIn).toBe(10_000);
     expect(month.moneyOut).toBe(3_000);
     expect(month.spending).toEqual([
-      { category: category("Fun"), usd: 2_000 },
-      { category: category("Food"), usd: 1_000 },
+      { category: category("Fun"), total: 2_000 },
+      { category: category("Food"), total: 1_000 },
     ]);
   });
 });
@@ -708,7 +708,7 @@ describe("coins", () => {
     expect(entry.rate).toMatchObject({ currency: "ICP", value: 10 });
     prices.ICP = 20;
     expect(ledger.listEntries(ME, {}).entries[0]!.usd).toBe(2_000);
-    expect(account(wallet).usdNow).toBe(4_000);
+    expect(account(wallet).valueNow).toBe(4_000);
     expectEverythingBalances();
   });
 
@@ -746,7 +746,7 @@ describe("coins", () => {
       usd: 1_000_000,
     });
     expect(ledger.listEntries(ME, {}).entries[0]!.usd).toBe(1_000_000);
-    expect(account(wallet).usdNow).toBe(5_000_000);
+    expect(account(wallet).valueNow).toBe(5_000_000);
     const gift = addAccount("Gifted ICP", "ICP");
     const free = ledger.addEntry(ME, {
       id: id(),
@@ -906,7 +906,7 @@ describe("fees", () => {
     expect(entry.arrived).toEqual({ currency: "BTC", amount: BTC / 1_000 });
     const { month } = ledger.load(ME, "2026-10");
     expect(month.moneyOut).toBe(100);
-    expect(month.spending).toEqual([{ category: category("Fees"), usd: 100 }]);
+    expect(month.spending).toEqual([{ category: category("Fees"), total: 100 }]);
     const arrivedUsd = db.prepare("SELECT usd FROM postings WHERE tx_id = ? AND seq = 3").get(entry.id) as {
       usd: number;
     };
@@ -1278,7 +1278,7 @@ describe("loan payments", () => {
     const { month } = ledger.load(ME, "2026-10");
     expect(month.moneyOut).toBe(5_600);
     expect(month.moneyIn).toBe(0);
-    expect(month.spending).toEqual([{ category: category("Interest paid"), usd: 5_600 }]);
+    expect(month.spending).toEqual([{ category: category("Interest paid"), total: 5_600 }]);
   });
 
   it("brings in a payment on what you lent, with the interest as income", () => {
@@ -1318,7 +1318,7 @@ describe("loan payments", () => {
     const entry = ledger.addEntry(ME, { id: id(), kind: "interest", date: DAY, account: caixa, amount: 5_000 });
     expect(account(caixa).balance).toBe(-505_000);
     expect(entry).toMatchObject({ kind: "interest", account: caixa, amount: 5_000, usd: 1_000 });
-    expect(ledger.load(ME, "2026-10").month.spending).toEqual([{ category: category("Interest paid"), usd: 1_000 }]);
+    expect(ledger.load(ME, "2026-10").month.spending).toEqual([{ category: category("Interest paid"), total: 1_000 }]);
     expectEverythingBalances();
   });
 
@@ -1416,7 +1416,7 @@ describe("the loans summary", () => {
       interest: 33_000,
       left: 455_000,
       overpaid: 0,
-      usdLeft: 91_000,
+      valueLeft: 91_000,
       lastPayment: "2026-10-06",
       lastTotal: 78_000,
       closed: false,
@@ -1435,7 +1435,7 @@ describe("the loans summary", () => {
       taken: 30_000,
       paidOff: 0,
       left: 30_000,
-      usdLeft: 30_000,
+      valueLeft: 30_000,
       lastPayment: null,
       lastTotal: null,
     });
@@ -1465,7 +1465,7 @@ describe("the loans summary", () => {
   it("says when no rate is known for what's left", () => {
     const caixa = addAccount("Caixa", "BRL", "borrowed", -100_000);
     rate = null;
-    expect(summary(caixa).usdLeft).toBeNull();
+    expect(summary(caixa).valueLeft).toBeNull();
     expect(summary(caixa).left).toBe(100_000);
   });
 
@@ -1634,7 +1634,7 @@ describe("things you own", () => {
       closed: true,
       updated: "2026-10-01",
     });
-    expect(summary(house)).toMatchObject({ value: 50_000_000, usdValue: 10_000_000, paid: 0, owned: 50_000_000 });
+    expect(summary(house)).toMatchObject({ value: 50_000_000, valueNow: 10_000_000, paid: 0, owned: 50_000_000 });
     expect(ledger.assets("freya").assets).toEqual([]);
   });
 
@@ -1744,13 +1744,13 @@ describe("spending over the months", () => {
       const summary = ledger.load(ME, month).month;
       expect(result.moneyIn[i]).toBe(summary.moneyIn);
       expect(result.moneyOut[i]).toBe(summary.moneyOut);
-      for (const { category: c, usd } of summary.spending) {
-        expect(result.categories.find((x) => x.category === c)!.usd[i]).toBe(usd);
+      for (const { category: c, total } of summary.spending) {
+        expect(result.categories.find((x) => x.category === c)!.totals[i]).toBe(total);
       }
     }
     // Food is the most over the three months, so it comes first.
     expect(result.categories.map((c) => c.category)).toEqual([category("Food"), category("Fun")]);
-    expect(result.categories[0]!.usd).toEqual([3_000, 0, 200]);
+    expect(result.categories[0]!.totals).toEqual([3_000, 0, 200]);
   });
 
   it("crosses a year, and refuses what isn't a month", () => {
@@ -1807,7 +1807,7 @@ describe("budgets", () => {
     // $20 at a rate of 5 is R$ 100, and 0.0002 BTC at $50,000 is $10, so R$ 50.
     spend(usd, 2_000);
     spend(btc, 20_000);
-    expect(line("2026-10", food)).toMatchObject({ spent: 25_000, spentUsd: 5_000, missingRate: false });
+    expect(line("2026-10", food)).toMatchObject({ spent: 25_000, missingRate: false });
   });
 
   it("uses the fixed dollars against a budget in dollars, and without one", () => {
@@ -1819,7 +1819,7 @@ describe("budgets", () => {
     ledger.addEntry(ME, { id: id(), kind: "spent", date: DAY, account: brl, other: fun, amount: 5_000 });
     // The rate moves afterwards: the dollars stay as they were saved.
     rate = { ...RATE, value: 4 };
-    expect(line("2026-10", food)).toMatchObject({ spent: 2_000, spentUsd: 2_000 });
+    expect(line("2026-10", food)).toMatchObject({ spent: 2_000 });
     expect(line("2026-10", fun)).toMatchObject({ budget: null, spent: 1_000 });
   });
 
@@ -1829,7 +1829,7 @@ describe("budgets", () => {
     ledger.setBudget(ME, food, { period: "month", month: "2026-10", currency: "BRL", amount: 150_000 });
     ledger.addEntry(ME, { id: id(), kind: "spent", date: DAY, account: usd, other: food, amount: 2_000 });
     rate = null;
-    expect(line("2026-10", food)).toMatchObject({ spent: 0, spentUsd: 2_000, missingRate: true });
+    expect(line("2026-10", food)).toMatchObject({ spent: 0, missingRate: true });
   });
 
   it("is only for spending categories, in dollars or reais, and within limits", () => {
@@ -1878,8 +1878,8 @@ describe("budgets", () => {
       spend(brl, "2026-10-05", 50_000);
       yearly(travel, "2026-10", 2_000_000);
       expect(line("2026-01", travel)).toMatchObject({ spent: 0 });
-      expect(line("2026-06", travel)).toMatchObject({ spent: 120_000, spentUsd: 24_000, missingRate: false });
-      expect(line("2026-10", travel)).toMatchObject({ spent: 170_000, spentUsd: 34_000 });
+      expect(line("2026-06", travel)).toMatchObject({ spent: 120_000, missingRate: false });
+      expect(line("2026-10", travel)).toMatchObject({ spent: 170_000 });
       // In dollars, the fixed dollars.
       yearly(travel, "2026-10", 1_000_000, "USD");
       expect(line("2026-10", travel)).toMatchObject({ spent: 34_000 });
@@ -2071,5 +2071,122 @@ describe("deleted users", () => {
     expect(db.prepare("SELECT COUNT(*) AS n FROM budgets").get()).toEqual({ n: 0 });
     expect(db.prepare("SELECT COUNT(*) AS n FROM rates").get()).toEqual({ n: 1 });
     expect(ledger.load("freya", "2026-10").categories.length).toBeGreaterThan(0);
+  });
+});
+
+describe("the main currency", () => {
+  const inReais = () => ledger.changeSettings(ME, { currency: "BRL" });
+  const spend = (from: string, amount: number, more: object = {}) =>
+    ledger.addEntry(ME, {
+      id: id(),
+      kind: "spent",
+      date: DAY,
+      account: from,
+      other: category("Food"),
+      amount,
+      ...more,
+    });
+
+  it("starts as dollars, with Bitcoin for crypto, and keeps what isn't changed", () => {
+    expect(ledger.load(ME, "2026-10").settings).toEqual({ currency: "USD", coin: "BTC" });
+    inReais();
+    expect(ledger.changeSettings(ME, { coin: "ICP" })).toEqual({ currency: "BRL", coin: "ICP" });
+    expect(ledger.load(ME, "2026-10").settings).toEqual({ currency: "BRL", coin: "ICP" });
+    expect(ledger.load("thor", "2026-10").settings).toEqual({ currency: "USD", coin: "BTC" });
+    expect(code(() => ledger.changeSettings(ME, { currency: "BTC" as "BRL" }))).toBe("invalid");
+    expect(code(() => ledger.changeSettings(ME, { coin: "USD" as "BTC" }))).toBe("invalid");
+  });
+
+  it("gives books from before it the defaults, and leaves them alone", () => {
+    const old = new DatabaseSync(":memory:");
+    migrate(old, 8);
+    old.exec("INSERT INTO books (owner, created_at) VALUES ('odin', '2026-10-01')");
+    migrate(old);
+    expect({ ...old.prepare("SELECT currency, coin FROM books").get() }).toEqual({ currency: "USD", coin: "BTC" });
+  });
+
+  it("never touches the books", () => {
+    const bank = addAccount("Itaú", "BRL", "bank", 100_000);
+    spend(bank, 3_333);
+    const postings = () => db.prepare("SELECT * FROM postings ORDER BY tx_id, seq").all();
+    const before = postings();
+    inReais();
+    ledger.load(ME, "2026-10");
+    expect(postings()).toEqual(before);
+  });
+
+  it("counts reais as they are, whatever the dollar does, so the rates explain none of the month", () => {
+    rateOn = (date) => ({ ...RATE, date, value: 5 + Number(date.slice(8)) / 100 });
+    const bank = addAccount("Itaú", "BRL", "bank", 100_000);
+    spend(bank, 3_333);
+    inReais();
+    const book = ledger.load(ME, "2026-10");
+    expect(book.have).toBe(96_667);
+    expect(book.month).toMatchObject({ moneyOut: 3_333, spending: [{ total: 3_333 }], missingRate: false });
+    expect(book.month.change).toMatchObject({ added: 100_000, end: 96_667, rates: 0 });
+    expect(ledger.spendingMonths(ME, "2026-10", 1).moneyOut).toEqual([3_333]);
+    expect(ledger.budgets(ME, "2026-10").lines.find((l) => l.category === category("Food"))!.spent).toBe(3_333);
+    expect(ledger.worthHistory(ME).points[0]!.parts!.money).toBe(96_667);
+    expectEverythingBalances();
+  });
+
+  it("puts dollars into reais at their day's rate, or at the price in reais if there was one", () => {
+    const dollars = addAccount("Wise", "USD", "bank", 100_000);
+    spend(dollars, 1_000);
+    inReais();
+    expect(ledger.load(ME, "2026-10").month.moneyOut).toBe(5_000);
+    // R$ 57.31 that the account was charged $10 for.
+    spend(dollars, 1_000, { paid: { currency: "BRL", amount: 5_731 } });
+    expect(ledger.load(ME, "2026-10").month.moneyOut).toBe(10_731);
+  });
+
+  it("gives a coin the reais really paid for it as its cost, to the cent", () => {
+    rate = { ...RATE, value: 5.4321 };
+    const bank = addAccount("Itaú", "BRL", "bank", 1_000_000);
+    const btc = addAccount("Sparrow", "BTC");
+    ledger.addEntry(ME, {
+      id: id(),
+      kind: "exchanged",
+      date: DAY,
+      account: bank,
+      other: btc,
+      amount: 50_500,
+      fee: 500,
+      arrived: 200_000,
+    });
+    inReais();
+    expect(ledger.holdings(ME).holdings[0]).toMatchObject({ cost: 50_000, missingRate: false });
+    expect(ledger.load(ME, "2026-10").month.moneyOut).toBe(500);
+  });
+
+  it("lists entries with what they were worth in it", () => {
+    addAccount("Sparrow", "BTC", "crypto", 1_000_000);
+    expect(ledger.listEntries(ME, {}).entries[0]!.value).toBe(50_000);
+    inReais();
+    expect(ledger.listEntries(ME, {}).entries[0]!.value).toBe(250_000);
+  });
+
+  it("says when a rate is missing rather than guess", () => {
+    const dollars = addAccount("Wise", "USD", "bank", 100_000);
+    addAccount("Sparrow", "BTC", "crypto", 1_000_000);
+    spend(dollars, 1_000);
+    inReais();
+    rate = null;
+    const book = ledger.load(ME, "2026-10");
+    expect(book).toMatchObject({ have: 0, missingRate: true });
+    expect(book.month).toMatchObject({ moneyOut: 0, missingRate: true, change: null });
+    expect(ledger.spendingMonths(ME, "2026-10", 1).missingRate).toBe(true);
+    expect(ledger.holdings(ME).holdings[0]).toMatchObject({ value: null, missingRate: true });
+    expect(ledger.listEntries(ME, {}).entries[0]!.value).toBeNull();
+  });
+
+  it("adds every coin up in the main coin", () => {
+    addAccount("Sparrow", "BTC", "crypto", 1_000_000);
+    addAccount("Staked ICP", "ICP", "crypto", 10_000_000_000); // 100 ICP at $10 is 0.02 BTC at $50,000
+    expect(ledger.holdings(ME).total).toBe(3_000_000);
+    ledger.changeSettings(ME, { coin: "ICP" });
+    expect(ledger.holdings(ME).total).toBe(15_000_000_000);
+    prices = { BTC: 50_000 };
+    expect(ledger.holdings(ME).total).toBeNull();
   });
 });

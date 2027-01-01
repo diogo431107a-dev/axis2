@@ -84,7 +84,7 @@ describe("showing money", () => {
   });
 
   it("keeps the sign outside the symbol", () => {
-    expect(money(123_456)).toBe("$1,234.56");
+    expect(money(123_456, "USD")).toBe("$1,234.56");
     expect(money(-5, "BRL")).toBe("−R$ 0.05");
   });
 });

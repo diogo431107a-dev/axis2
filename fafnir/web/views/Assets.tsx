@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { Car, ChevronDown, ChevronRight, CircleAlert, Plus } from "lucide-react";
 import type { AssetSummary, Assets as AssetsData } from "../../shared/protocol.ts";
 import { api, describeError } from "../api.ts";
-import { money, showDate } from "../format.ts";
+import { money, showDate, signedMoney } from "../format.ts";
+import { useSettings } from "../settings.ts";
 
 export interface AssetActions {
   onValue: (asset: AssetSummary) => void;
@@ -11,11 +12,8 @@ export interface AssetActions {
   onEdit: (asset: AssetSummary) => void;
 }
 
-const signedMoney = (amount: number, currency: AssetSummary["currency"]) =>
-  `${amount > 0 ? "+" : ""}${money(amount, currency)}`;
-
 function AssetCard({ asset, actions }: { asset: AssetSummary; actions: AssetActions }) {
-  const { currency, value, usdValue, paid, owned, changes, sold, updated, closed } = asset;
+  const { currency, value, paid, owned, changes, sold, updated, closed } = asset;
   return (
     <li className="account-card loan">
       <div className="account-card-top">
@@ -26,7 +24,6 @@ function AssetCard({ asset, actions }: { asset: AssetSummary; actions: AssetActi
         <div className="row-end">
           <span className="coin-value amount">{money(closed ? sold : value, currency)}</span>
           <small className="muted">{closed ? "sold for" : "worth now"}</small>
-          {!closed && currency !== "USD" && usdValue !== null && <small className="muted">≈ {money(usdValue)}</small>}
         </div>
       </div>
       <dl className="coin-figures">
@@ -72,6 +69,7 @@ export function Assets({
   onAdd: () => void;
   actions: AssetActions;
 }) {
+  const { currency } = useSettings();
   const [data, setData] = useState<AssetsData | null>(null);
   const [error, setError] = useState("");
   const [showSold, setShowSold] = useState(false);
@@ -120,7 +118,7 @@ export function Assets({
 
   const owned = data.assets.filter((a) => !a.closed);
   const sold = data.assets.filter((a) => a.closed);
-  const total = owned.reduce((sum, a) => sum + (a.usdValue ?? 0), 0);
+  const total = owned.reduce((sum, a) => sum + (a.valueNow ?? 0), 0);
 
   return (
     <>
@@ -132,7 +130,7 @@ export function Assets({
             <Plus aria-hidden /> Add something
           </button>
         </div>
-        {owned.some((a) => a.usdValue === null) && (
+        {owned.some((a) => a.valueNow === null) && (
           <p className="notice" role="status">
             <CircleAlert aria-hidden /> A rate isn't available yet, so some things aren't counted in the total.
           </p>
@@ -140,7 +138,7 @@ export function Assets({
         {owned.length > 0 && (
           <div className="loan-section">
             <h2>Worth now</h2>
-            <span className="amount">{money(total)}</span>
+            <span className="amount">{money(total, currency)}</span>
           </div>
         )}
         <ul className="account-cards">

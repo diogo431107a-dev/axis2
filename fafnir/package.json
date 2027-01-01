@@ -2,7 +2,7 @@
   "name": "fafnir",
   "version": "0.0.8",
   "private": true,
-  "description": "Fafnir Personal Finances — what you have, what you owe and where your money goes, in US dollars",
+  "description": "Fafnir Personal Finances — what you have, what you owe and where your money goes, in US dollars or reais",
   "type": "module",
   "engines": {
     "node": ">=24.11"
@@ -10,7 +10,7 @@
   "axis2": {
     "name": "Fafnir Personal Finances",
     "what": "Personal finances",
-    "about": "What you have, what you owe and where your money goes, with crypto, loans and budgets, added up in US dollars."
+    "about": "What you have, what you owe and where your money goes, with crypto, loans and budgets, added up in US dollars or reais."
   },
   "files": [
     "dist"

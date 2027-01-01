@@ -2,7 +2,7 @@
 // balances and totals back. Dollars are worked out once, when an entry is saved, and then stay.
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
-import { COINS, CURRENCY_INFO, fromUsdCents, isCoin, usdCents, type Coin } from "../shared/currencies.ts";
+import { COINS, CURRENCY_INFO, convert, isCoin, isFiat, usdCents, type Coin, type Fiat } from "../shared/currencies.ts";
 import {
   BUDGET_PERIODS,
   CATEGORY_KINDS,
@@ -46,6 +46,7 @@ import {
   type Sale,
   type Rate,
   type RatedCurrency,
+  type Settings,
   type SpendingMonths,
   type WorthChange,
   type WorthHistory,
@@ -110,6 +111,26 @@ interface TxRow {
   fee_amount: number | null;
   fee_usd: number | null;
 }
+
+/** A posting, with what it takes to say what it was worth in either currency. See `valuer`. */
+interface ValuedRow {
+  date: IsoDate;
+  currency: Currency;
+  amount: number;
+  usd: number;
+  /** Reais per dollar by the transaction's own amounts; null if it has nothing in reais. */
+  own_rate: number | null;
+}
+
+/** The columns of a ValuedRow, for a posting `p` of a transaction `t`. */
+const VALUED = `
+  t.date AS date, p.currency AS currency, p.amount AS amount, p.usd AS usd,
+  CASE WHEN t.paid_currency = 'BRL' AND p.usd <> 0 THEN t.paid_amount * 1.0 / ABS(p.usd) ELSE (
+    SELECT ABS(b.amount) * 1.0 / ABS(b.usd) FROM postings b
+    WHERE b.tx_id = p.tx_id AND b.currency = 'BRL' AND b.usd <> 0
+    ORDER BY ABS(ABS(b.usd) - ABS(p.usd)), b.seq LIMIT 1
+  ) END AS own_rate
+`;
 
 interface Posting {
   account: string;
@@ -201,6 +222,8 @@ export interface Importer {
 
 export interface Ledger {
   load(owner: string, month: string): Book;
+  /** Changes how the user's money is shown. Nothing in the books changes. */
+  changeSettings(owner: string, input: Partial<Settings>): Settings;
   /** Each coin the user has or had: how much, where, what it cost and what it's worth. */
   holdings(owner: string): Holdings;
   /** Each loan: what's left, what has come off it and what the interest has been. */
@@ -267,6 +290,30 @@ export function createLedger(db: DatabaseSync, lookupRate: (currency: Currency, 
         for (const name of STARTING_CATEGORIES[kind]) add.run(randomUUID(), owner, name, kind, at, at);
       }
     });
+  }
+
+  function settingsOf(owner: string): Settings {
+    return { ...(db.prepare("SELECT currency, coin FROM books WHERE owner = ?").get(owner) as unknown as Settings) };
+  }
+
+  /**
+   * What postings were worth on their day in a currency; null for want of a rate. Dollars are as they
+   * were saved. In reais, an amount that was in reais counts as it is, and anything traded for reais, or
+   * priced in them, at what the user really paid. Only the rest goes by the day's rate.
+   */
+  function valuer(currency: Fiat): (row: ValuedRow) => number | null {
+    if (currency === "USD") return (row) => row.usd;
+    const days = new Map<IsoDate, number | null>();
+    return (row) => {
+      if (row.currency === "BRL") return row.amount;
+      if (row.usd === 0) return 0;
+      let rate = row.own_rate;
+      if (rate === null) {
+        rate = days.get(row.date) ?? lookupRate("BRL", row.date)?.value ?? null;
+        days.set(row.date, rate);
+      }
+      return rate === null ? null : Math.round(row.usd * rate);
+    };
   }
 
   function accountRow(owner: string, id: unknown): AccountRow | undefined {
@@ -366,7 +413,7 @@ export function createLedger(db: DatabaseSync, lookupRate: (currency: Currency, 
     }
     const rate = lookupRate(currency, date);
     if (!rate) {
-      throw new StoreError(409, "No rate or price is known for that day. Type the US dollar amount.", "no-rate");
+      throw new StoreError(409, "No rate or price is known for that day. Type what it was worth.", "no-rate");
     }
     return { usd: usdCents(amount, currency, rate.value), rate };
   }
@@ -806,28 +853,30 @@ export function createLedger(db: DatabaseSync, lookupRate: (currency: Currency, 
   }
 
   /** Which part of what the user is worth a balance belongs to. Anything below zero is owed. */
-  function partOf(kind: MoneyKind, usd: number): WorthPart {
-    if (usd < 0 || kind === "card" || kind === "borrowed") return usd < 0 ? "debts" : "money";
+  function partOf(kind: MoneyKind, value: number): WorthPart {
+    if (value < 0 || kind === "card" || kind === "borrowed") return value < 0 ? "debts" : "money";
     if (kind === "crypto") return "crypto";
     if (kind === "asset") return "owned";
     if (kind === "lent") return "lent";
     return "money";
   }
 
-  /** What an amount is worth in US cents on a day; null if it needs a rate nobody knows. */
-  function valueOn(amount: number, currency: Currency, date: IsoDate): number | null {
-    if (currency === "USD") return amount;
-    const rate = lookupRate(currency, date);
-    return rate ? usdCents(amount, currency, rate.value) : null;
+  /** What an amount is worth in another currency on a day; null if it needs a rate nobody knows. */
+  function valueOn(amount: number, currency: Currency, date: IsoDate, into: Currency): number | null {
+    return convert(amount, currency, into, (c) => lookupRate(c, date)?.value);
   }
 
   /** What the user was worth at the end of a day, at that day's rate; null if the rate is needed and unknown. */
-  function worthOn(owner: string, date: IsoDate): number | null {
-    return worthByKind(owner, date)?.total ?? null;
+  function worthOn(owner: string, date: IsoDate, main: Fiat): number | null {
+    return worthByKind(owner, date, main)?.total ?? null;
   }
 
   /** What the user was worth at the end of a day, split into its parts; null if a rate is needed and unknown. */
-  function worthByKind(owner: string, date: IsoDate): { parts: Record<WorthPart, number>; total: number } | null {
+  function worthByKind(
+    owner: string,
+    date: IsoDate,
+    main: Fiat,
+  ): { parts: Record<WorthPart, number>; total: number } | null {
     const rows = db
       .prepare(
         `
@@ -844,55 +893,78 @@ export function createLedger(db: DatabaseSync, lookupRate: (currency: Currency, 
     let total = 0;
     for (const { kind, currency, balance } of rows) {
       if (balance === 0) continue;
-      const usd = valueOn(balance, currency, date);
-      if (usd === null) return null;
-      parts[partOf(kind, usd)] += usd;
-      total += usd;
+      const value = valueOn(balance, currency, date, main);
+      if (value === null) return null;
+      parts[partOf(kind, value)] += value;
+      total += value;
     }
     return { parts, total };
   }
 
-  function worthChange(owner: string, month: string, moneyIn: number, moneyOut: number): WorthChange | null {
+  function worthChange(
+    owner: string,
+    month: string,
+    moneyIn: number,
+    moneyOut: number,
+    main: Fiat,
+  ): WorthChange | null {
     const { start: startDay, end: endDay } = monthSpan(month);
     if (startDay >= endDay) return null;
-    const start = worthOn(owner, startDay);
-    const end = worthOn(owner, endDay);
+    const start = worthOn(owner, startDay, main);
+    const end = worthOn(owner, endDay, main);
     if (start === null || end === null) return null;
-    const { added, revalued } = db
+    const rows = db
       .prepare(
         `
-        SELECT COALESCE(SUM(CASE WHEN t.kind <> 'revalued' THEN p.usd END), 0) AS added,
-               COALESCE(SUM(CASE WHEN t.kind = 'revalued' THEN p.usd END), 0) AS revalued
+        SELECT t.kind AS kind, ${VALUED}
         FROM transactions t JOIN postings p ON p.tx_id = t.id AND p.seq = 0
         WHERE t.owner = ? AND t.date > ? AND t.date <= ? AND t.kind IN ('starting', 'adjustment', 'revalued')
       `,
       )
-      .get(owner, startDay, endDay) as { added: number; revalued: number };
+      .all(owner, startDay, endDay) as unknown as (ValuedRow & { kind: Entry["kind"] })[];
+    const valueOf = valuer(main);
+    let added = 0;
+    let revalued = 0;
+    for (const row of rows) {
+      const value = valueOf(row);
+      if (value === null) return null;
+      if (row.kind === "revalued") revalued += value;
+      else added += value;
+    }
     return { start, end, added, revalued, rates: end - start - moneyIn + moneyOut - added - revalued };
   }
 
-  function monthSummary(owner: string, month: string): MonthSummary {
+  function monthSummary(owner: string, month: string, main: Fiat): MonthSummary {
     const from = `${month}-01`;
     const to = `${month}-31`;
     const rows = db
       .prepare(
         `
-        SELECT a.id AS category, a.kind AS kind, SUM(p.usd) AS usd
+        SELECT a.id AS category, a.kind AS kind, ${VALUED}
         FROM postings p
         JOIN transactions t ON t.id = p.tx_id
         JOIN accounts a ON a.id = p.account_id
         WHERE t.owner = ? AND t.date BETWEEN ? AND ? AND a.kind IN ('expense', 'income')
-        GROUP BY a.id
       `,
       )
-      .all(owner, from, to) as unknown as { category: string; kind: CategoryKind; usd: number }[];
-    const spending = rows
-      .filter((r) => r.kind === "expense" && r.usd !== 0)
-      .map((r) => ({ category: r.category, usd: r.usd }))
-      .sort((a, b) => b.usd - a.usd);
-    const moneyIn = rows.filter((r) => r.kind === "income").reduce((sum, r) => sum - r.usd, 0);
-    const moneyOut = spending.reduce((sum, r) => sum + r.usd, 0);
-    return { month, moneyIn, moneyOut, spending, change: worthChange(owner, month, moneyIn, moneyOut) };
+      .all(owner, from, to) as unknown as (ValuedRow & { category: string; kind: CategoryKind })[];
+    const valueOf = valuer(main);
+    const spent = new Map<string, number>();
+    let moneyIn = 0;
+    let missingRate = false;
+    for (const row of rows) {
+      const value = valueOf(row);
+      if (value === null) missingRate = true;
+      else if (row.kind === "income") moneyIn -= value;
+      else spent.set(row.category, (spent.get(row.category) ?? 0) + value);
+    }
+    const spending = [...spent]
+      .filter(([, total]) => total !== 0)
+      .map(([category, total]) => ({ category, total }))
+      .sort((a, b) => b.total - a.total);
+    const moneyOut = spending.reduce((sum, r) => sum + r.total, 0);
+    const change = missingRate ? null : worthChange(owner, month, moneyIn, moneyOut, main);
+    return { month, moneyIn, moneyOut, spending, missingRate, change };
   }
 
   return {
@@ -912,6 +984,7 @@ export function createLedger(db: DatabaseSync, lookupRate: (currency: Currency, 
         )
         .all(owner) as unknown as (AccountRow & { balance: number })[];
 
+      const settings = settingsOf(owner);
       const date = today();
       const rates = {
         BRL: lookupRate("BRL", date),
@@ -934,35 +1007,60 @@ export function createLedger(db: DatabaseSync, lookupRate: (currency: Currency, 
         };
         if (isMoneyKind(row.kind)) {
           const currency = row.currency as Currency;
-          const usdNow = valueOn(row.balance, currency, date);
-          if (usdNow === null) missingRate ||= row.balance !== 0;
-          else if (usdNow >= 0) have += usdNow;
-          else owe -= usdNow;
-          accounts.push({ ...base, kind: row.kind, currency, balance: row.balance, usdNow });
+          const valueNow = valueOn(row.balance, currency, date, settings.currency);
+          if (valueNow === null) missingRate ||= row.balance !== 0;
+          else if (valueNow >= 0) have += valueNow;
+          else owe -= valueNow;
+          accounts.push({ ...base, kind: row.kind, currency, balance: row.balance, valueNow });
         } else {
           categories.push({ ...base, kind: row.kind as CategoryKind, currency: null });
         }
       }
-      return { accounts, categories, rates, have, owe, missingRate, month: monthSummary(owner, month) };
+      const summary = monthSummary(owner, month, settings.currency);
+      return { settings, accounts, categories, rates, have, owe, missingRate, month: summary };
+    },
+
+    changeSettings(owner, input) {
+      ensureBook(owner);
+      const before = settingsOf(owner);
+      const currency = input.currency ?? before.currency;
+      const coin = input.coin ?? before.coin;
+      if (!isFiat(currency)) invalid("The main currency is US dollars or reais");
+      if (!isCoin(coin)) invalid("That coin isn't available");
+      db.prepare("UPDATE books SET currency = ?, coin = ? WHERE owner = ?").run(currency, coin, owner);
+      return { currency, coin };
     },
 
     holdings(owner) {
       ensureBook(owner);
-      // Oldest first, and each transaction once per coin: a move between two of the user's own
-      // accounts adds up to nothing but its fee.
-      const changes = db
+      const main = settingsOf(owner);
+      const rows = db
         .prepare(
           `
-          SELECT p.currency AS coin, t.kind AS kind, SUM(p.amount) AS amount, SUM(p.usd) AS usd
+          SELECT t.id AS tx, t.kind AS kind, ${VALUED}
           FROM transactions t
           JOIN postings p ON p.tx_id = t.id
           JOIN accounts a ON a.id = p.account_id
           WHERE t.owner = ? AND a.kind = 'crypto'
-          GROUP BY t.id, p.currency
-          ORDER BY t.date, t.created_at
+          ORDER BY t.date, t.created_at, t.id
         `,
         )
-        .all(owner) as unknown as CoinChange[];
+        .all(owner) as unknown as (ValuedRow & { tx: string; kind: string })[];
+      // Oldest first, and each transaction once per coin: a move between two of the user's own
+      // accounts adds up to nothing but its fee.
+      const valueOf = valuer(main.currency);
+      const byTx = new Map<string, CoinChange>();
+      const unvalued = new Set<Coin>();
+      for (const row of rows) {
+        const coin = row.currency as Coin;
+        const change = byTx.get(`${row.tx} ${coin}`) ?? { coin, kind: row.kind, amount: 0, value: 0 };
+        byTx.set(`${row.tx} ${coin}`, change);
+        const value = valueOf(row);
+        if (value === null) unvalued.add(coin);
+        change.amount += row.amount;
+        change.value += value ?? 0;
+      }
+      const changes = [...byTx.values()];
       const costs = coinCosts(changes);
 
       const accounts = db
@@ -989,14 +1087,20 @@ export function createLedger(db: DatabaseSync, lookupRate: (currency: Currency, 
           coin,
           quantity,
           price: lookupRate(coin, date),
-          value: valueOn(quantity, coin, date),
+          value: valueOn(quantity, coin, date, main.currency),
           cost,
           realized,
           short,
+          missingRate: unvalued.has(coin),
           accounts: accounts.filter((a) => a.coin === coin).map(({ id, name, balance }) => ({ id, name, balance })),
         };
       });
-      return { holdings };
+      let total: number | null = 0;
+      for (const { coin, quantity } of holdings) {
+        const converted: number | null = quantity === 0 ? 0 : valueOn(quantity, coin, date, main.coin);
+        total = total === null || converted === null ? null : total + converted;
+      }
+      return { holdings, total };
     },
 
     loans(owner) {
@@ -1022,6 +1126,7 @@ export function createLedger(db: DatabaseSync, lookupRate: (currency: Currency, 
         balance: number;
       }[];
 
+      const main = settingsOf(owner).currency;
       const date = today();
       const loans = new Map<string, LoanSummary>();
       for (const row of rows) {
@@ -1036,7 +1141,7 @@ export function createLedger(db: DatabaseSync, lookupRate: (currency: Currency, 
           entries: row.entries,
           left: Math.max(0, owed),
           overpaid: Math.max(0, -owed),
-          usdLeft: valueOn(Math.max(0, owed), row.currency, date),
+          valueLeft: valueOn(Math.max(0, owed), row.currency, date, main),
           taken: 0,
           paidOff: 0,
           interest: 0,
@@ -1114,7 +1219,16 @@ export function createLedger(db: DatabaseSync, lookupRate: (currency: Currency, 
       const rows = db
         .prepare(`${ENTRY_SELECT} WHERE ${where} ORDER BY t.date DESC, t.created_at DESC LIMIT ? OFFSET ?`)
         .all(...params, LIMITS.entriesPerPage, Math.max(0, offset ?? 0)) as unknown as TxRow[];
-      return { entries: rows.map(toEntry), total: n };
+      const valueOf = valuer(settingsOf(owner).currency);
+      const first = db.prepare(
+        `SELECT ${VALUED} FROM postings p JOIN transactions t ON t.id = p.tx_id WHERE t.id = ? AND p.seq = 0`,
+      );
+      const entries = rows.map((row) => {
+        const entry = toEntry(row);
+        const value = valueOf(first.get(row.id) as unknown as ValuedRow);
+        return { ...entry, value: value === null ? null : Math.sign(entry.amount) * Math.abs(value) };
+      });
+      return { entries, total: n };
     },
 
     addEntry(owner, input) {
@@ -1403,6 +1517,7 @@ export function createLedger(db: DatabaseSync, lookupRate: (currency: Currency, 
       }[];
       if (rows.length === 0) return { assets: [] };
 
+      const main = settingsOf(owner).currency;
       const date = today();
       const assets = new Map<string, AssetSummary>();
       for (const row of rows) {
@@ -1413,7 +1528,7 @@ export function createLedger(db: DatabaseSync, lookupRate: (currency: Currency, 
           closed: row.closed === 1,
           entries: row.entries,
           value: row.balance,
-          usdValue: valueOn(row.balance, row.currency, date),
+          valueNow: valueOn(row.balance, row.currency, date, main),
           paid: 0,
           owned: 0,
           changes: 0,
@@ -1449,11 +1564,12 @@ export function createLedger(db: DatabaseSync, lookupRate: (currency: Currency, 
       ensureBook(owner);
       const first = this.firstMonth(owner);
       if (!first) return { points: [] };
+      const main = settingsOf(owner).currency;
       const points: WorthPoint[] = [];
       const last = today().slice(0, 7);
       for (let month = first; month <= last; month = nextMonth(month)) {
         const { end: date } = monthSpan(month);
-        const worth = worthByKind(owner, date);
+        const worth = worthByKind(owner, date, main);
         points.push({ month, date, parts: worth?.parts ?? null, total: worth?.total ?? null });
       }
       return { points };
@@ -1468,41 +1584,43 @@ export function createLedger(db: DatabaseSync, lookupRate: (currency: Currency, 
       const rows = db
         .prepare(
           `
-          SELECT substr(t.date, 1, 7) AS month, a.id AS category, a.kind AS kind, SUM(p.usd) AS usd
+          SELECT a.id AS category, a.kind AS kind, ${VALUED}
           FROM postings p
           JOIN transactions t ON t.id = p.tx_id
           JOIN accounts a ON a.id = p.account_id
           WHERE t.owner = ? AND t.date BETWEEN ? AND ? AND a.kind IN ('expense', 'income')
-          GROUP BY month, a.id
         `,
         )
-        .all(owner, `${months[0]}-01`, `${month}-31`) as unknown as {
-        month: string;
+        .all(owner, `${months[0]}-01`, `${month}-31`) as unknown as (ValuedRow & {
         category: string;
         kind: CategoryKind;
-        usd: number;
-      }[];
+      })[];
+      const valueOf = valuer(settingsOf(owner).currency);
       const at = new Map(months.map((m, i) => [m, i]));
       const byCategory = new Map<string, number[]>();
       const moneyIn = months.map(() => 0);
       const moneyOut = months.map(() => 0);
+      let missingRate = false;
       for (const row of rows) {
-        const i = at.get(row.month)!;
+        const i = at.get(row.date.slice(0, 7))!;
+        const value = valueOf(row);
+        if (value === null) missingRate = true;
+        if (!value) continue;
         if (row.kind === "income") {
-          moneyIn[i]! -= row.usd;
+          moneyIn[i]! -= value;
           continue;
         }
-        if (row.usd === 0) continue;
         const line = byCategory.get(row.category) ?? months.map(() => 0);
-        line[i] = row.usd;
+        line[i]! += value;
         byCategory.set(row.category, line);
-        moneyOut[i]! += row.usd;
+        moneyOut[i]! += value;
       }
       // The biggest over all the months first.
       const categories = [...byCategory]
-        .map(([category, usd]) => ({ category, usd }))
-        .sort((a, b) => b.usd.reduce((x, y) => x + y, 0) - a.usd.reduce((x, y) => x + y, 0));
-      return { months, categories, moneyIn, moneyOut };
+        .map(([category, totals]) => ({ category, totals }))
+        .filter((c) => c.totals.some((v) => v !== 0))
+        .sort((a, b) => b.totals.reduce((x, y) => x + y, 0) - a.totals.reduce((x, y) => x + y, 0));
+      return { months, categories, moneyIn, moneyOut, missingRate };
     },
 
     budgets(owner, month) {
@@ -1516,11 +1634,12 @@ export function createLedger(db: DatabaseSync, lookupRate: (currency: Currency, 
         WHERE owner = ? AND category = ? AND from_month <= ? ORDER BY from_month DESC LIMIT 1
       `);
       const spending = db.prepare(`
-        SELECT t.date AS date, p.currency AS currency, p.amount AS amount, p.usd AS usd
+        SELECT ${VALUED}
         FROM postings p JOIN transactions t ON t.id = p.tx_id
         WHERE t.owner = ? AND p.account_id = ? AND t.date BETWEEN ? AND ?
       `);
 
+      const main = settingsOf(owner).currency;
       const lines = [];
       for (const { id, closed } of categories) {
         const row = inForce.get(owner, id, month) as unknown as
@@ -1531,31 +1650,19 @@ export function createLedger(db: DatabaseSync, lookupRate: (currency: Currency, 
             : null;
         // Against a yearly budget, the year so far.
         const first = budget?.period === "year" ? `${month.slice(0, 4)}-01-01` : `${month}-01`;
-        const posted = spending.all(owner, id, first, `${month}-31`) as unknown as {
-          date: IsoDate;
-          currency: Currency;
-          amount: number;
-          usd: number;
-        }[];
+        const posted = spending.all(owner, id, first, `${month}-31`) as unknown as ValuedRow[];
         // A closed category with nothing to show isn't worth a line.
         if (closed && !budget && posted.length === 0) continue;
 
+        const valueOf = valuer(budget?.currency ?? main);
         let spent = 0;
-        let spentUsd = 0;
         let missingRate = false;
         for (const p of posted) {
-          spentUsd += p.usd;
-          // Spending in the budget's own currency counts as typed. Anything else goes from its fixed
-          // dollars into reais at that day's rate.
-          if (!budget || budget.currency === "USD") spent += p.usd;
-          else if (p.currency === budget.currency) spent += p.amount;
-          else {
-            const rate = lookupRate("BRL", p.date);
-            if (rate) spent += fromUsdCents(p.usd, "BRL", rate.value);
-            else missingRate = true;
-          }
+          const value = valueOf(p);
+          if (value === null) missingRate = true;
+          else spent += value;
         }
-        lines.push({ category: id, budget, spent, spentUsd, missingRate });
+        lines.push({ category: id, budget, spent, missingRate });
       }
       return { month, lines };
     },

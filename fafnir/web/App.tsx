@@ -12,6 +12,7 @@ import {
   Menu,
   Plus,
   Receipt,
+  Settings as SettingsIcon,
   Wallet,
   X,
   type LucideIcon,
@@ -27,7 +28,7 @@ import {
 import {
   hasOwnPage,
   type Book,
-  type Entry,
+  type ListedEntry,
   type AssetSummary,
   type BudgetLine,
   type LoanSummary,
@@ -45,7 +46,9 @@ import { InterestDialog } from "./forms/InterestDialog.tsx";
 import { LoanDialog } from "./forms/LoanDialog.tsx";
 import { PaymentDialog } from "./forms/PaymentDialog.tsx";
 import { SellDialog } from "./forms/SellDialog.tsx";
+import { SettingsDialog } from "./forms/SettingsDialog.tsx";
 import { ValueDialog } from "./forms/ValueDialog.tsx";
+import { SettingsContext } from "./settings.ts";
 import { YourDataDialog } from "./ui/YourDataDialog.tsx";
 import { AboutButton } from "./ui/About.tsx";
 import { Accounts } from "./views/Accounts.tsx";
@@ -78,7 +81,7 @@ const viewFromHash = (): View => {
 };
 
 type Open =
-  | { what: "entry"; entry?: Entry }
+  | { what: "entry"; entry?: ListedEntry }
   | { what: "account"; account?: MoneyAccount; startAs?: MoneyKind }
   | { what: "check"; account: MoneyAccount }
   | { what: "loan" }
@@ -86,9 +89,10 @@ type Open =
   | { what: "budget"; line: BudgetLine; month: string; name: string }
   | { what: "value"; asset: MoneyAccount }
   | { what: "sell"; asset: MoneyAccount }
-  | { what: "payment"; loan: MoneyAccount; lastTotal?: number | null; entry?: Entry }
-  | { what: "interest"; loan: MoneyAccount; entry?: Entry }
+  | { what: "payment"; loan: MoneyAccount; lastTotal?: number | null; entry?: ListedEntry }
+  | { what: "interest"; loan: MoneyAccount; entry?: ListedEntry }
   | { what: "data" }
+  | { what: "settings" }
   | null;
 
 /** Signs in and loads the books; everything after that is BookPage's. */
@@ -189,7 +193,7 @@ function BookPage({ me }: { me: Me }) {
     );
 
   /** An entry opens in the form that made it. */
-  const openEntry = (entry: Entry) => {
+  const openEntry = (entry: ListedEntry) => {
     const find = (id: string | null) => book?.accounts.find((a) => a.id === id);
     const loan = find(entry.kind === "interest" ? entry.account : entry.other);
     if (loan && (entry.kind === "repaid" || entry.kind === "collected")) setOpen({ what: "payment", loan, entry });
@@ -212,241 +216,253 @@ function BookPage({ me }: { me: Me }) {
   }
 
   return (
-    <div className="layout">
-      {navOpen && <div className="backdrop" onClick={() => setNavOpen(false)} aria-hidden />}
-      <aside className={`sidebar ${navOpen ? "open" : ""}`}>
-        <div className="brand-row">
-          <AboutButton>
-            <span className="brand">
-              <img src="/favicon.svg" alt="" />
-              <span>
-                <span className="brand-name">Fafnir</span>
-                <span className="brand-sub">Personal Finances</span>
+    <SettingsContext value={book.settings}>
+      <div className="layout">
+        {navOpen && <div className="backdrop" onClick={() => setNavOpen(false)} aria-hidden />}
+        <aside className={`sidebar ${navOpen ? "open" : ""}`}>
+          <div className="brand-row">
+            <AboutButton>
+              <span className="brand">
+                <img src="/favicon.svg" alt="" />
+                <span>
+                  <span className="brand-name">Fafnir</span>
+                  <span className="brand-sub">Personal Finances</span>
+                </span>
               </span>
-            </span>
-          </AboutButton>
-          <button
-            type="button"
-            className="icon-btn close-nav"
-            onClick={() => setNavOpen(false)}
-            aria-label="Close menu"
-          >
-            <X aria-hidden />
-          </button>
-        </div>
-        <button
-          type="button"
-          className="btn primary add"
-          onClick={() => {
-            setNavOpen(false);
-            addEntry();
-          }}
-        >
-          <Plus aria-hidden /> Add an entry
-        </button>
-        <nav aria-label="Main">
-          {NAV.map(({ view: v, label, icon: Icon }) => (
+            </AboutButton>
             <button
               type="button"
-              key={v}
-              className={view === v ? "on" : ""}
-              aria-current={view === v ? "page" : undefined}
-              onClick={() => go(v)}
+              className="icon-btn close-nav"
+              onClick={() => setNavOpen(false)}
+              aria-label="Close menu"
             >
-              <Icon aria-hidden /> {label}
+              <X aria-hidden />
             </button>
-          ))}
+          </div>
           <button
             type="button"
+            className="btn primary add"
             onClick={() => {
               setNavOpen(false);
-              setOpen({ what: "data" });
+              addEntry();
             }}
           >
-            <Database aria-hidden /> Your data…
+            <Plus aria-hidden /> Add an entry
           </button>
-        </nav>
-        <a
-          className="who"
-          href={me.accountUrl}
-          title={`Your Heimdall account${me.tierLabel ? ` (${me.tierLabel})` : ""}, where you sign out`}
-        >
-          <CircleUser aria-hidden /> {me.name}
-          {me.tierLabel ? ` · ${me.tierLabel}` : ""}
-        </a>
-      </aside>
+          <nav aria-label="Main">
+            {NAV.map(({ view: v, label, icon: Icon }) => (
+              <button
+                type="button"
+                key={v}
+                className={view === v ? "on" : ""}
+                aria-current={view === v ? "page" : undefined}
+                onClick={() => go(v)}
+              >
+                <Icon aria-hidden /> {label}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => {
+                setNavOpen(false);
+                setOpen({ what: "data" });
+              }}
+            >
+              <Database aria-hidden /> Your data…
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setNavOpen(false);
+                setOpen({ what: "settings" });
+              }}
+            >
+              <SettingsIcon aria-hidden /> Settings…
+            </button>
+          </nav>
+          <a
+            className="who"
+            href={me.accountUrl}
+            title={`Your Heimdall account${me.tierLabel ? ` (${me.tierLabel})` : ""}, where you sign out`}
+          >
+            <CircleUser aria-hidden /> {me.name}
+            {me.tierLabel ? ` · ${me.tierLabel}` : ""}
+          </a>
+        </aside>
 
-      <div className="content">
-        <header className="topbar">
-          <button type="button" className="icon-btn" onClick={() => setNavOpen(true)} aria-label="Open menu">
-            <Menu aria-hidden />
-          </button>
-          <span className="brand-name">Fafnir</span>
-          <button type="button" className="icon-btn add-small" onClick={addEntry} aria-label="Add an entry">
-            <Plus aria-hidden />
-          </button>
-        </header>
+        <div className="content">
+          <header className="topbar">
+            <button type="button" className="icon-btn" onClick={() => setNavOpen(true)} aria-label="Open menu">
+              <Menu aria-hidden />
+            </button>
+            <span className="brand-name">Fafnir</span>
+            <button type="button" className="icon-btn add-small" onClick={addEntry} aria-label="Add an entry">
+              <Plus aria-hidden />
+            </button>
+          </header>
 
-        <main>
-          {signedOut && (
-            <p className="banner" role="alert">
-              Your session has ended.{" "}
-              <a href={signInUrl(signedOut)} target="_blank" rel="noreferrer">
-                Sign in again in a new tab
-              </a>
-              , then come back. Nothing you typed is lost.
-            </p>
-          )}
-          {notice && (
-            <p className="banner" role="alert">
-              {notice}
-            </p>
-          )}
-          {view === "home" && (
-            <Home
-              book={book}
-              month={month}
-              onMonth={setMonth}
-              onAddAccount={() => setOpen({ what: "account" })}
-              onOpenAccount={(a) => {
-                setActivityAccount(a.id);
-                go("activity");
-              }}
-            />
-          )}
-          {view === "worth" && <Worth book={book} version={version} />}
-          {view === "spending" && (
-            <Spending
-              book={book}
-              version={version}
-              onBudget={(line, month, name) => setOpen({ what: "budget", line, month, name })}
-            />
-          )}
-          {view === "activity" && (
-            <Activity
-              book={book}
-              version={version}
-              account={activityAccount}
-              onAccount={setActivityAccount}
-              onOpen={openEntry}
-            />
-          )}
-          {view === "accounts" && (
-            <Accounts
-              book={book}
-              onAdd={() => setOpen({ what: "account" })}
-              onEdit={(account) => setOpen({ what: "account", account })}
-              onCheck={(account) => setOpen({ what: "check", account })}
-              onActivity={(a) => {
-                setActivityAccount(a.id);
-                go("activity");
-              }}
-            />
-          )}
-          {view === "loans" && (
-            <Loans
-              version={version}
-              onAdd={() => setOpen({ what: "loan" })}
-              actions={{
-                onPayment: (s) => withLoan(s, (loan) => setOpen({ what: "payment", loan, lastTotal: s.lastTotal })),
-                onInterest: (s) => withLoan(s, (loan) => setOpen({ what: "interest", loan })),
-                onCheck: (s) => withLoan(s, (account) => setOpen({ what: "check", account })),
-                onEdit: (s) => withLoan(s, (account) => setOpen({ what: "account", account })),
-                onActivity: (s) => {
-                  setActivityAccount(s.id);
+          <main>
+            {signedOut && (
+              <p className="banner" role="alert">
+                Your session has ended.{" "}
+                <a href={signInUrl(signedOut)} target="_blank" rel="noreferrer">
+                  Sign in again in a new tab
+                </a>
+                , then come back. Nothing you typed is lost.
+              </p>
+            )}
+            {notice && (
+              <p className="banner" role="alert">
+                {notice}
+              </p>
+            )}
+            {view === "home" && (
+              <Home
+                book={book}
+                month={month}
+                onMonth={setMonth}
+                onAddAccount={() => setOpen({ what: "account" })}
+                onOpenAccount={(a) => {
+                  setActivityAccount(a.id);
                   go("activity");
-                },
-              }}
-            />
-          )}
-          {view === "assets" && (
-            <Assets
-              version={version}
-              onAdd={() => setOpen({ what: "asset" })}
-              actions={{
-                onValue: (s) => withLoan(s, (asset) => setOpen({ what: "value", asset })),
-                onSell: (s) => withLoan(s, (asset) => setOpen({ what: "sell", asset })),
-                onEdit: (s) => withLoan(s, (account) => setOpen({ what: "account", account })),
-                onActivity: (s) => {
-                  setActivityAccount(s.id);
+                }}
+              />
+            )}
+            {view === "worth" && <Worth book={book} version={version} />}
+            {view === "spending" && (
+              <Spending
+                book={book}
+                version={version}
+                onBudget={(line, month, name) => setOpen({ what: "budget", line, month, name })}
+              />
+            )}
+            {view === "activity" && (
+              <Activity
+                book={book}
+                version={version}
+                account={activityAccount}
+                onAccount={setActivityAccount}
+                onOpen={openEntry}
+              />
+            )}
+            {view === "accounts" && (
+              <Accounts
+                book={book}
+                onAdd={() => setOpen({ what: "account" })}
+                onEdit={(account) => setOpen({ what: "account", account })}
+                onCheck={(account) => setOpen({ what: "check", account })}
+                onActivity={(a) => {
+                  setActivityAccount(a.id);
                   go("activity");
-                },
-              }}
-            />
-          )}
-          {view === "crypto" && (
-            <Crypto
-              book={book}
-              version={version}
-              onChanged={saved}
-              onAddAccount={() => setOpen({ what: "account", startAs: "crypto" })}
-              onOpenAccount={(id) => {
-                setActivityAccount(id);
-                go("activity");
-              }}
-            />
-          )}
-          {view === "categories" && <Categories book={book} onChanged={saved} />}
-        </main>
+                }}
+              />
+            )}
+            {view === "loans" && (
+              <Loans
+                version={version}
+                onAdd={() => setOpen({ what: "loan" })}
+                actions={{
+                  onPayment: (s) => withLoan(s, (loan) => setOpen({ what: "payment", loan, lastTotal: s.lastTotal })),
+                  onInterest: (s) => withLoan(s, (loan) => setOpen({ what: "interest", loan })),
+                  onCheck: (s) => withLoan(s, (account) => setOpen({ what: "check", account })),
+                  onEdit: (s) => withLoan(s, (account) => setOpen({ what: "account", account })),
+                  onActivity: (s) => {
+                    setActivityAccount(s.id);
+                    go("activity");
+                  },
+                }}
+              />
+            )}
+            {view === "assets" && (
+              <Assets
+                version={version}
+                onAdd={() => setOpen({ what: "asset" })}
+                actions={{
+                  onValue: (s) => withLoan(s, (asset) => setOpen({ what: "value", asset })),
+                  onSell: (s) => withLoan(s, (asset) => setOpen({ what: "sell", asset })),
+                  onEdit: (s) => withLoan(s, (account) => setOpen({ what: "account", account })),
+                  onActivity: (s) => {
+                    setActivityAccount(s.id);
+                    go("activity");
+                  },
+                }}
+              />
+            )}
+            {view === "crypto" && (
+              <Crypto
+                book={book}
+                version={version}
+                onChanged={saved}
+                onAddAccount={() => setOpen({ what: "account", startAs: "crypto" })}
+                onOpenAccount={(id) => {
+                  setActivityAccount(id);
+                  go("activity");
+                }}
+              />
+            )}
+            {view === "categories" && <Categories book={book} onChanged={saved} />}
+          </main>
+        </div>
+
+        {open?.what === "entry" && (
+          <EntryDialog
+            book={book}
+            {...(open.entry ? { entry: open.entry } : {})}
+            onClose={() => setOpen(null)}
+            onSaved={saved}
+          />
+        )}
+        {open?.what === "account" && (
+          <AccountDialog
+            book={book}
+            {...(open.account ? { account: open.account } : {})}
+            {...(open.startAs ? { startAs: open.startAs } : {})}
+            onClose={() => setOpen(null)}
+            onSaved={saved}
+          />
+        )}
+        {open?.what === "data" && <YourDataDialog onSignedOut={goToSignIn} onClose={() => setOpen(null)} />}
+        {open?.what === "settings" && <SettingsDialog onClose={() => setOpen(null)} onSaved={saved} />}
+        {open?.what === "loan" && <LoanDialog book={book} onClose={() => setOpen(null)} onSaved={saved} />}
+        {open?.what === "asset" && <AssetDialog book={book} onClose={() => setOpen(null)} onSaved={saved} />}
+        {open?.what === "budget" && (
+          <BudgetDialog
+            name={open.name}
+            line={open.line}
+            month={open.month}
+            onClose={() => setOpen(null)}
+            onSaved={saved}
+          />
+        )}
+        {open?.what === "value" && <ValueDialog asset={open.asset} onClose={() => setOpen(null)} onSaved={saved} />}
+        {open?.what === "sell" && (
+          <SellDialog book={book} asset={open.asset} onClose={() => setOpen(null)} onSaved={saved} />
+        )}
+        {open?.what === "payment" && (
+          <PaymentDialog
+            book={book}
+            loan={open.loan}
+            lastTotal={open.lastTotal}
+            entry={open.entry}
+            onClose={() => setOpen(null)}
+            onSaved={saved}
+          />
+        )}
+        {open?.what === "interest" && (
+          <InterestDialog loan={open.loan} entry={open.entry} onClose={() => setOpen(null)} onSaved={saved} />
+        )}
+        {open?.what === "check" && (
+          <CheckDialog
+            account={open.account}
+            onClose={() => setOpen(null)}
+            // The dialog stays open to say what it found; only the numbers behind it reload.
+            onSaved={() => {
+              refresh();
+              setVersion((v) => v + 1);
+            }}
+          />
+        )}
       </div>
-
-      {open?.what === "entry" && (
-        <EntryDialog
-          book={book}
-          {...(open.entry ? { entry: open.entry } : {})}
-          onClose={() => setOpen(null)}
-          onSaved={saved}
-        />
-      )}
-      {open?.what === "account" && (
-        <AccountDialog
-          book={book}
-          {...(open.account ? { account: open.account } : {})}
-          {...(open.startAs ? { startAs: open.startAs } : {})}
-          onClose={() => setOpen(null)}
-          onSaved={saved}
-        />
-      )}
-      {open?.what === "data" && <YourDataDialog onSignedOut={goToSignIn} onClose={() => setOpen(null)} />}
-      {open?.what === "loan" && <LoanDialog book={book} onClose={() => setOpen(null)} onSaved={saved} />}
-      {open?.what === "asset" && <AssetDialog book={book} onClose={() => setOpen(null)} onSaved={saved} />}
-      {open?.what === "budget" && (
-        <BudgetDialog
-          name={open.name}
-          line={open.line}
-          month={open.month}
-          onClose={() => setOpen(null)}
-          onSaved={saved}
-        />
-      )}
-      {open?.what === "value" && <ValueDialog asset={open.asset} onClose={() => setOpen(null)} onSaved={saved} />}
-      {open?.what === "sell" && (
-        <SellDialog book={book} asset={open.asset} onClose={() => setOpen(null)} onSaved={saved} />
-      )}
-      {open?.what === "payment" && (
-        <PaymentDialog
-          book={book}
-          loan={open.loan}
-          lastTotal={open.lastTotal}
-          entry={open.entry}
-          onClose={() => setOpen(null)}
-          onSaved={saved}
-        />
-      )}
-      {open?.what === "interest" && (
-        <InterestDialog loan={open.loan} entry={open.entry} onClose={() => setOpen(null)} onSaved={saved} />
-      )}
-      {open?.what === "check" && (
-        <CheckDialog
-          account={open.account}
-          onClose={() => setOpen(null)}
-          // The dialog stays open to say what it found; only the numbers behind it reload.
-          onSaved={() => {
-            refresh();
-            setVersion((v) => v + 1);
-          }}
-        />
-      )}
-    </div>
+    </SettingsContext>
   );
 }

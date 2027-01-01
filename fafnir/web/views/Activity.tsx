@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ArrowRight, Search } from "lucide-react";
 import { isCoin } from "../../shared/currencies.ts";
-import type { Book, Entry, EntryPage } from "../../shared/protocol.ts";
+import type { Book, Entry, EntryPage, ListedEntry } from "../../shared/protocol.ts";
 import { api, describeError } from "../api.ts";
 import { money, showDate } from "../format.ts";
 
@@ -68,7 +68,7 @@ export function Activity({
   version: number;
   account: string;
   onAccount: (id: string) => void;
-  onOpen: (entry: Entry) => void;
+  onOpen: (entry: ListedEntry) => void;
 }) {
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
@@ -182,8 +182,11 @@ export function Activity({
                   {e.arrived ? (
                     <small className="muted">became {money(e.arrived.amount, e.arrived.currency)}</small>
                   ) : (
-                    e.currency !== "USD" && (
-                      <small className="muted">{money(Math.sign(amount) * Math.abs(e.usd))}</small>
+                    isCoin(e.currency) &&
+                    e.value !== null && (
+                      <small className="muted">
+                        {money(Math.sign(amount) * Math.abs(e.value), book.settings.currency)}
+                      </small>
                     )
                   )}
                 </span>
