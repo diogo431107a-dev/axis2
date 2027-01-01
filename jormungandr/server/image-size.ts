@@ -1,7 +1,8 @@
 // The width and height of a picture, read from the start of its file, so the server can check an
 // uploaded picture's proportions without decoding it. Whether it can be displayed at all is for the
 // admin's browser to say: the studio page shows the picture to itself before sending it.
-import { sniffImage } from "./store.ts";
+import { wrongShape } from "../shared/studio.ts";
+import { MAX_ART_BYTES, StoreError, sniffImage } from "./store.ts";
 
 export interface ImageSize {
   width: number;
@@ -19,6 +20,18 @@ export function imageSize(bytes: Uint8Array): ImageSize | null {
     if (err instanceof RangeError) return null; // the file ends too early
     throw err;
   }
+}
+
+/** Refuses an uploaded picture a card can't have, saying why. Returns its type and file ending. */
+export function checkUpload(bytes: Uint8Array): { type: string; ext: string } {
+  if (bytes.length > MAX_ART_BYTES) throw new StoreError(413, "The picture is larger than 20 MB");
+  const kind = sniffImage(bytes.subarray(0, 16));
+  if (!kind) throw new StoreError(415, "That isn't a JPEG, PNG or WebP picture");
+  const size = imageSize(bytes);
+  if (!size) throw new StoreError(415, "The picture is damaged: it doesn't say how large it is");
+  const wrong = wrongShape(size.width, size.height);
+  if (wrong) throw new StoreError(400, wrong);
+  return kind;
 }
 
 const pngSize = (b: Buffer): ImageSize => ({ width: b.readUInt32BE(16), height: b.readUInt32BE(20) });

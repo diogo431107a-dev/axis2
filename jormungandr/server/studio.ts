@@ -15,7 +15,6 @@ import {
   DEFAULT_STUDIO,
   MAX_WORKING,
   TAKES_KEPT,
-  wrongShape,
   readCardSet,
   readPrompt,
   readSettings,
@@ -25,8 +24,8 @@ import {
   type Take,
 } from "../shared/studio.ts";
 import { CivitaiError, randomSeed, type Civitai, type PictureJob } from "./civitai.ts";
-import { imageSize } from "./image-size.ts";
-import { MAX_ART_BYTES, StoreError, sniffImage, type Store } from "./store.ts";
+import { checkUpload } from "./image-size.ts";
+import { StoreError, sniffImage, type Store } from "./store.ts";
 
 export interface StudioOptions {
   db: DatabaseSync;
@@ -281,13 +280,7 @@ export function createStudio({
   /** Keeps an uploaded picture as a finished take of a card's stage, exactly as it was sent. */
   function uploadTake(card: string, stage: number, name: string, bytes: Uint8Array): Take {
     checkStage(card, stage);
-    if (bytes.length > MAX_ART_BYTES) throw new StoreError(413, "The picture is larger than 20 MB");
-    const kind = sniffImage(bytes.subarray(0, 16));
-    if (!kind) throw new StoreError(415, "That isn't a JPEG, PNG or WebP picture");
-    const size = imageSize(bytes);
-    if (!size) throw new StoreError(415, "The picture is damaged: it doesn't say how large it is");
-    const wrong = wrongShape(size.width, size.height);
-    if (wrong) throw new StoreError(400, wrong);
+    const kind = checkUpload(bytes);
     const id = transaction(() => {
       const time = at();
       const { lastInsertRowid } = db

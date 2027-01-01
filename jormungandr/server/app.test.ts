@@ -105,8 +105,10 @@ async function api(user: string, method: string, path: string, body?: unknown) {
 
 const aGame = (): Game => newPlayer(freshGame);
 
-// The start of a JPEG is enough for the server to know it is one.
-const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 2, 3]);
+// The start of a JPEG, up to its size, is enough for the server to know it is one and check its shape.
+const jpeg = (width: number, height: number) =>
+  Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0, 11, 8, height >> 8, height & 255, width >> 8, width & 255, 1, 1, 0x11, 0]);
+const JPEG = jpeg(832, 1216);
 
 describe("signing in", () => {
   test("answers /healthz to anyone, and the API only to players whose plan has it", async () => {
@@ -165,6 +167,9 @@ describe("cards", () => {
     assert.equal((await api("root", "PUT", "/api/art/nobody/0", { image })).status, 404);
     const text = Buffer.from("hello").toString("base64");
     assert.equal((await api("root", "PUT", "/api/art/scullery/1", { image: text })).status, 415);
+    const wide = await api("root", "PUT", "/api/art/scullery/1", { image: jpeg(1216, 832).toString("base64") });
+    assert.equal(wide.status, 400);
+    assert.match(String(wide.body!.error), /^The picture is 1216 × 832\. It must be 832 × 1216/);
 
     assert.equal((await api("ana", "DELETE", "/api/art/scullery/0")).status, 403);
     assert.equal((await api("root", "DELETE", "/api/art/scullery/0")).status, 204);

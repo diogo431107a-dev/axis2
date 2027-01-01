@@ -4,6 +4,7 @@ import express, { type Request, type Response } from "express";
 import { dataRoutes } from "@axis2/data-exchange/server";
 import { heimdallAuth, type HeimdallOptions } from "@axis2/heimdall-client/server";
 import { GameError, readGame } from "../shared/save.ts";
+import { checkUpload } from "./image-size.ts";
 import { StoreError, type Store } from "./store.ts";
 import { studioRoutes } from "./studio-routes.ts";
 import type { Studio } from "./studio.ts";
@@ -86,7 +87,8 @@ export function createApp({ store, studio, heimdall }: AppOptions): express.Expr
     });
   });
 
-  // An admin gives a card's stage a picture: { image: base64 of a JPEG, PNG or WebP }.
+  // An admin gives a card's stage a picture: { image: base64 of a JPEG, PNG or WebP } in
+  // the proportions of 832 × 1216.
   app.put("/api/art/:card/:stage", (req, res) => {
     if (!isAdmin(req)) return void res.status(403).json({ error: "Only admins change the cards' pictures" });
     const image = (req.body as { image?: unknown } | undefined)?.image;
@@ -94,7 +96,9 @@ export function createApp({ store, studio, heimdall }: AppOptions): express.Expr
       return void res.status(400).json({ error: "Expected { image: base64 of the picture }" });
     }
     answer(res, () => {
-      const url = store.setArt(req.params.card, Number(req.params.stage), Buffer.from(image, "base64"));
+      const bytes = Buffer.from(image, "base64");
+      checkUpload(bytes);
+      const url = store.setArt(req.params.card, Number(req.params.stage), bytes);
       console.log(`User ${owner(req)} gave ${req.params.card} a new picture for stage ${req.params.stage}`);
       res.json({ url });
     });

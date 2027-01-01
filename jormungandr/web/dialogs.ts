@@ -14,6 +14,7 @@ import type { CardView } from "../shared/rules.ts";
 import { esc, frontH } from "./cards.ts";
 import { icon } from "./icons.ts";
 import { api } from "./net.ts";
+import { readPicture } from "./picture.ts";
 
 /** Jörmungandr's version and Axis 2's, from their package.json files when Vite builds the page. */
 declare const __AXIS_VERSIONS__: { module: string; suite: string };
@@ -128,24 +129,15 @@ export function artPanelH(d: CardView, e: number): string {
   ).join("")}</div></div>
  <div class="artrow"><div class="artcard">${frontH({ id: d.id, s: 0, e })}</div><div class="minfo">
  <p>${STAGES[e]} shows ${shows}.${e === 2 ? " +3 and +4 show it too." : ""}</p>
- <p class="note">Everyone sees a new picture at once. A JPEG, PNG or WebP up to 20 MB, portrait (832 × 1216 suits the frame). The name band covers the bottom third, so the face belongs in the upper two-thirds.</p>
+ <p class="note">Everyone sees a new picture at once. A JPEG, PNG or WebP up to 20 MB, 832 × 1216 or larger or smaller in the same proportions. The name band covers the bottom third, so the face belongs in the upper two-thirds.</p>
  <div class="acts"><label class="btn pri">${icon("upload")}Upload…<input type="file" id="artFile" accept="image/jpeg,image/png,image/webp" hidden></label>${own ? `<button class="btn" data-act="artRemove">${icon("trash")}Remove</button>` : ""}</div></div></div></div>`;
-}
-
-/** Base64 of a file's bytes. */
-function base64(file: File): Promise<string> {
-  return new Promise((done, fail) => {
-    const r = new FileReader();
-    r.onload = () => done(String(r.result).replace(/^data:[^,]*,/, ""));
-    r.onerror = () => fail(r.error ?? new Error("The file couldn't be read"));
-    r.readAsDataURL(file);
-  });
 }
 
 /** Gives a card's stage the picture in `file`. Returns an error to show, or null. */
 export async function uploadArt(card: string, stage: number, file: File): Promise<string | null> {
-  if (file.size > 20 * 1024 * 1024) return "The picture is larger than 20 MB";
-  const { status, data } = await api("PUT", `/art/${card}/${stage}`, { image: await base64(file) });
+  const picture = await readPicture(file);
+  if ("error" in picture) return picture.error;
+  const { status, data } = await api("PUT", `/art/${card}/${stage}`, { image: picture.image });
   return status === 200 ? null : (data.error ?? "The picture couldn't be saved");
 }
 
