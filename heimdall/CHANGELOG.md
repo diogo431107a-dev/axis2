@@ -1,6 +1,6 @@
 # Heimdall 2 changelog
 
-## Unreleased
+## 0.0.75 — 2027-01-01
 
 - **Stoa, a life clock.** The small tombstone in the corner of every Heimdall page opens it. Stoa asks a few questions, estimates a lifespan, and shows your life as one day on a clock, in weeks, heartbeats, distances and dates. It estimates; it doesn't predict, and it isn't medical advice.
   - **Your answers are asked once.** Heimdall keeps them for you alone and deletes them with your account. What you say about your health and orgasms is never kept, not even sent: Stoa asks for it at each visit. On the Account page you can change the other answers or make Heimdall forget them. The nightly backups hold a copy until they expire.
