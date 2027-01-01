@@ -221,6 +221,20 @@ describe("days, on this day, streak and tags", () => {
     expect(refusal(() => store.days("alice", { from: "2025-01-01", to: "2026-12-31" })).code).toBe("invalid");
   });
 
+  it("finds the written days around one, in the same journal and not after today", () => {
+    const today = "2026-10-12";
+    const around = store.neighbours("alice", diary.id, "2026-10-10", { today });
+    expect([around.previous?.date, around.next?.date]).toEqual(["2025-10-12", "2026-10-11"]);
+    expect(around.total - around.before).toBe(2);
+    // From a blank day too.
+    expect(store.neighbours("alice", diary.id, "2026-01-01", { today })).toMatchObject({
+      previous: { date: "2025-10-12" },
+      next: { date: "2026-10-10" },
+    });
+    expect(store.neighbours("alice", diary.id, "2026-10-10", { today: "2026-10-10" }).next).toBeNull();
+    expect(refusal(() => store.neighbours("bob", diary.id, "2026-10-10", { today })).status).toBe(404);
+  });
+
   it("finds the same day in earlier years", () => {
     expect(store.onThisDay("alice", { date: "2026-10-12" }).map((d) => d.date)).toEqual(["2025-10-12"]);
     expect(store.onThisDay("alice", { date: "2027-02-28" }).map((d) => d.date)).toEqual(["2024-02-29"]);
@@ -270,6 +284,24 @@ describe("search", () => {
     expect(dates("-mood:5")).toEqual(["2026-09-01", "2026-06-20", "2026-03-10"]);
     expect(dates("day before:2026-09-01")).toEqual(["2026-06-20"]);
     expect(dates("after:2026-06-20")).toEqual(["2026-09-01"]);
+  });
+
+  it("finds and counts incomplete pages by what they lack", () => {
+    write("alice", diary.id, "2026-10-01", "#a #b #c", 4);
+    write("alice", diary.id, "2026-10-02", "#a #b #c");
+    const without = store.search("alice", { q: "-is:incomplete" }).hits;
+    expect(without).toMatchObject([{ date: "2026-10-01", tags: ["a", "b", "c"] }]);
+    expect(dates("mood:none after:2026-09-30")).toEqual(["2026-10-02"]);
+    expect(dates("tags:>=3")).toEqual(["2026-10-02", "2026-10-01"]);
+    const counts = store.smartTags("alice");
+    expect(counts).toEqual({
+      "no-mood": dates("mood:none").length,
+      "no-tags": dates("tags:0").length,
+      "few-tags": dates("tags:<3").length,
+      incomplete: dates("is:incomplete").length,
+    });
+    expect(counts.incomplete).toBe(5);
+    expect(store.smartTags("bob").incomplete).toBe(0);
   });
 
   it("finds nothing for an empty search, and only the user's own pages", () => {

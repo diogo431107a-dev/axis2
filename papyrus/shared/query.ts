@@ -4,21 +4,27 @@
 //   "exact phrase"
 //   #tag              also finds its sub-tags: #work finds #work/meetings
 //   mood:4  mood:>=4  mood:<3 …
+//   mood:none         without a mood
+//   tags:0  tags:<3 …  by how many #tags
+//   is:incomplete     without a mood, or with fewer than 3 #tags (see smart.ts)
 //   before:YYYY-MM-DD  after:YYYY-MM-DD   (the day of the page, not counting that day)
 import { isDate } from "./dates.ts";
 import { tagKey } from "./tags.ts";
 import { normalize } from "./words.ts";
 
-export type MoodOp = "=" | "<" | "<=" | ">" | ">=";
+export type CompareOp = "=" | "<" | "<=" | ">" | ">=";
 
 export type Term = { negate: boolean } & (
   | { kind: "word" | "phrase"; value: string }
   | { kind: "tag"; value: string }
-  | { kind: "mood"; op: MoodOp; value: number }
+  | { kind: "mood"; op: CompareOp; value: number }
+  | { kind: "tag-count"; op: CompareOp; value: number }
+  | { kind: "no-mood" | "incomplete" }
   | { kind: "before" | "after"; value: string }
 );
 
 const MOOD = /^(<=|>=|<|>|=)?([1-5])$/;
+const COUNT = /^(<=|>=|<|>|=)?(\d{1,3})$/;
 
 function term(raw: string, negate: boolean, quoted: boolean): Term | null {
   if (quoted) {
@@ -31,7 +37,11 @@ function term(raw: string, negate: boolean, quoted: boolean): Term | null {
     const key = raw.slice(0, colon).toLowerCase();
     const value = raw.slice(colon + 1);
     const mood = key === "mood" ? MOOD.exec(value) : null;
-    if (mood) return { kind: "mood", op: (mood[1] ?? "=") as MoodOp, value: Number(mood[2]), negate };
+    if (mood) return { kind: "mood", op: (mood[1] ?? "=") as CompareOp, value: Number(mood[2]), negate };
+    if (key === "mood" && value.toLowerCase() === "none") return { kind: "no-mood", negate };
+    const count = key === "tags" ? COUNT.exec(value) : null;
+    if (count) return { kind: "tag-count", op: (count[1] ?? "=") as CompareOp, value: Number(count[2]), negate };
+    if (key === "is" && value.toLowerCase() === "incomplete") return { kind: "incomplete", negate };
     if ((key === "before" || key === "after") && isDate(value)) return { kind: key, value, negate };
   }
   const value = normalize(raw);

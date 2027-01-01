@@ -97,6 +97,10 @@ app.put("/api/pages/:journalId/:date", (req, res) => {
   res.json(store.putPage(owner(req), req.params.journalId, req.params.date, req.body));
 });
 
+app.get("/api/pages/:journalId/:date/neighbours", (req, res) => {
+  res.json(store.neighbours(owner(req), req.params.journalId, req.params.date, req.query));
+});
+
 app.get("/api/days", (req, res) => {
   res.json(store.days(owner(req), req.query));
 });
@@ -108,6 +112,9 @@ app.get("/api/streak", (req, res) => {
 });
 app.get("/api/tags", (req, res) => {
   res.json(store.tags(owner(req)));
+});
+app.get("/api/smart-tags", (req, res) => {
+  res.json(store.smartTags(owner(req)));
 });
 app.get("/api/search", (req, res) => {
   res.json(store.search(owner(req), req.query));

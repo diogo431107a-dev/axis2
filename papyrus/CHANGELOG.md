@@ -2,6 +2,14 @@
 
 What changed in Papyrus, newest first. Each version is tagged in git as `papyrus-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
+## Unreleased
+
+- **View mode.** The **View** button on a page (or the **V** key) shows it to be read: Markdown appears as headings, bold, lists, quotes, links and tables, and a click on a `#tag` searches for it. **Write** (or **V** again) goes back.
+- **Turning pages.** In view mode the arrows, and ← → on the keyboard, go to the previous or next day you wrote, skipping blank days. Two cards at the end of the page show which entries those are, the top says where you are (entry 12 of 87), and the small calendar only opens days with an entry. **Today** goes back to writing today's page.
+- **Moods are emojis**, 😢 🙁 😐 🙂 😄, from Awful to Great. Point at one (or tap it in view mode) to read what it means. The calendars keep their colours.
+- **Smart tags.** Papyrus marks by itself the pages with **No mood**, **No tags** or **Under 3 tags**. They are in the sidebar with how many pages each has, and a click lists them. Nothing is added to your text. The Under 3 tags list includes pages with none.
+- **Incomplete pages are flagged.** A page with any smart tag has a small flag, at its end and in the calendar, the search results and On this day. Searches understand `is:incomplete`, `mood:none` and `tags:<3`.
+
 ## 0.0.9 — 2026-12-15
 
 - **Weeks start on Monday.** Every calendar starts its weeks on Monday, the ISO way, as in the rest of the suite. The **Weeks start on** setting is gone; a choice saved there before is ignored, and so is one in an older JSON export you import.

@@ -16,6 +16,7 @@ import {
   type Page,
   type PageSaved,
   type Settings,
+  type SmartCounts,
   type Streak,
   type TagCount,
   type Template,
@@ -82,6 +83,7 @@ export default function App() {
   const [templates, setTemplates] = useState<Template[]>([]);
   const [settings, setSettings] = useState<Settings>({ prompts: null });
   const [tags, setTags] = useState<TagCount[]>([]);
+  const [smartTags, setSmartTags] = useState<SmartCounts | null>(null);
   const [streak, setStreak] = useState(0);
   // Goes up a moment after pages are saved (here or in another tab): calendars, tags and counts follow.
   const [revision, setRevision] = useState(0);
@@ -159,11 +161,16 @@ export default function App() {
   useEffect(() => {
     if (!me) return;
     let stale = false;
-    Promise.all([api<TagCount[]>("/api/tags"), api<Streak>(`/api/streak${query({ today })}`)]).then(
-      ([t, s]) => {
+    Promise.all([
+      api<TagCount[]>("/api/tags"),
+      api<Streak>(`/api/streak${query({ today })}`),
+      api<SmartCounts>("/api/smart-tags"),
+    ]).then(
+      ([t, s, smart]) => {
         if (stale) return;
         setTags(t);
         setStreak(s.days);
+        setSmartTags(smart);
       },
       (err: unknown) => !stale && handleError(err),
     );
@@ -215,7 +222,7 @@ export default function App() {
     document.title = route.kind === "day" ? `${longDate(route.date)} · Papyrus` : "Papyrus";
   }, [route]);
 
-  // Keys, when nobody is typing: ← → change the day, T goes to today, / searches. Ctrl+S saves everywhere.
+  // Keys, when nobody is typing: ← → change the day (in the view mode, DayView turns to the next entry), T goes to today, V views or writes, / searches. Ctrl+S saves everywhere.
   const routeRef = useRef(route);
   routeRef.current = route;
   useEffect(() => {
@@ -236,9 +243,11 @@ export default function App() {
       if (e.key === "/") {
         e.preventDefault();
         document.querySelector<HTMLInputElement>("[data-search]")?.focus();
-      } else if (r.kind === "day" && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+      } else if (r.kind === "day" && !r.view && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
         const day = addDays(r.date, e.key === "ArrowLeft" ? -1 : 1);
         if (day <= today) go({ ...r, date: day });
+      } else if (r.kind === "day" && e.key.toLowerCase() === "v") {
+        go({ ...r, view: !r.view });
       } else if (e.key.toLowerCase() === "t" && current) {
         go({ kind: "day", journalId: r.kind === "day" ? r.journalId : current.id, date: today });
       }
@@ -353,6 +362,7 @@ export default function App() {
         journal={routeJournal!}
         journals={live}
         date={route.date}
+        view={route.view === true}
         today={today}
         templates={templates}
         prompts={prompts}
@@ -416,6 +426,7 @@ export default function App() {
             date={date}
             today={today}
             tags={tags}
+            smartTags={smartTags}
             streak={streak}
             binCount={binned.length}
             revision={revision}
