@@ -3,25 +3,27 @@ import { CURRENCY_INFO, FIAT } from "../../shared/currencies.ts";
 import { hasOwnPage, type Book, type Currency, type NewAccount, type NewEntry } from "../../shared/protocol.ts";
 import { ApiFailure, api, describeError } from "../api.ts";
 import { localDate, parseAmount } from "../format.ts";
+import { useSettings } from "../settings.ts";
 import { Dialog } from "../ui/Dialog.tsx";
 import { AmountInput } from "./AmountInput.tsx";
-import { Dollars } from "./Dollars.tsx";
-import { typedUsd, useTypedDollars } from "./typed.ts";
+import { Value } from "./Value.tsx";
+import { typedUsd, useTypedValue } from "./typed.ts";
 import { DateField } from "./DateField.tsx";
 
 /** Adds something the user owns: bought now through an account or a loan, or already theirs. */
 export function AssetDialog({ book, onClose, onSaved }: { book: Book; onClose: () => void; onSaved: () => void }) {
+  const settings = useSettings();
   // Made once, so trying again after a refusal doesn't add it twice.
   const [assetId] = useState(() => crypto.randomUUID());
   const [entryId] = useState(() => crypto.randomUUID());
   const [name, setName] = useState("");
-  const [currency, setCurrency] = useState<Currency>("BRL");
+  const [currency, setCurrency] = useState<Currency>(settings.currency);
   const [owned, setOwned] = useState(false);
   const [amountText, setAmountText] = useState("");
   const [payer, setPayer] = useState("");
   const [date, setDate] = useState(localDate());
   const [memo, setMemo] = useState("");
-  const typed = useTypedDollars();
+  const typed = useTypedValue(currency, date);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -40,7 +42,7 @@ export function AssetDialog({ book, onClose, onSaved }: { book: Book; onClose: (
     if (amount === null || amount <= 0) return setError("Type the amount, like 62,000.00.");
     if (!date) return setError("Pick a date.");
     const usd = typedUsd(typed, currency, amount);
-    if (usd === null) return setError("Type the US dollar amount, like 18.45.");
+    if (usd === null) return setError("Type what it was worth, like 18.45.");
 
     setSaving(true);
     try {
@@ -129,7 +131,7 @@ export function AssetDialog({ book, onClose, onSaved }: { book: Book; onClose: (
               : "What it cost. Taxes or fees on top are ordinary spending."}
           </small>
         </label>
-        <Dollars currency={currency} amount={amount} date={date} typed={typed} />
+        <Value currency={currency} amount={amount} typed={typed} />
 
         {!alreadyOwned && (
           <label className="field">

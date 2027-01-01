@@ -5,6 +5,8 @@ export const CURRENCIES = ["USD", "BRL", "BTC", "ICP", "USDC"] as const;
 export type Currency = (typeof CURRENCIES)[number];
 
 export const FIAT = ["USD", "BRL"] as const satisfies readonly Currency[];
+/** The everyday money totals can be shown in. */
+export type Fiat = (typeof FIAT)[number];
 export const COINS = ["BTC", "ICP", "USDC"] as const satisfies readonly Currency[];
 export type Coin = (typeof COINS)[number];
 
@@ -29,6 +31,7 @@ export const CURRENCY_INFO: Record<Currency, CurrencyInfo> = {
   USDC: { name: "USD Coin", decimals: 6, shown: 2, largest: LARGEST_COIN },
 };
 
+export const isFiat = (currency: unknown): currency is Fiat => FIAT.includes(currency as Fiat);
 export const isCoin = (currency: unknown): currency is Coin => COINS.includes(currency as Coin);
 
 /** How many smallest units make one whole unit. */
@@ -58,9 +61,25 @@ export function usdCents(amount: number, currency: Currency, rate: number): numb
   return Math.round((amount / unitOf(currency)) * rate * 100);
 }
 
-/** The other way: how much of a currency some US cents buy, at a rate. */
-export function fromUsdCents(usd: number, currency: Currency, rate: number): number {
-  if (currency === "USD") return usd;
-  if (currency === "BRL") return Math.round(usd * rate);
-  return Math.round((usd / 100 / rate) * unitOf(currency));
+/**
+ * An amount in another currency; null if a rate it needs isn't known. It goes through dollars without
+ * rounding on the way, so a few satoshis don't come out as zero.
+ */
+export function convert(
+  amount: number,
+  from: Currency,
+  to: Currency,
+  rateOf: (currency: Exclude<Currency, "USD">) => number | undefined,
+): number | null {
+  if (from === to) return amount;
+  let cents = amount;
+  if (from !== "USD") {
+    const rate = rateOf(from);
+    if (rate === undefined) return null;
+    cents = from === "BRL" ? amount / rate : (amount / unitOf(from)) * rate * 100;
+  }
+  if (to === "USD") return Math.round(cents);
+  const rate = rateOf(to);
+  if (rate === undefined) return null;
+  return Math.round(to === "BRL" ? cents * rate : (cents / 100 / rate) * unitOf(to));
 }

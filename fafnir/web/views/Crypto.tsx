@@ -3,7 +3,8 @@ import { Bitcoin, CircleAlert, Plus } from "lucide-react";
 import { CURRENCY_INFO, type Coin } from "../../shared/currencies.ts";
 import { USDC_PEG, type Book, type Holding, type Holdings, type NewAccount } from "../../shared/protocol.ts";
 import { api, describeError } from "../api.ts";
-import { money, showDate } from "../format.ts";
+import { money, showDate, signedMoney } from "../format.ts";
+import { moneyName, useSettings } from "../settings.ts";
 
 const SETUP: { name: string; group: string; currency: Coin }[] = [
   { name: "Coinbase BTC", group: "Coinbase", currency: "BTC" },
@@ -12,11 +13,11 @@ const SETUP: { name: string; group: string; currency: Coin }[] = [
   { name: "Sparrow BTC", group: "Sparrow", currency: "BTC" },
 ];
 
-const signedMoney = (cents: number) => `${cents > 0 ? "+" : ""}${money(cents)}`;
 const gainClass = (cents: number) => (cents > 0 ? "pos" : cents < 0 ? "neg" : "");
 
 function CoinCard({ holding, onOpenAccount }: { holding: Holding; onOpenAccount: (id: string) => void }) {
-  const { coin, quantity, price, value, cost, realized, short, accounts } = holding;
+  const { coin, quantity, price, value, cost, realized, short, missingRate, accounts } = holding;
+  const { currency } = useSettings();
   const gain = value === null ? null : value - cost;
   return (
     <li className="coin">
@@ -26,32 +27,32 @@ function CoinCard({ holding, onOpenAccount }: { holding: Holding; onOpenAccount:
           <p className="amount">{money(quantity, coin)}</p>
         </div>
         <div className="row-end">
-          <span className="coin-value amount">{value === null ? "No price yet" : money(value)}</span>
-          {price && (
-            <small className="muted">
-              {price.source === USDC_PEG ? "Counted as $1" : `1 ${coin} = ${money(Math.round(price.value * 100))}`}
-            </small>
-          )}
+          <span className="coin-value amount">{value === null ? "No price yet" : money(value, currency)}</span>
         </div>
       </div>
       <dl className="coin-figures">
         <div>
           <dt>What it cost</dt>
-          <dd>{money(cost)}</dd>
+          <dd>{money(cost, currency)}</dd>
         </div>
         <div>
           <dt>Gain so far</dt>
-          <dd className={gain === null ? "" : gainClass(gain)}>{gain === null ? "—" : signedMoney(gain)}</dd>
+          <dd className={gain === null ? "" : gainClass(gain)}>{gain === null ? "—" : signedMoney(gain, currency)}</dd>
         </div>
         <div>
           <dt>From coins sold</dt>
-          <dd className={gainClass(realized)}>{signedMoney(realized)}</dd>
+          <dd className={gainClass(realized)}>{signedMoney(realized, currency)}</dd>
         </div>
       </dl>
       {short && (
         <p className="notice" role="status">
           <CircleAlert aria-hidden /> More has gone out than Fafnir has seen come in, so what it cost looks too low. Is
           an entry missing?
+        </p>
+      )}
+      {missingRate && (
+        <p className="notice" role="status">
+          <CircleAlert aria-hidden /> Some of what it cost isn't counted, for want of an exchange rate.
         </p>
       )}
       {coin === "USDC" && price && price.source !== USDC_PEG && (
@@ -74,7 +75,7 @@ function CoinCard({ holding, onOpenAccount }: { holding: Holding; onOpenAccount:
   );
 }
 
-/** The coins: how much, where, what they cost and what they're worth, all in US dollars. */
+/** The coins: how much, where, what they cost and what they're worth. */
 export function Crypto({
   book,
   version,
@@ -89,6 +90,7 @@ export function Crypto({
   onAddAccount: () => void;
   onOpenAccount: (id: string) => void;
 }) {
+  const { currency, coin } = book.settings;
   const [data, setData] = useState<Holdings | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -169,19 +171,27 @@ export function Crypto({
     <>
       <section className="worth">
         <p className="label">What my crypto is worth</p>
-        <p className="worth-number">{money(value)}</p>
+        <p className="worth-number">{data.total === null ? money(value, currency) : money(data.total, coin)}</p>
         <dl className="worth-parts">
+          {data.total !== null && (
+            <div>
+              <dt>In {moneyName(currency)}</dt>
+              <dd>{money(value, currency)}</dd>
+            </div>
+          )}
           <div>
             <dt>What it cost</dt>
-            <dd>{money(cost)}</dd>
+            <dd>{money(cost, currency)}</dd>
           </div>
           <div>
             <dt>Gain so far</dt>
-            <dd className={priced ? gainClass(value - cost) : ""}>{priced ? signedMoney(value - cost) : "—"}</dd>
+            <dd className={priced ? gainClass(value - cost) : ""}>
+              {priced ? signedMoney(value - cost, currency) : "—"}
+            </dd>
           </div>
           <div>
             <dt>From coins sold</dt>
-            <dd className={gainClass(realized)}>{signedMoney(realized)}</dd>
+            <dd className={gainClass(realized)}>{signedMoney(realized, currency)}</dd>
           </div>
         </dl>
         {!priced && (
@@ -205,10 +215,9 @@ export function Crypto({
           ))}
         </ul>
         <p className="footnote">
-          What a coin cost is the average of what you paid, in US dollars, and moving it between your accounts doesn't
-          change it. Fees are spending, not part of what it cost. "From coins sold" is what you made selling or spending
-          coins, beyond what they cost. These figures are for your own view: they aren't a tax calculation or investment
-          advice.
+          What a coin cost is the average of what you paid, and moving it between your accounts doesn't change it. Fees
+          are spending, not part of what it cost. "From coins sold" is what you made selling or spending coins, beyond
+          what they cost. These figures are for your own view: they aren't a tax calculation or investment advice.
         </p>
       </section>
     </>

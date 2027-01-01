@@ -2,21 +2,20 @@ import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, CircleAlert, TriangleAlert } from "lucide-react";
 import type { Book, BudgetLine, Budgets, SpendingMonths } from "../../shared/protocol.ts";
 import { api, describeError } from "../api.ts";
-import { addMonths, localDate, money, showMonth } from "../format.ts";
-
-/** Whole dollars, for a table where cents would only crowd it. */
-const wholeDollars = (cents: number) =>
-  cents === 0 ? "—" : `${cents < 0 ? "−" : ""}$${Math.round(Math.abs(cents) / 100).toLocaleString("en-US")}`;
+import { addMonths, localDate, money, showMonth, wholeMoney } from "../format.ts";
+import { moneyName, useSettings } from "../settings.ts";
 
 function BudgetRow({ name, line, month, onSet }: { name: string; line: BudgetLine; month: string; onSet: () => void }) {
-  const { budget, spent, spentUsd, missingRate } = line;
+  const { budget, spent, missingRate } = line;
+  const { currency } = useSettings();
   if (!budget) {
     return (
       <li className="budget-row">
         <div className="budget-top">
           <span>{name}</span>
-          <span className="amount">{money(spentUsd)}</span>
+          <span className="amount">{money(spent, currency)}</span>
         </div>
+        {missingRate && <small className="muted">Some spending isn't counted for want of a rate</small>}
         <button type="button" className="link budget-set" onClick={onSet}>
           Set a budget
         </button>
@@ -70,6 +69,8 @@ export function Spending({
   version: number;
   onBudget: (line: BudgetLine, month: string, name: string) => void;
 }) {
+  const { currency } = book.settings;
+  const whole = (amount: number) => (amount === 0 ? "—" : wholeMoney(amount, currency));
   const thisMonth = localDate().slice(0, 7);
   const [month, setMonth] = useState(thisMonth);
   const [budgets, setBudgets] = useState<Budgets | null>(null);
@@ -95,7 +96,7 @@ export function Spending({
   }, [month, version]);
 
   const budgeted = budgets?.lines.filter((l) => l.budget) ?? [];
-  const others = (budgets?.lines.filter((l) => !l.budget) ?? []).sort((a, b) => b.spentUsd - a.spentUsd);
+  const others = (budgets?.lines.filter((l) => !l.budget) ?? []).sort((a, b) => b.spent - a.spent);
   const name = (l: BudgetLine) => names.get(l.category) ?? "";
 
   return (
@@ -179,7 +180,7 @@ export function Spending({
               <table className="months-table">
                 <thead>
                   <tr>
-                    <th scope="col">In US dollars</th>
+                    <th scope="col">In {moneyName(currency)}</th>
                     {months.months.map((m) => (
                       <th key={m} scope="col">
                         {m}
@@ -191,8 +192,8 @@ export function Spending({
                   {months.categories.map((c) => (
                     <tr key={c.category}>
                       <th scope="row">{names.get(c.category)}</th>
-                      {c.usd.map((v, i) => (
-                        <td key={months.months[i]}>{wholeDollars(v)}</td>
+                      {c.totals.map((v, i) => (
+                        <td key={months.months[i]}>{whole(v)}</td>
                       ))}
                     </tr>
                   ))}
@@ -201,23 +202,25 @@ export function Spending({
                   <tr>
                     <th scope="row">Money out</th>
                     {months.moneyOut.map((v, i) => (
-                      <td key={months.months[i]}>{wholeDollars(v)}</td>
+                      <td key={months.months[i]}>{whole(v)}</td>
                     ))}
                   </tr>
                   <tr>
                     <th scope="row">Money in</th>
                     {months.moneyIn.map((v, i) => (
-                      <td key={months.months[i]}>{wholeDollars(v)}</td>
+                      <td key={months.months[i]}>{whole(v)}</td>
                     ))}
                   </tr>
                 </tfoot>
               </table>
             </div>
           )}
-          <p className="footnote">
-            <CircleAlert aria-hidden className="inline-icon" /> Each entry counts at the dollars it was saved with, as
-            on Home.
-          </p>
+          {months.missingRate && (
+            <p className="footnote">
+              <CircleAlert aria-hidden className="inline-icon" /> Some of it isn't counted, for want of an exchange
+              rate.
+            </p>
+          )}
         </section>
       )}
     </>

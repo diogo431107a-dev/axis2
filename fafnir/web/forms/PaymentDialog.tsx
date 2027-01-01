@@ -12,8 +12,8 @@ import { localDate, money, parseAmount, plainAmount } from "../format.ts";
 import { Dialog } from "../ui/Dialog.tsx";
 import { AmountInput } from "./AmountInput.tsx";
 import { DeleteEntry } from "./DeleteEntry.tsx";
-import { Dollars } from "./Dollars.tsx";
-import { typedUsd, useTypedDollars } from "./typed.ts";
+import { Value } from "./Value.tsx";
+import { typedUsd, useTypedValue } from "./typed.ts";
 import { DateField } from "./DateField.tsx";
 
 /** Records a payment on a loan, or changes one: a total, and how much of it was interest. */
@@ -45,7 +45,7 @@ export function PaymentDialog({
   const [account, setAccount] = useState(entry?.account ?? accounts[0]?.id ?? "");
   const [date, setDate] = useState(entry?.date ?? localDate());
   const [memo, setMemo] = useState(entry?.memo ?? "");
-  const typed = useTypedDollars();
+  const typed = useTypedValue(currency, date);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -55,8 +55,6 @@ export function PaymentDialog({
   // What's owed before this payment: changing one puts its own part back first.
   const owed = (borrowed ? -loan.balance : loan.balance) + (entry ? entry.amount - (entry.interest?.amount ?? 0) : 0);
   const left = offLoan === null ? null : owed - offLoan;
-  const unchanged =
-    entry && total === entry.amount && interest === (entry.interest?.amount ?? 0) && date === entry.date;
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -67,7 +65,7 @@ export function PaymentDialog({
     if (!account) return setError(`Pick the account it went through.`);
     if (!date) return setError("Pick a date.");
     const usd = typedUsd(typed, currency, total);
-    if (usd === null) return setError("Type the US dollar amount, like 18.45.");
+    if (usd === null) return setError("Type what it was worth, like 18.45.");
 
     const details = {
       kind: borrowed ? ("repaid" as const) : ("collected" as const),
@@ -123,13 +121,7 @@ export function PaymentDialog({
           <AmountInput currency={currency} value={totalText} onChange={setTotalText} />
           {!entry && lastTotal && <small>Starts from your last payment. Change it if this one was different.</small>}
         </label>
-        <Dollars
-          currency={currency}
-          amount={total}
-          date={date}
-          typed={typed}
-          saved={unchanged ? entry.usd : undefined}
-        />
+        <Value currency={currency} amount={total} typed={typed} />
 
         <label className="field">
           <span>Of which interest (optional)</span>

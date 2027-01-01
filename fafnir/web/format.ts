@@ -6,7 +6,7 @@ import type { Currency, IsoDate, MoneyKind, WorthPart } from "../shared/protocol
 /** Whether an account's balance below zero is what the user owes on it, rather than an overdraft. */
 export const holdsDebt = (account: { kind: MoneyKind }) => account.kind === "card" || account.kind === "borrowed";
 
-export function plainAmount(amount: number, currency: Currency = "USD"): string {
+export function plainAmount(amount: number, currency: Currency): string {
   return amountDigits(amount, currency, true);
 }
 
@@ -14,12 +14,22 @@ export function plainAmount(amount: number, currency: Currency = "USD"): string 
 export const symbolOf = (currency: Currency | undefined): string =>
   currency === undefined || currency === "USD" ? "$" : currency === "BRL" ? "R$" : currency;
 
-export function money(amount: number, currency: Currency = "USD"): string {
+export function money(amount: number, currency: Currency): string {
   const sign = amount < 0 ? "−" : "";
   if (isCoin(currency)) return `${sign}${plainAmount(amount, currency)} ${currency}`;
   const symbol = currency === "BRL" ? "R$ " : "$";
   return `${sign}${symbol}${plainAmount(amount, currency)}`;
 }
+
+/** Everyday money without its cents, for a table or a chart where they would only crowd it. */
+export function wholeMoney(amount: number, currency: Currency): string {
+  const whole = Math.round(Math.abs(amount) / 100).toLocaleString("en-US");
+  return `${amount < 0 ? "−" : ""}${currency === "BRL" ? "R$ " : "$"}${whole}`;
+}
+
+/** An amount with its sign even when it's above zero, for what was gained or changed. */
+export const signedMoney = (amount: number, currency: Currency): string =>
+  `${amount > 0 ? "+" : ""}${money(amount, currency)}`;
 
 /**
  * What the user typed, in the currency's smallest unit; null if it can't be read. Takes both 1,234.56

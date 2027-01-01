@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight, CircleAlert, HandCoins, Plus } from "lucide-
 import type { LoanKind, LoanSummary, Loans as LoansData } from "../../shared/protocol.ts";
 import { api, describeError } from "../api.ts";
 import { money, showDate } from "../format.ts";
+import { useSettings } from "../settings.ts";
 
 export interface LoanActions {
   onPayment: (loan: LoanSummary) => void;
@@ -13,7 +14,7 @@ export interface LoanActions {
 }
 
 function LoanCard({ loan, actions }: { loan: LoanSummary; actions: LoanActions }) {
-  const { currency, left, paidOff, taken, interest, overpaid, lastPayment, usdLeft, closed } = loan;
+  const { currency, left, paidOff, taken, interest, overpaid, lastPayment, closed } = loan;
   const borrowed = loan.kind === "borrowed";
   // Measured against what's been paid and what's left, so interest added later keeps the bar honest.
   const whole = paidOff + left;
@@ -28,7 +29,6 @@ function LoanCard({ loan, actions }: { loan: LoanSummary; actions: LoanActions }
         <div className="row-end">
           <span className="coin-value amount">{money(left, currency)}</span>
           <small className="muted">{left === 0 ? "nothing left" : borrowed ? "left to pay" : "left to get back"}</small>
-          {currency !== "USD" && usdLeft !== null && left > 0 && <small className="muted">≈ {money(usdLeft)}</small>}
         </div>
       </div>
       {whole > 0 && (
@@ -94,6 +94,7 @@ export function Loans({
   onAdd: () => void;
   actions: LoanActions;
 }) {
+  const { currency } = useSettings();
   const [data, setData] = useState<LoansData | null>(null);
   const [error, setError] = useState("");
   const [showClosed, setShowClosed] = useState(false);
@@ -142,8 +143,8 @@ export function Loans({
 
   const open = data.loans.filter((l) => !l.closed);
   const closed = data.loans.filter((l) => l.closed);
-  const total = (kind: LoanKind) => open.filter((l) => l.kind === kind).reduce((sum, l) => sum + (l.usdLeft ?? 0), 0);
-  const unknown = open.some((l) => l.usdLeft === null);
+  const total = (kind: LoanKind) => open.filter((l) => l.kind === kind).reduce((sum, l) => sum + (l.valueLeft ?? 0), 0);
+  const unknown = open.some((l) => l.valueLeft === null);
 
   return (
     <>
@@ -167,7 +168,7 @@ export function Loans({
             <section key={kind} className="account-group">
               <div className="loan-section">
                 <h2>{TITLES[kind]}</h2>
-                <span className="amount">{money(total(kind))}</span>
+                <span className="amount">{money(total(kind), currency)}</span>
               </div>
               <ul className="account-cards">
                 {loans.map((l) => (

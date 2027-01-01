@@ -12,9 +12,10 @@ import {
 } from "../../shared/protocol.ts";
 import { ApiFailure, api, describeError } from "../api.ts";
 import { KIND_NAMES, localDate, parseAmount } from "../format.ts";
+import { useSettings } from "../settings.ts";
 import { Dialog } from "../ui/Dialog.tsx";
-import { Dollars, ReadAs } from "./Dollars.tsx";
-import { typedUsd, useTypedDollars } from "./typed.ts";
+import { ReadAs, Value } from "./Value.tsx";
+import { typedUsd, useTypedValue } from "./typed.ts";
 import { DateField } from "./DateField.tsx";
 
 const KIND_HINTS: Record<MoneyKind, string> = {
@@ -43,14 +44,17 @@ export function AccountDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const settings = useSettings();
   const [id] = useState(() => crypto.randomUUID());
   const [name, setName] = useState(account?.name ?? "");
   const [kind, setKind] = useState<MoneyKind>(account?.kind ?? startAs ?? "bank");
-  const [currency, setCurrency] = useState<Currency>(account?.currency ?? (startAs === "crypto" ? "BTC" : "BRL"));
+  const [currency, setCurrency] = useState<Currency>(
+    account?.currency ?? (startAs === "crypto" ? settings.coin : settings.currency),
+  );
   const [group, setGroup] = useState(account?.group ?? "");
   const [startingText, setStartingText] = useState("");
   const [date, setDate] = useState(localDate());
-  const typed = useTypedDollars();
+  const typed = useTypedValue(currency, date);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -69,7 +73,7 @@ export function AccountDialog({
 
   const changeKind = (next: MoneyKind) => {
     setKind(next);
-    if ((next === "crypto") !== isCoin(currency)) setCurrency(next === "crypto" ? "BTC" : "BRL");
+    if ((next === "crypto") !== isCoin(currency)) setCurrency(next === "crypto" ? settings.coin : settings.currency);
   };
 
   async function run(work: () => Promise<unknown>) {
@@ -94,7 +98,7 @@ export function AccountDialog({
     }
     if (starting === null) return setError("Type the amount, like 1,250.00.");
     const usd = typedUsd(typed, currency, starting);
-    if (usd === null) return setError("Type the US dollar amount, like 18.45.");
+    if (usd === null) return setError("Type what it was worth, like 18.45.");
     const created: NewAccount = {
       id,
       name,
@@ -190,9 +194,7 @@ export function AccountDialog({
                 <DateField value={date} onChange={setDate} />
               </label>
             </div>
-            {starting !== 0 && (
-              <Dollars currency={currency} amount={starting} date={date} typed={typed} asCost={holdsCoin} />
-            )}
+            {starting !== 0 && <Value currency={currency} amount={starting} typed={typed} asCost={holdsCoin} />}
           </>
         )}
 

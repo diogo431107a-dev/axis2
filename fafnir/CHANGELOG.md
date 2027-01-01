@@ -2,6 +2,13 @@
 
 What changed in Fafnir, newest first. Each version is tagged in git as `fafnir-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
+## Unreleased
+
+- **One main currency.** **Settings…**, in the sidebar, sets the currency of every total and report: US dollars, as until now, or reais. In reais, what you spent or received in reais counts exactly as typed, whatever the dollar did, and what you bought with reais counts as what you paid. Each account keeps its own currency, and none of your entries change, so you can switch back and forth.
+- **One main crypto**, Bitcoin unless you pick another in Settings. The Crypto page adds up all your coins in it, with what they're worth in your main currency below, and new crypto accounts start with it.
+- **No more exchange rates on the pages.** Every account, entry, loan and thing you own shows one amount, in its own currency. Only coins also say what they're worth, in your main currency. The forms no longer show the day's rate either, or offer to type an entry's dollars: they ask what an amount was worth only if no rate is known for that day, and an exchange says so if its two amounts are more than 10% away from the day's rate.
+- New accounts, loans, budgets and things you own start in your main currency instead of always in reais.
+
 ## 0.0.8 — 2026-12-15
 
 - **Dates the suite's way.** Dates read `2026-01-01` and months `2026-12` everywhere, including every label of the chart and the spending table, whatever language your browser is set to. Every date field is typed as `2026-10-13` (`20261013` works too) or picked from a small month, Monday first, by its calendar button, instead of the browser's own date picker.

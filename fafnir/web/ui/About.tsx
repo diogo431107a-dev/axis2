@@ -25,7 +25,7 @@ export function AboutButton({ children }: { children: ReactNode }) {
               <div>
                 <p className="about-name">Fafnir Personal Finances</p>
                 <p className="about-what">
-                  What you have, what you owe and where your money goes, in US dollars. Also known as FPF.
+                  What you have, what you owe and where your money goes, in US dollars or reais. Also known as FPF.
                 </p>
               </div>
             </div>

@@ -153,6 +153,13 @@ const migrations: ((db: DatabaseSync) => void)[] = [
   (db) => {
     db.exec("CREATE TABLE meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL)");
   },
+  // v9: how each user wants their money shown: the currency of every total, and the coin crypto adds up in.
+  (db) => {
+    db.exec(`
+      ALTER TABLE books ADD COLUMN currency TEXT NOT NULL DEFAULT 'USD';
+      ALTER TABLE books ADD COLUMN coin TEXT NOT NULL DEFAULT 'BTC';
+    `);
+  },
 ];
 
 /** Opens (creating if needed) the database at `file`, or ":memory:", at the latest schema. */

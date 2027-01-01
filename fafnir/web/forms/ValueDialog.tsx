@@ -4,8 +4,8 @@ import { ApiFailure, api, describeError } from "../api.ts";
 import { localDate, money, parseAmount, plainAmount } from "../format.ts";
 import { Dialog } from "../ui/Dialog.tsx";
 import { AmountInput } from "./AmountInput.tsx";
-import { Dollars } from "./Dollars.tsx";
-import { typedUsd, useTypedDollars } from "./typed.ts";
+import { Value } from "./Value.tsx";
+import { typedUsd, useTypedValue } from "./typed.ts";
 import { DateField } from "./DateField.tsx";
 
 /** A new value for something the user owns, recorded as the difference. */
@@ -22,7 +22,7 @@ export function ValueDialog({
   const [id] = useState(() => crypto.randomUUID());
   const [text, setText] = useState(plainAmount(asset.balance, currency));
   const [date, setDate] = useState(localDate());
-  const typed = useTypedDollars();
+  const typed = useTypedValue(currency, date);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -35,7 +35,7 @@ export function ValueDialog({
     if (value === null || value < 0) return setError("Type what it's worth, like 58,000.00.");
     if (!date) return setError("Pick a date.");
     const usd = typedUsd(typed, currency, difference ?? 0);
-    if (usd === null) return setError("Type the US dollar amount of the difference, like 18.45.");
+    if (usd === null) return setError("Type what the difference was worth, like 18.45.");
     setSaving(true);
     try {
       const body: NewValue = { id, date, value, ...(usd === undefined ? {} : { usd }) };
@@ -71,7 +71,7 @@ export function ValueDialog({
             value so far.
           </p>
         )}
-        {typed.typing && <Dollars currency={currency} amount={difference} date={date} typed={typed} />}
+        {typed.typing && <Value currency={currency} amount={difference} typed={typed} />}
         {error && (
           <p className="form-error" role="alert">
             {error}

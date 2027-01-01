@@ -3,8 +3,8 @@ import { isLoan, type BalanceCheck, type BalanceCheckResult, type MoneyAccount }
 import { ApiFailure, api, describeError } from "../api.ts";
 import { localDate, money, parseAmount } from "../format.ts";
 import { Dialog } from "../ui/Dialog.tsx";
-import { Dollars, ReadAs } from "./Dollars.tsx";
-import { typedUsd, useTypedDollars } from "./typed.ts";
+import { ReadAs, Value } from "./Value.tsx";
+import { typedUsd, useTypedValue } from "./typed.ts";
 import { DateField } from "./DateField.tsx";
 
 /** Check balance: compares what the bank shows with what is recorded, and adds any difference. */
@@ -20,7 +20,7 @@ export function CheckDialog({
   const [id] = useState(() => crypto.randomUUID());
   const [text, setText] = useState("");
   const [date, setDate] = useState(localDate());
-  const typed = useTypedDollars();
+  const typed = useTypedValue(account.currency, date);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<BalanceCheckResult | null>(null);
@@ -38,7 +38,7 @@ export function CheckDialog({
     // The dollars are for the difference, which only the server knows; the form asks for them only
     // if there is no rate.
     const usd = typedUsd(typed, account.currency, actual - account.balance);
-    if (usd === null) return setError("Type the US dollar amount of the difference, like 18.45.");
+    if (usd === null) return setError("Type what the difference was worth, like 18.45.");
     setSaving(true);
     try {
       const body: BalanceCheck = { id, date, actual, ...(usd === undefined ? {} : { usd }) };
@@ -94,12 +94,7 @@ export function CheckDialog({
           </label>
         </div>
         {typed.typing && (
-          <Dollars
-            currency={account.currency}
-            amount={actual === null ? null : actual - account.balance}
-            date={date}
-            typed={typed}
-          />
+          <Value currency={account.currency} amount={actual === null ? null : actual - account.balance} typed={typed} />
         )}
         {error && (
           <p className="form-error" role="alert">
