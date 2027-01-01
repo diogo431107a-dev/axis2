@@ -1,5 +1,10 @@
 # Chronos changelog
 
+## Unreleased
+
+- **Newer mail library.** The library that sends Chronos's mail is up to date, which clears the security warnings about its old version. Nothing changes in the mails.
+- **A memory limit.** Chronos can't use more than 1 GB of memory, far more than it needs. Past that it restarts, instead of crowding out the mail server.
+
 ## 0.0.16 — 2026-12-20
 
 - Nothing changes on screen. Inside the database, the list of who a calendar is shared with now calls its column `person` instead of `username`. It always held the person's Heimdall id, never their username; the old name could have led a future change to store usernames, which can change. Chronos renames it by itself the first time it starts; shares stay as they are.
