@@ -92,7 +92,7 @@ export function stoaPage({ user, csrf, answers, countries, change, axis }: StoaP
   <section class="band red" id="end"><div class="in"><h2>And one last number</h2><button class="st" data-pop="today"><span class="n">1</span></button><p id="endp"></p><div class="acts"><button class="alt" id="again">Leave the porch</button></div></div></section>
 </main>
 <div id="tip" role="tooltip" hidden></div>
-<div id="fin" hidden><img src="${ASSETS}seneca.webp" alt="A rain-wet marble statue of Seneca, seated in thought beside an open scroll"><div id="leaf"><p id="lat" lang="la"></p><div id="eng"><p>Men covetously guard their property from waste, but when it comes to waste of time, they are most prodigal of that of which it would become them to be sparing.</p><cite>Seneca, De brevitate vitae, 3.1</cite></div></div></div>
+<div id="fin" hidden><img src="${ASSETS}seneca.webp" alt="A rain-wet marble statue of Seneca, seated in thought beside an open scroll"><div id="leaf"><p id="lat" lang="la"></p><div id="eng"><p>Men covetously guard their property from waste, but when it comes to waste of time, they are most prodigal of that of which it would become them to be sparing.</p><cite>Seneca, De brevitate vitae, 3.1</cite></div><button class="alt" id="listen" aria-describedby="mute">Listen</button><p id="mute" role="status" hidden>The recording couldn’t be played.</p></div></div>
 </body>
 </html>`;
 }

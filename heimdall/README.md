@@ -87,7 +87,7 @@ Stoa (`/stoa`) is a life clock in the spirit of the Stoics. It opens from the sm
 - **The life clock is the one 12-hour clock in Axis 2:** born at midnight, gone by 11:59 PM. Every real date and time is written the suite's way.
 - **"Your time in Axis"** is the total active time on Home, since the first day any was counted.
 - **Its security policy is its own** (`STOA_CSP`): files only from Heimdall, no inline styles or scripts. Every other page keeps the strict one. Scripts write `data-css="…"` instead of `style="…"` (`dom.ts`).
-- **A recording plays on the way out** (`seneca.mp3`, 19 seconds), from the moment the words start falling. Leaving fades it out. If the browser refuses sound or the file is late, the page is the same in silence (`voice.ts`).
+- **A recording can be played on the way out** (`seneca.mp3`, 19 seconds), with the Listen button under the last passage. It never plays on its own, and is fetched only when the button is pressed (`voice.ts`).
 - **Passages are word for word** from published translations. The calculations must keep giving the numbers in `server/stoa-expected.json`.
 - **Credits:** life expectancy from the UN's World Population Prospects 2024; cities from GeoNames (CC BY 4.0); the fonts GFS Didot and Commissioner (OFL, licences beside them). The pictures are the owner's, and the owner supplied the recording.
 

@@ -81,7 +81,24 @@ export function sendFile(
     res.end();
     return;
   }
-  res.writeHead(200, { ...headers, "Content-Type": file.type, "Content-Length": file.body.length });
+  const type = { ...headers, "Content-Type": file.type, "Accept-Ranges": "bytes" };
+  // Safari plays a recording only from a server that can send it in parts.
+  const range = /^bytes=(\d{1,12})-(\d{0,12})$/.exec(req.headers.range ?? "");
+  const size = file.body.length;
+  if (range && !req.headers["if-range"]) {
+    const from = Number(range[1]);
+    const to = Math.min(range[2] ? Number(range[2]) : size - 1, size - 1);
+    if (from > to) {
+      res.writeHead(416, { ...headers, "Content-Range": `bytes */${size}` });
+      res.end();
+      return;
+    }
+    const part = file.body.subarray(from, to + 1);
+    res.writeHead(206, { ...type, "Content-Range": `bytes ${from}-${to}/${size}`, "Content-Length": part.length });
+    res.end(part);
+    return;
+  }
+  res.writeHead(200, { ...type, "Content-Length": size });
   res.end(file.body);
 }
 

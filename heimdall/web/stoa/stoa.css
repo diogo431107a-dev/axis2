@@ -877,6 +877,14 @@ body::after {
   margin-top: 12px;
   color: #5c4531;
 }
+#listen {
+  margin-top: clamp(16px, 2vw, 26px);
+  min-width: 7em;
+}
+#mute {
+  font-size: 15px;
+  margin-top: 10px;
+}
 #fin .in2 {
   opacity: 1 !important;
 }
