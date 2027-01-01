@@ -547,6 +547,53 @@ describe("forgotten password and email change", () => {
     assert.equal(t.app.users.byUsername("sam")!.email, "sam2@example.com");
   });
 
+  for (const how of ["reset", "changed"] as const) {
+    test(`a new password (${how}) cancels an email change that was waiting`, async () => {
+      const t = await startApp(); // its own: emails are limited per address
+      after(() => t.close());
+      const name = `waiting-${how}`;
+      await t.makeUser(name, PASSWORD);
+      const other = t.browser();
+      await other.signIn(name, PASSWORD);
+      const csrf = await other.csrf("/account");
+      await other.post("/account/email", { csrf, email: `${how}@elsewhere.example`, password: PASSWORD });
+      const link = linkIn(t.mailer, `${how}@elsewhere.example`);
+
+      const b = t.browser();
+      const fresh = { password: "another long one", confirm: "another long one" };
+      if (how === "reset") {
+        await b.post("/forgot", { email: `${name}@example.com` });
+        const token = linkIn(t.mailer, `${name}@example.com`).searchParams.get("token")!;
+        assert.equal((await b.post("/reset", { token, ...fresh })).location, "/?done=reset");
+      } else {
+        await b.signIn(name, PASSWORD);
+        await b.post("/account/password", { csrf: await b.csrf("/account"), current: PASSWORD, ...fresh });
+        assert.match((await b.get("/account")).text, /email change that was waiting is cancelled/);
+      }
+      const late = await other.post("/email-change", { token: link.searchParams.get("token")! });
+      assert.equal(late.status, 410);
+      assert.equal(t.app.users.byUsername(name)!.email, `${name}@example.com`);
+    });
+  }
+
+  test("an email change cancels a password link sent to the old address", async () => {
+    const t = await startApp();
+    after(() => t.close());
+    await t.makeUser("moving", PASSWORD);
+    const b = t.browser();
+    await b.post("/forgot", { email: "moving@example.com" });
+    const token = linkIn(t.mailer, "moving@example.com").searchParams.get("token")!;
+    await b.signIn("moving", PASSWORD);
+    await b.post("/account/email", {
+      csrf: await b.csrf("/account"),
+      email: "moved@example.com",
+      password: PASSWORD,
+    });
+    await b.post("/email-change", { token: linkIn(t.mailer, "moved@example.com").searchParams.get("token")! });
+    const r = await b.post("/reset", { token, password: "another long one", confirm: "another long one" });
+    assert.equal(r.status, 410);
+  });
+
   test("changing the password signs out the other devices but not this one", async () => {
     await t.makeUser("tia", PASSWORD);
     const here = t.browser();

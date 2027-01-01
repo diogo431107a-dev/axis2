@@ -35,6 +35,7 @@ async function boot() {
     if (fresh) setCards(fresh.cards);
   });
   keepSaved(game, setSaveStatus);
+  document.querySelector<HTMLElement>(".top")!.hidden = false;
   render();
 }
 

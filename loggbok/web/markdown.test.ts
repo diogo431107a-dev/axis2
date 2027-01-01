@@ -46,3 +46,12 @@ test("links go only to http(s) addresses, and can't break out of their attribute
 test("an image is its description: nothing is fetched", () => {
   assert.equal(markdown("![a cat](https://example.com/cat.png)").trim(), "<p>a cat</p>");
 });
+
+test("text after an opening tag is text too", () => {
+  for (const tag of ["code", "pre", "kbd", "script"]) {
+    for (const source of [`a <${tag}> <img/src=x>`, `<${tag}> <a/href=//example.com>x</a>`, `- <${tag}> <h1/id=x>`]) {
+      assert.doesNotMatch(markdown(source), /<(img|a|h1|code|pre|kbd|script)\b/i, source);
+    }
+  }
+  assert.match(markdown("a &lt; b & c <d"), /a &lt; b &amp; c &lt;d/);
+});

@@ -9,6 +9,10 @@ import { Marked } from "marked";
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => ESCAPES[c] ?? c);
 
+/** The same, leaving an entity already written in the text (&lt;) as it is, as Markdown does. */
+const escapeText = (text: string) =>
+  text.replace(/&(?!#\d{1,7};|#x[\da-f]{1,6};|\w+;)|[<>"']/gi, (c) => ESCAPES[c] ?? c);
+
 const marked = new Marked({
   gfm: true,
   breaks: true,
@@ -21,6 +25,10 @@ const marked = new Marked({
       return `<a href="${escapeHtml(href)}" target="_blank" rel="nofollow ugc noopener noreferrer">${text}</a>`;
     },
     image: ({ text }) => escapeHtml(text),
+    // Always escaped here: marked's own renderer trusts text after an opening <code> or <pre>.
+    text(token) {
+      return "tokens" in token && token.tokens ? this.parser.parseInline(token.tokens) : escapeText(token.text);
+    },
   },
 });
 

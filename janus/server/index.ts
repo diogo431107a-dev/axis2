@@ -68,10 +68,6 @@ app.get("/healthz", (_req, res) => {
   res.type("text/plain").set("Cache-Control", "no-store").send("ok");
 });
 
-// A data file holds a whole vault, attachments included; anything else is at most one entry and its
-// attachments. The limits on attachments (LIMITS) are set so that both fit.
-app.use(["/api/data", "/api/data.csv"], express.json({ limit: "64mb" }));
-app.use(express.json({ limit: "10mb" }));
 app.use("/api", auth.sameOriginWrites, auth.requireUser, (req, res, next) => {
   res.set("Cache-Control", "no-store");
   // A page names the user (their Heimdall id) whose vault it shows. If someone else has signed in since (in another
@@ -82,6 +78,11 @@ app.use("/api", auth.sameOriginWrites, auth.requireUser, (req, res, next) => {
   }
   next();
 });
+// Bodies are read only once the user is known: anyone could send large ones otherwise.
+// A data file holds a whole vault, attachments included; anything else is at most one entry and its
+// attachments. The limits on attachments (LIMITS) are set so that both fit.
+app.use(["/api/data", "/api/data.csv"], express.json({ limit: "64mb" }));
+app.use("/api", express.json({ limit: "10mb" }));
 
 const owner = (req: express.Request) => auth.user(req).id;
 

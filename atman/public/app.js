@@ -2501,6 +2501,7 @@ import { addOutline, parseOpml, toOpml } from "/opml.js";
         S = load(seed());
         save();
       }
+      $("header").hidden = false;
       render(1);
       pullMail();
     } catch (e) {

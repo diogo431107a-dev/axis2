@@ -52,6 +52,12 @@ export class Tokens {
     return { userId: r.user_id, newEmail: r.new_email };
   }
 
+  /** Makes the links of these kinds already sent to the user stop working. Returns how many did. */
+  cancel(userId: string, ...purposes: Purpose[]): number {
+    const stmt = this.db.prepare("DELETE FROM email_tokens WHERE user_id = ? AND purpose = ?");
+    return purposes.reduce((n, purpose) => n + Number(stmt.run(userId, purpose).changes), 0);
+  }
+
   sweep(): void {
     this.db.prepare("DELETE FROM email_tokens WHERE expires_at <= ?").run(this.clock());
   }

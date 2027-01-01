@@ -1,5 +1,9 @@
 # Valgrind changelog
 
+## Unreleased
+
+- **Nothing shows before you sign in.** On a slow connection, Valgrind's title screen appeared for a moment before the sign-in page. Now there is only "Opening the gate…" until Heimdall answers.
+
 ## 0.0.2 — 2026-12-16
 
 - **Valgrind is new.** A turn-based 3D RPG: four heroes (a knight, a sorceress, a cleric and a rogue) walk a ring road, open the coffers the old watch left, fight what climbs out of the hollows, and face the Ashen Wyrm behind the gate. It is the Embergate pilot you played as a Claude artifact, renamed and with the same rules, now in Axis 2 for Tier 2 and up. Sign in through Heimdall as in every module.

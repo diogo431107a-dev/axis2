@@ -2,6 +2,10 @@
 
 What changed in Yggdrasil, newest first. Each version is tagged in git as `yggdrasil-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
+## Unreleased
+
+- **Strangers can't slow Yggdrasil down.** Yggdrasil read what it was sent before checking who sent it, so large requests from anyone could make it stop answering. It checks the sign-in first now.
+
 ## 0.0.19 — 2026-12-31
 
 - Nothing changes in the app: one of its automatic tests, which always failed on Windows, now passes there too.

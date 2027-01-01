@@ -1,5 +1,9 @@
 # Atman changelog
 
+## Unreleased
+
+- **Nothing shows before you sign in.** On a slow connection, Atman's top bar appeared for a moment before the sign-in page. Now there is only a line saying it is opening until Heimdall answers. No data was ever shown there.
+
 ## 0.0.23 — 2026-12-17
 
 - **To and from Yggdrasil, as an outline (OPML).** **Your data** can now download or copy your workspaces as an OPML outline, all of them or just one, with or without what's completed. In Yggdrasil, import it from its own Your data: lists, projects with their plans and actions, agendas, reference and horizons come in as nested bullets, contexts as `@mentions` and days as date chips. Dynalist reads it too. Trash, PINs and review history stay out, so the JSON file is still your backup.

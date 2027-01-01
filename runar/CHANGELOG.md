@@ -1,5 +1,9 @@
 # Runar changelog
 
+## Unreleased
+
+- **Safer pages.** A page with certain HTML typed in it could show some of it as real HTML, such as a picture or a link, instead of as the text typed. It is always text now, in the wiki and in the editor's preview.
+
 ## 0.0.2 — 2026-12-16
 
 - **Runar, Ganso Azul's wiki**, at `https://www.gansoazul.com.br/wiki/`. Anyone can read it without an account; Heimdall users on Tier 2, Tier 3 and admins write. Pages are Markdown, with tables and lists, and `[[Page name]]` links one page to another: a link to a page nobody has written yet shows in vermilion and opens the editor for it. Each page lists the pages that link to it. The sidebar has every page from A to Z and the latest changes; search finds words in titles and text.

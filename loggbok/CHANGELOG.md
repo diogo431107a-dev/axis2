@@ -1,5 +1,9 @@
 # Loggbok changelog
 
+## Unreleased
+
+- **Safer view mode.** An entry with certain HTML typed in it could show some of it as real HTML, such as a picture or a link, instead of as the text typed. It is always text now. This matters most for entries shared with you.
+
 ## 0.0.16 — 2026-12-31
 
 - **View mode.** The new **View** button at the bottom shows an entry as formatted text: headings, bold, lists, quotes, code, links and tables written in Markdown. It fills the page, so Edge's **Read aloud** reads the entry from its title. **Edit** (or Esc) goes back.

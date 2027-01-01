@@ -119,3 +119,12 @@ test("line diff", () => {
     b,
   );
 });
+
+test("text after an opening tag is text too", () => {
+  for (const tag of ["code", "pre", "kbd", "script"]) {
+    for (const source of [`a <${tag}> <img/src=x>`, `<${tag}> <a/href=//example.com>x</a>`, `- <${tag}> <h1/id=x>`]) {
+      assert.doesNotMatch(md(source), /<(img|a|h1|code|pre|kbd|script)\b/i, source);
+    }
+  }
+  assert.match(md("a &lt; b & c <d"), /a &lt; b &amp; c &lt;d/);
+});

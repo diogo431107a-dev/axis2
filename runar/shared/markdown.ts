@@ -13,6 +13,9 @@ import { newPageUrl, pageUrl } from "./protocol.ts";
 
 export { escapeHtml };
 
+/** escapeHtml, leaving an entity already written in the text (&lt;) as it is, as Markdown does. */
+const escapeText = (text: string) => text.replace(/&(?!#\d{1,7};|#x[\da-f]{1,6};|\w+;)|[<>"']/gi, (c) => escapeHtml(c));
+
 /** A page's address for a title in a wiki link, or null when no page has it. */
 export type Resolve = (title: string) => string | null;
 
@@ -67,6 +70,10 @@ function renderer(resolve: Resolve): Marked {
         return `<a href="${escapeHtml(href)}"${t} target="_blank" rel="nofollow ugc noopener">${text}</a>`;
       },
       image: ({ text }) => escapeHtml(text),
+      // Always escaped here: marked's own renderer trusts text after an opening <code> or <pre>.
+      text(token) {
+        return "tokens" in token && token.tokens ? this.parser.parseInline(token.tokens) : escapeText(token.text);
+      },
       checkbox: ({ checked }) => `<input type="checkbox" disabled${checked ? " checked" : ""}> `,
     },
   });
