@@ -19,11 +19,10 @@
     "cli": "node --env-file=dev.env server/cli.ts"
   },
   "dependencies": {
-    "nodemailer": "^7.0.10"
+    "nodemailer": "^11.4.1"
   },
   "devDependencies": {
     "@types/node": "catalog:",
-    "@types/nodemailer": "^7.0.3",
     "typescript": "catalog:"
   }
 }
