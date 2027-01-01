@@ -2,7 +2,7 @@
 
 What changed in Fafnir, newest first. Each version is tagged in git as `fafnir-v<version>`. How versions are numbered and released is in [CLAUDE.md](../CLAUDE.md#versions-and-changelogs).
 
-## Unreleased
+## 0.0.10 — 2027-01-01
 
 - **One main currency.** **Settings…**, in the sidebar, sets the currency of every total and report: US dollars, as until now, or reais. In reais, what you spent or received in reais counts exactly as typed, whatever the dollar did, and what you bought with reais counts as what you paid. Each account keeps its own currency, and none of your entries change, so you can switch back and forth.
 - **One main crypto**, Bitcoin unless you pick another in Settings. The Crypto page adds up all your coins in it, with what they're worth in your main currency below, and new crypto accounts start with it.
