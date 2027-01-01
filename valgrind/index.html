@@ -181,11 +181,13 @@
         #cmd{width:auto} .pcard{width:calc(50% - 5px)} #log{display:none}
       }
       [hidden]{display:none!important}
+      /* Only #boot shows until Heimdall says who is signed in (web/main.ts) */
+      .opening #overlay,.opening .box>:not(#boot){display:none}
       #boot{color:var(--gold);letter-spacing:.14em;font-size:12px}
       #boot .btn{margin-top:14px}
     </style>
   </head>
-  <body>
+  <body class="opening">
     <canvas id="c"></canvas>
     <div id="flash"></div>
 

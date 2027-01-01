@@ -22,6 +22,7 @@ async function main() {
     if (err instanceof SignedOutError) return goToSignIn(err);
     return trouble("Valgrind can't be reached. It starts when it is opened, so try again in a moment.");
   }
+  document.body.classList.remove("opening");
   try {
     await import("./game.js");
   } catch (err) {
