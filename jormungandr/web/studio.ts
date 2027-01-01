@@ -1,5 +1,5 @@
 // The card studio, for admins: every card's definition, the prompt of each of its three pictures,
-// and the pictures CivitAI makes from them. Making one of those the card's picture changes the game
+// and the pictures CivitAI makes from them or the admin uploads. Making one of those the card's picture changes the game
 // for everyone: open games take it in the next time they come back into view.
 //
 // The forms are read when they are saved, never drawn again while they are being edited: the takes
@@ -37,9 +37,11 @@ import {
   type SkillKind,
 } from "../shared/rules.ts";
 import {
+  PICTURE,
   PROMPT_LIMITS,
   SAMPLERS,
   readPrompt,
+  wrongShape,
   type PromptDef,
   type StudioSettings,
   type Take,
@@ -314,8 +316,12 @@ function checkForm(form: HTMLFormElement, id: string): CardDef | string {
 
 // ---- A card's pictures -----------------------------------------------------------------------
 
+/** When a take was made, and from which seed or file. */
+const madeH = (t: Take) =>
+  `${when(t.createdAt)} · ${t.uploaded === null ? `seed ${t.seed}` : `uploaded${t.uploaded ? ` from ${esc(t.uploaded)}` : ""}`}`;
+
 function takeH(t: Take): string {
-  const meta = `<span class="muted">${when(t.createdAt)} · seed ${t.seed}</span>`;
+  const meta = `<span class="muted st-made">${madeH(t)}</span>`;
   if (t.status === "working") {
     return `<div class="st-take working"><div class="st-thumb">${icon("loader-2", "animation:spin 1s linear infinite")}<span>Being made…</span></div>${meta}</div>`;
   }
@@ -330,7 +336,7 @@ function takeH(t: Take): string {
 
 function takesH(card: string, stage: number): string {
   const list = data.takes.filter((t) => t.card === card && t.stage === stage);
-  return list.length ? list.map(takeH).join("") : '<p class="muted">No pictures made yet.</p>';
+  return list.length ? list.map(takeH).join("") : '<p class="muted">No pictures yet.</p>';
 }
 
 /** The card as players see it at a stage, and which picture that is. */
@@ -364,6 +370,10 @@ function stagePanelH(c: CardView, k: number): string {
         ${canMake ? `<button class="btn sm" type="button" data-act="cost" data-stage="${k}">${cost ?? "What does it cost?"}</button>` : `<span class="muted">${data.hasKey ? "Choose the checkpoint in Settings first." : "No CivitAI key: see Settings."}</span>`}
       </div>
     </form>
+  </div>
+  <div class="acts">
+    <label class="btn">${icon("upload")}Upload a picture…<input type="file" class="st-upload" data-stage="${k}" accept="image/jpeg,image/png,image/webp" hidden></label>
+    <span class="muted">JPEG, PNG or WebP up to 20 MB, ${PICTURE.width} × ${PICTURE.height} or larger or smaller in the same proportions.</span>
   </div>
   <div class="st-takes" id="takes-${k}">${takesH(c.id, k)}</div>
   </section>`;
@@ -462,7 +472,7 @@ function mainH(): string {
     case "set":
       return setPanelH();
     case "none":
-      return `<section class="panel"><h2>Pick a card</h2><p class="muted">Each card has three pictures: base, +1 and +2. Write each one's prompt, make pictures on CivitAI, and use the one you like: the game shows it to everyone at once.</p></section>`;
+      return `<section class="panel"><h2>Pick a card</h2><p class="muted">Each card has three pictures: base, +1 and +2. Write each one's prompt and make pictures on CivitAI, or upload your own, and use the one you like: the game shows it to everyone at once.</p></section>`;
   }
 }
 
@@ -472,7 +482,7 @@ function render() {
     <button class="btn" data-act="set"${panel.kind === "set" ? ' aria-current="true"' : ""}>${icon("file-export")}Card set</button>
     <button class="btn" data-act="settings"${panel.kind === "settings" ? ' aria-current="true"' : ""}>${icon("settings")}Settings</button>
   </div></div>
-  ${data.hasKey && data.settings.model ? "" : `<p class="st-warn">${data.hasKey ? "Choose the checkpoint in Settings before making pictures." : "There is no CivitAI key: cards and prompts can be edited, but no pictures made. See Settings."}</p>`}
+  ${data.hasKey && data.settings.model ? "" : `<p class="st-warn">${data.hasKey ? "Choose the checkpoint in Settings before making pictures." : "There is no CivitAI key: cards and prompts can be edited and pictures uploaded, but none made. See Settings."}</p>`}
   <div class="st-cols">
     <aside class="st-side"><input id="stFilter" class="st-filter" placeholder="Find a card" value="${esc(filter)}" aria-label="Find a card"><div id="stList">${listH()}</div></aside>
     <div class="st-main" id="stMain">${mainH()}</div>
@@ -616,6 +626,44 @@ async function generate(stage: number) {
   poll();
 }
 
+/** A file as a data: address, the only kind besides the site's own that the page may show pictures from. */
+function dataUrl(file: File): Promise<string> {
+  return new Promise((done, fail) => {
+    const r = new FileReader();
+    r.onload = () => done(String(r.result));
+    r.onerror = () => fail(r.error ?? new Error("The file couldn't be read"));
+    r.readAsDataURL(file);
+  });
+}
+
+/** Adds a picture from the admin's computer to a stage's, as it is, if it shows and has the right shape. */
+async function upload(stage: number, file: File) {
+  if (panel.kind !== "card") return;
+  const card = panel.id;
+  if (file.size > 20 * 1024 * 1024) return toast("The picture is larger than 20 MB");
+  const img = new Image();
+  let url: string;
+  try {
+    url = await dataUrl(file);
+    img.src = url;
+    await img.decode();
+  } catch {
+    return toast("That file can't be shown as a picture");
+  }
+  const wrong = wrongShape(img.naturalWidth, img.naturalHeight);
+  if (wrong) return toast(wrong);
+  toast("Uploading…");
+  const image = url.slice(url.indexOf(",") + 1);
+  const out = await api<Take>("POST", "/studio/uploads", { card, stage, name: file.name, image });
+  if (out.status !== 200) return toast(out.data.error ?? "The picture couldn't be uploaded");
+  // The server may have dropped the stage's oldest take to make room, so its list is the one to show.
+  const list = await api<{ takes: Take[] }>("GET", "/studio/takes");
+  if (list.status === 200) data.takes = list.data.takes;
+  else data.takes.unshift(out.data);
+  redrawPictures();
+  toast("The picture is uploaded: Use makes it the card's");
+}
+
 async function cost(stage: number, button: HTMLButtonElement) {
   if (panel.kind !== "card") return;
   const form = $<HTMLFormElement>(`form.st-prompt[data-stage="${stage}"]`)!;
@@ -661,7 +709,7 @@ function viewTake(id: number) {
   $("#mbox")!.innerHTML =
     `<div class="mhead"><h2>${esc(c?.name ?? t.card)} · ${STAGE_NAMES[t.stage]}</h2><button class="x" data-act="close" aria-label="Close">×</button></div>
     <img class="st-big" src="${esc(t.url)}" alt="">
-    <p class="muted">${when(t.createdAt)} · seed ${t.seed}${t.usedAt ? ` · used ${when(t.usedAt)}` : ""}</p>
+    <p class="muted">${madeH(t)}${t.usedAt ? ` · used ${when(t.usedAt)}` : ""}</p>
     <div class="acts"><button class="btn pri" data-act="takeUse" data-take="${t.id}">${icon("check")}Use it</button><button class="btn" data-act="takeDel" data-take="${t.id}">${icon("trash")}Throw it away</button></div>`;
   $("#ov")!.hidden = false;
 }
@@ -812,10 +860,12 @@ function onInput(e: Event) {
 
 function onChange(e: Event) {
   const t = e.target as HTMLInputElement;
-  if (t.id !== "setFile") return;
+  const uploads = t.classList.contains("st-upload");
+  if (t.id !== "setFile" && !uploads) return;
   const file = t.files?.[0];
   t.value = "";
   if (!file) return;
+  if (uploads) return void upload(Number(t.dataset.stage), file);
   void file.text().then((text) => {
     importing = { name: file.name, text };
     void importStep(false);

@@ -205,6 +205,9 @@ a.brand {
   gap: 4px;
   font-size: 14px;
 }
+.st-made {
+  overflow-wrap: anywhere;
+}
 .st-thumb {
   aspect-ratio: 832 / 1216;
   border-radius: 10px;

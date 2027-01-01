@@ -1,6 +1,6 @@
 // The card studio's rules, shared by the server and the studio page: a picture's prompt, the
-// settings every picture is made with, a take (one picture CivitAI made), and the card-set file
-// that brings cards and their prompts in and out.
+// settings every picture is made with, a take (one picture, made by CivitAI or uploaded), the shape
+// an uploaded picture must have, and the card-set file that brings cards and prompts in and out.
 import { ART_STAGES, CardError, readCardDef, type CardDef } from "./rules.ts";
 
 /** The prompt of one stage's picture: base, +1 or +2. */
@@ -64,7 +64,7 @@ export const DEFAULT_STUDIO: StudioSettings = {
 /** The shape of an SDXL checkpoint's AIR. */
 export const SDXL_CHECKPOINT_AIR = /^urn:air:sdxl:checkpoint:civitai:\d+@\d+$/;
 
-/** One picture asked of CivitAI, and what came of it. */
+/** One picture, asked of CivitAI or uploaded, and what came of it. */
 export interface Take {
   id: number;
   card: string;
@@ -72,7 +72,10 @@ export interface Take {
   /** working: CivitAI is making it; done: it can be used; failed: see error. */
   status: "working" | "done" | "failed";
   error: string | null;
-  seed: number;
+  /** null for an uploaded picture. */
+  seed: number | null;
+  /** The name of the file it was uploaded from; null for one CivitAI made. */
+  uploaded: string | null;
   /** Where the studio shows it, once done. */
   url: string | null;
   createdAt: string;
@@ -84,6 +87,17 @@ export interface Take {
 export const MAX_WORKING = 4;
 /** Takes kept for each card's stage; the oldest unused ones go first. */
 export const TAKES_KEPT = 12;
+
+/** The size a card's picture should be. An uploaded one may be larger or smaller in the same proportions. */
+export const PICTURE = { width: 832, height: 1216 };
+
+/** Why a picture of this size can't be a card's, or null when its proportions are right. */
+export function wrongShape(width: number, height: number): string | null {
+  // A resized picture's sides are rounded to whole pixels, so each may be up to one pixel off.
+  const off = Math.abs(width * PICTURE.height - height * PICTURE.width);
+  if (width > 0 && height > 0 && off <= PICTURE.height) return null;
+  return `The picture is ${width} × ${height}. It must be ${PICTURE.width} × ${PICTURE.height}, or another size in the same proportions`;
+}
 
 // ---- Checking what the studio is sent --------------------------------------------------------
 

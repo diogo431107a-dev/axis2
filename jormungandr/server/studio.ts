@@ -1,6 +1,6 @@
 // The card studio, for admins: each card's definition, the prompt of each of its three pictures,
-// and the pictures CivitAI makes from them ("takes"), one of which an admin makes the card's
-// picture. Also the card-set file that brings cards and prompts in and out.
+// and the pictures CivitAI makes from them or an admin uploads ("takes"), one of which an admin
+// makes the card's picture. Also the card-set file that brings cards and prompts in and out.
 //
 // A take is made in the background: asked for, then looked at until CivitAI has finished, then
 // downloaded into takes/. While any is being made the service doesn't stop for being idle, and a
@@ -15,6 +15,7 @@ import {
   DEFAULT_STUDIO,
   MAX_WORKING,
   TAKES_KEPT,
+  wrongShape,
   readCardSet,
   readPrompt,
   readSettings,
@@ -24,7 +25,8 @@ import {
   type Take,
 } from "../shared/studio.ts";
 import { CivitaiError, randomSeed, type Civitai, type PictureJob } from "./civitai.ts";
-import { StoreError, sniffImage, type Store } from "./store.ts";
+import { imageSize } from "./image-size.ts";
+import { MAX_ART_BYTES, StoreError, sniffImage, type Store } from "./store.ts";
 
 export interface StudioOptions {
   db: DatabaseSync;
@@ -189,7 +191,12 @@ export function createStudio({
 
   // ---- Takes ---------------------------------------------------------------------------------
 
-  const takeUrl = (id: number) => `/api/studio/takes/${id}/image`;
+  // The browser keeps a take's picture for good, and SQLite gives the id of a take thrown away to the
+  // next one, so the address also says when the take was made.
+  const takeUrl = (r: TakeRow) => `/api/studio/takes/${r.id}/image?v=${Date.parse(r.created_at)}`;
+
+  /** What a take's `job` holds: what CivitAI was asked for, or the name of the file uploaded. */
+  const jobOf = (r: TakeRow) => JSON.parse(r.job) as Partial<PictureJob> & { uploaded?: string };
 
   const toTake = (r: TakeRow): Take => ({
     id: r.id,
@@ -197,8 +204,9 @@ export function createStudio({
     stage: r.stage,
     status: r.status,
     error: r.error,
-    seed: (JSON.parse(r.job) as PictureJob).seed,
-    url: r.status === "done" ? takeUrl(r.id) : null,
+    seed: jobOf(r).seed ?? null,
+    uploaded: jobOf(r).uploaded ?? null,
+    url: r.status === "done" ? takeUrl(r) : null,
     createdAt: r.created_at,
     usedAt: r.used_at,
   });
@@ -267,6 +275,33 @@ export function createStudio({
       .run(card, stage, JSON.stringify(job), at());
     const id = Number(lastInsertRowid);
     void make(api, id, job, null);
+    return toTake(rowOf(id)!);
+  }
+
+  /** Keeps an uploaded picture as a finished take of a card's stage, exactly as it was sent. */
+  function uploadTake(card: string, stage: number, name: string, bytes: Uint8Array): Take {
+    checkStage(card, stage);
+    if (bytes.length > MAX_ART_BYTES) throw new StoreError(413, "The picture is larger than 20 MB");
+    const kind = sniffImage(bytes.subarray(0, 16));
+    if (!kind) throw new StoreError(415, "That isn't a JPEG, PNG or WebP picture");
+    const size = imageSize(bytes);
+    if (!size) throw new StoreError(415, "The picture is damaged: it doesn't say how large it is");
+    const wrong = wrongShape(size.width, size.height);
+    if (wrong) throw new StoreError(400, wrong);
+    const id = transaction(() => {
+      const time = at();
+      const { lastInsertRowid } = db
+        .prepare(
+          "INSERT INTO takes (card_id, stage, status, job, created_at, finished_at) VALUES (?, ?, 'done', ?, ?, ?)",
+        )
+        .run(card, stage, JSON.stringify({ uploaded: name.slice(0, 200) }), time, time);
+      const file = `take-${lastInsertRowid}.${kind.ext}`;
+      mkdirSync(takesDir, { recursive: true, mode: 0o700 });
+      writeFileSync(join(takesDir, file), bytes);
+      db.prepare("UPDATE takes SET file = ? WHERE id = ?").run(file, lastInsertRowid);
+      return Number(lastInsertRowid);
+    });
+    prune(card, stage);
     return toTake(rowOf(id)!);
   }
 
@@ -432,6 +467,7 @@ export function createStudio({
     listTakes,
     estimate,
     generate,
+    uploadTake,
     resume,
     takeFile,
     useTake,

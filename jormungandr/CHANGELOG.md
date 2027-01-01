@@ -1,5 +1,10 @@
 # Jörmungandr changelog
 
+## Unreleased
+
+- **Upload your own pictures in the studio.** Each of a card's three pictures now has **Upload a picture…**, next to the ones CivitAI makes. It takes a JPEG, PNG or WebP up to 20 MB, at 832 × 1216 or any size in the same proportions, and keeps the file exactly as it is. A picture of another shape is refused, and you are told its size. An uploaded picture joins the stage's other pictures, and **Use** makes it the card's for everyone. It works without a CivitAI key.
+- **A new picture no longer shows as one you just threw away.** After throwing away the newest picture, the next one could appear in the studio with the old image.
+
 ## 0.0.6 — 2026-12-31
 
 - **New cards can be made in the studio.** **Make the card** did nothing when clicked; now it makes the card. The stats under the form also follow what you type in a new card, as they already did when changing one.

@@ -59,6 +59,16 @@ export function studioRoutes(studio: Studio, isAdmin: (req: Request) => boolean)
   r.post("/takes", (req, res) =>
     answer(res, () => studio.generate(String(body(req).card ?? ""), Number(body(req).stage))),
   );
+  // An uploaded picture, kept as it is among the stage's takes: { card, stage, name, image: base64 }.
+  r.post("/uploads", (req, res) =>
+    answer(res, () => {
+      const { card, stage, name, image } = body(req);
+      if (typeof image !== "string" || !/^[A-Za-z0-9+/=\s]+$/.test(image)) {
+        throw new StoreError(400, "Expected { card, stage, name, image: base64 of the picture }");
+      }
+      return studio.uploadTake(String(card ?? ""), Number(stage), String(name ?? ""), Buffer.from(image, "base64"));
+    }),
+  );
   r.get("/takes/:id/image", (req, res) => {
     const file = studio.takeFile(Number(req.params.id));
     if (!file) return void res.status(404).json({ error: "No such picture" });

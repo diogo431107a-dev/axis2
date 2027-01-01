@@ -25,6 +25,7 @@ shared/
 server/
   starter.ts      the 27 cards the game came with, put in the catalogue on the first start
   store.ts        cards, pictures and saves; Your data; forgetting deleted users
+  image-size.ts   an uploaded picture's width and height, read from its file
   studio.ts       the card studio: card editing, prompts, takes made in the background, card sets
   civitai.ts      CivitAI: its key, making a picture, its cost, looking a checkpoint up (from Valhalla)
   app.ts          routes, /healthz
@@ -57,7 +58,7 @@ deploy/
 
 **Admins.** Heimdall says who is one: Jörmungandr asks it on every request (`/whoami`), and only a user whose plan Heimdall reports as `admin` may use the studio or change pictures. The page can't claim it.
 
-**The card studio** (`/studio.html`, linked from the game's menu for admins) lists every card. For each it edits the definition (name, line, rarity, role, attack, gender, kind, lore and up to three skills, with the stats worked out as it is typed), puts it in or takes it out of the game, and holds the prompt of each of its three pictures: a title, a line saying what it shows, the prompt and the negative prompt. **Make a picture** asks CivitAI for one from the saved prompt, on the studio's checkpoint and settings (sampler, steps, CFG, clip skip, size; by default Euler a, 24 steps, CFG 4, clip skip 2, 832 × 1216) with a new random seed. It takes up to a minute; the take appears under the prompt, and **Use** makes it the card's picture for everyone. Each stage keeps its newest 12 takes, in `takes/` beside the database; at most 4 are made at once. **What does it cost?** asks CivitAI without making anything. While a take is being made the service doesn't stop for being idle, and one it stopped in the middle of is picked up again at the next start. A new card stays out of the game until it is put in.
+**The card studio** (`/studio.html`, linked from the game's menu for admins) lists every card. For each it edits the definition (name, line, rarity, role, attack, gender, kind, lore and up to three skills, with the stats worked out as it is typed), puts it in or takes it out of the game, and holds the prompt of each of its three pictures: a title, a line saying what it shows, the prompt and the negative prompt. **Make a picture** asks CivitAI for one from the saved prompt, on the studio's checkpoint and settings (sampler, steps, CFG, clip skip, size; by default Euler a, 24 steps, CFG 4, clip skip 2, 832 × 1216) with a new random seed. It takes up to a minute; the take appears under the prompt, and **Use** makes it the card's picture for everyone. Each stage keeps its newest 12 takes, in `takes/` beside the database; at most 4 are made at once. **Upload a picture…** adds the admin's own to the same takes, unchanged: a JPEG, PNG or WebP up to 20 MB that the browser can show, 832 × 1216 or another size in the same proportions (a side may be one pixel off, for rounding). The page checks it first and the server checks it again. **What does it cost?** asks CivitAI without making anything. While a take is being made the service doesn't stop for being idle, and one it stopped in the middle of is picked up again at the next start. A new card stays out of the game until it is put in.
 
 **Card sets.** The studio downloads every card, with its prompts and the settings, as one JSON file (`"format": "jormungandr-cards"`) and imports such a file, after showing what it would change. Cards and prompts are matched by the card's id: new ones are added (out of the game unless the file says `"inGame": true`), the rest changed; a prompt left `null` stays as it is, and nothing is ever deleted. That is how a series written elsewhere, such as the twelve zodiac cards, comes in. Card sets with their prompts stay out of this repository, like the pictures.
 
@@ -109,19 +110,20 @@ Every endpoint requires a Heimdall session on a plan that includes Jörmungandr 
 
 The studio's endpoints answer admins only (`403` for anyone else):
 
-| Method | Path                              | Description                                                               |
-| ------ | --------------------------------- | ------------------------------------------------------------------------- |
-| GET    | /api/studio                       | `{ hasKey, settings, prompts, takes }`: everything the studio starts with |
-| PUT    | /api/studio/settings              | Change the settings: `{ sampler, steps, cfg, clipSkip, width, height }`   |
-| POST   | /api/studio/checkpoint            | `{ link }`: look a checkpoint up on CivitAI and make pictures on it       |
-| POST   | /api/studio/cards                 | `{ card }`: a new card, out of the game                                   |
-| PUT    | /api/studio/cards/:id             | `{ card, inGame? }`: change a card (never its id), put it in or out       |
-| PUT    | /api/studio/prompts/:card/:stage  | `{ prompt }`: a stage's `{ title, note, prompt, negative }`, or null      |
-| GET    | /api/studio/estimate/:card/:stage | `{ buzz }`: what a picture would cost, asked without making it            |
-| GET    | /api/studio/takes                 | `{ takes }`, newest first                                                 |
-| POST   | /api/studio/takes                 | `{ card, stage }`: make a picture; it is `working` until done or `failed` |
-| GET    | /api/studio/takes/:id/image       | A finished take                                                           |
-| POST   | /api/studio/takes/:id/use         | Make it the card's picture for that stage                                 |
-| DELETE | /api/studio/takes/:id             | Throw it away                                                             |
-| GET    | /api/studio/set                   | The card set: every card with its prompts, and the settings               |
-| PUT    | /api/studio/set                   | Import a card set (`?preview=1`: only count)                              |
+| Method | Path                              | Description                                                                     |
+| ------ | --------------------------------- | ------------------------------------------------------------------------------- |
+| GET    | /api/studio                       | `{ hasKey, settings, prompts, takes }`: everything the studio starts with       |
+| PUT    | /api/studio/settings              | Change the settings: `{ sampler, steps, cfg, clipSkip, width, height }`         |
+| POST   | /api/studio/checkpoint            | `{ link }`: look a checkpoint up on CivitAI and make pictures on it             |
+| POST   | /api/studio/cards                 | `{ card }`: a new card, out of the game                                         |
+| PUT    | /api/studio/cards/:id             | `{ card, inGame? }`: change a card (never its id), put it in or out             |
+| PUT    | /api/studio/prompts/:card/:stage  | `{ prompt }`: a stage's `{ title, note, prompt, negative }`, or null            |
+| GET    | /api/studio/estimate/:card/:stage | `{ buzz }`: what a picture would cost, asked without making it                  |
+| GET    | /api/studio/takes                 | `{ takes }`, newest first                                                       |
+| POST   | /api/studio/takes                 | `{ card, stage }`: make a picture; it is `working` until done or `failed`       |
+| POST   | /api/studio/uploads               | `{ card, stage, name, image: base64 }`: an uploaded picture, as a finished take |
+| GET    | /api/studio/takes/:id/image       | A finished take                                                                 |
+| POST   | /api/studio/takes/:id/use         | Make it the card's picture for that stage                                       |
+| DELETE | /api/studio/takes/:id             | Throw it away                                                                   |
+| GET    | /api/studio/set                   | The card set: every card with its prompts, and the settings                     |
+| PUT    | /api/studio/set                   | Import a card set (`?preview=1`: only count)                                    |
