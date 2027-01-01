@@ -2,6 +2,7 @@
 import { CURRENCIES, CURRENCY_LABELS } from "../billing.ts";
 import { COUNTRIES } from "../countries.ts";
 import { html, raw, type Html } from "../html.ts";
+import { STOA_ASSETS } from "../stoa.ts";
 import { VERSIONS } from "../versions.ts";
 import { BIFROST_CSS } from "./bifrost-look.ts";
 import type { User } from "../users.ts";
@@ -74,6 +75,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 h3.gap{margin-top:20px}
 h2 + h3.gap{margin-top:0}
 .small{font-size:13px}
+.nowrap{white-space:nowrap}
 .trap{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
 .app{display:block;padding:16px 18px;border:1px solid var(--line);border-radius:var(--radius);background:var(--card);color:var(--text);text-decoration:none}
@@ -123,6 +125,9 @@ border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 20px 60px 
 .about-box p{margin:0}
 .about-box .facts{margin-top:14px;font-variant-numeric:tabular-nums}
 .about-box .small{margin-top:12px}
+.stoa{align-self:flex-end;margin:0 12px 12px;position:relative;z-index:1;line-height:0;border-radius:8px}
+.stoa:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (min-width:1120px){.stoa{position:fixed;right:0;bottom:0}}
 `;
 
 // Shows every <time datetime> in the reader's own time zone, the suite's way whatever their language:
@@ -130,6 +135,12 @@ border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 20px 60px 
 const LOCAL_TIMES = `document.querySelectorAll("time[datetime]").forEach(function(t){var d=new Date(t.getAttribute("datetime"));
 function p(n){return String(n).padStart(2,"0")}
 if(!isNaN(d))t.textContent=d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+" "+p(d.getHours())+":"+p(d.getMinutes())});`;
+
+// The way to Stoa: a small tombstone in the corner. Inside the page, so the policy of every other page stays as strict.
+const TOMBSTONE = `data:image/webp;base64,${STOA_ASSETS.get("tombstone.webp")?.body.toString("base64") ?? ""}`;
+const TO_STOA = html`<a class="stoa" href="/stoa" title="Stoa"
+  ><img src="${TOMBSTONE}" alt="Stoa" width="52" height="52"
+/></a>`;
 
 /** A moment, shown in UTC until the page's script shows it in the reader's time zone. */
 export function time(ms: number | null): Html {
@@ -239,6 +250,7 @@ export function layout(
         </header>
         ${ABOUT}
         <main class="${narrow ? "narrow" : ""}">${body}</main>
+        ${TO_STOA}
         <script nonce="${nonce}">
           ${raw(LOCAL_TIMES + script)};
         </script>

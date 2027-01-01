@@ -2,17 +2,27 @@
 import type { PlanStatus } from "../billing.ts";
 import { html, type Html } from "../html.ts";
 import type { ModuleEntry } from "../modules.ts";
-import { endsAt, type Session } from "../sessions.ts";
+import { endsAt, type Session, type Sessions } from "../sessions.ts";
 import { TIERS, TIER_LABELS, canOpen, isVisible, tiersAbove, type Tier } from "../tiers.ts";
 import type { User } from "../users.ts";
 import { paidLine } from "./draupnir.ts";
 import { alert, layout, time, tip, type PageContext } from "./layout.ts";
+
+type UsageRows = ReturnType<Sessions["usageSummary"]>;
+
+/** "5 h 10 min", "0 min": whole minutes, rounded down, with spaces that don't break the line. */
+export function duration(ms: number): string {
+  const minutes = Math.floor(ms / 60_000);
+  const hours = Math.floor(minutes / 60);
+  return hours === 0 ? `${minutes}\u00a0min` : `${hours.toLocaleString("en-US")}\u00a0h\u00a0${minutes % 60}\u00a0min`;
+}
 
 type SignedIn = PageContext & { user: User; csrf: string };
 
 export function homePage(
   ctx: SignedIn,
   session: Session,
+  usage: UsageRows,
   plan: PlanStatus,
   paymentsOpen: boolean,
   notice?: string,
@@ -45,6 +55,31 @@ export function homePage(
           <a class="button secondary" href="/account">Account</a>
           ${user.tier === "admin" ? html`<a class="button secondary" href="/admin">Admin panel</a>` : ""}
         </div>
+      </div>
+      <div class="card">
+        <h2 class="tipped">
+          Session statistics
+          ${tip("usage-tip", "session statistics", "Session time runs while you are signed in on any device, even with nothing open. Active time runs while an app asks the server for something at least every 5 minutes. Neither is worked time: that is in Urd. Days follow Brasília time.")}
+        </h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Period</th>
+              <th>Session time</th>
+              <th>Active time</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${usage.map(
+              (u) =>
+                html`<tr>
+                  <td>${u.label}<br /><span class="small muted">${u.since ? "since " : ""}<span class="nowrap">${u.shown}</span></span></td>
+                  <td>${duration(u.signedMs)}</td>
+                  <td>${duration(u.activeMs)}</td>
+                </tr>`,
+            )}
+          </tbody>
+        </table>
       </div>`,
   );
 }

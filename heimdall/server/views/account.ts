@@ -14,7 +14,13 @@ export interface AccountMessages {
   error?: { section: "name" | "email" | "country" | "currency" | "password" | "devices"; message: string } | undefined;
 }
 
-export function accountPage(ctx: SignedIn, current: Session, sessions: readonly Session[], m: AccountMessages): Html {
+export function accountPage(
+  ctx: SignedIn,
+  current: Session,
+  sessions: readonly Session[],
+  stoa: boolean,
+  m: AccountMessages,
+): Html {
   const { user, csrf } = ctx;
   const err = (section: NonNullable<AccountMessages["error"]>["section"]) =>
     m.error?.section === section ? alert(m.error.message) : "";
@@ -167,6 +173,22 @@ export function accountPage(ctx: SignedIn, current: Session, sessions: readonly 
               </form>`
             : ""
         }
-      </section>`,
+      </section>
+
+      ${
+        stoa
+          ? html`<section class="card">
+              <h2>Stoa</h2>
+              <p class="small muted">
+                Heimdall keeps what you answered in Stoa, except about your health and orgasms, which is never kept.
+              </p>
+              <form method="post" action="/stoa/forget" class="actions">
+                ${csrfField}
+                <a class="button secondary" href="/stoa?change=1">Change my answers for Stoa</a>
+                <button type="submit" class="secondary">Forget my answers</button>
+              </form>
+            </section>`
+          : ""
+      }`,
   );
 }
