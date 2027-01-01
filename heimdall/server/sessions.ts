@@ -3,6 +3,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { DEFAULT_TIME_ZONE, addMonths, billingDay, type BillingDay } from "./billing.ts";
+import { Usage } from "./usage.ts";
 import { toUser, type User } from "./users.ts";
 
 const HOUR = 60 * 60_000;
@@ -109,11 +110,13 @@ export class Sessions {
   private readonly db: DatabaseSync;
   private readonly clock: () => number;
   private readonly timeZone: string;
+  private readonly usage: Usage;
 
   constructor(db: DatabaseSync, clock: () => number = Date.now, timeZone: string = DEFAULT_TIME_ZONE) {
     this.db = db;
     this.clock = clock;
     this.timeZone = timeZone;
+    this.usage = new Usage(db, clock, timeZone);
   }
 
   create(userId: string, remember: boolean, userAgent: string, ip: string): { token: string; session: Session } {
@@ -148,6 +151,7 @@ export class Sessions {
         session.userAgent,
         ip,
       );
+    this.usage.active(userId);
     return { token, session };
   }
 
@@ -177,6 +181,7 @@ export class Sessions {
     if (!r) return null;
     const session = toSession(r);
     if (endsAt(session) <= this.clock()) {
+      this.settle(session.userId);
       this.db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(r.token_hash);
       return null;
     }
@@ -190,6 +195,22 @@ export class Sessions {
     if (now - session.lastSeenAt < TOUCH_INTERVAL_MS) return;
     this.db.prepare("UPDATE sessions SET last_seen_at = ? WHERE id = ?").run(now, session.id);
     session.lastSeenAt = now;
+    this.usage.active(session.userId);
+  }
+
+  /** Counts the user's signed-in time up to now. Needed before any of their sessions is deleted. */
+  private settle(userId: string): void {
+    const rows = this.db.prepare("SELECT * FROM sessions WHERE user_id = ?").all(userId) as unknown as Row[];
+    this.usage.settle(
+      userId,
+      rows.map(toSession).map((s) => ({ from: s.createdAt, to: endsAt(s) })),
+    );
+  }
+
+  /** How long the user was signed in and active, for the main screen. */
+  usageSummary(userId: string): ReturnType<Usage["summary"]> {
+    this.settle(userId);
+    return this.usage.summary(userId);
   }
 
   /** Opens the admin panel for SUDO_MS, after the password was entered again. */
@@ -215,16 +236,23 @@ export class Sessions {
 
   /** Ends one session by its cookie value. */
   end(token: string | undefined): void {
-    if (token) this.db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(hashToken(token));
+    if (!token) return;
+    const hash = hashToken(token);
+    const r = this.db.prepare("SELECT user_id FROM sessions WHERE token_hash = ?").get(hash);
+    if (!r) return;
+    this.settle((r as { user_id: string }).user_id);
+    this.db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(hash);
   }
 
   /** Ends one of a user's sessions by its public id. */
   endById(userId: string, id: string): boolean {
+    this.settle(userId);
     return this.db.prepare("DELETE FROM sessions WHERE user_id = ? AND id = ?").run(userId, id).changes > 0;
   }
 
   /** Ends every session of a user, except the one with id `keepId`. Returns how many ended. */
   endAllForUser(userId: string, keepId?: string): number {
+    this.settle(userId);
     return Number(
       this.db.prepare("DELETE FROM sessions WHERE user_id = ? AND id IS NOT ?").run(userId, keepId ?? null).changes,
     );
@@ -233,15 +261,14 @@ export class Sessions {
   /** Deletes ended sessions. */
   sweep(): number {
     const now = this.clock();
-    return Number(
-      this.db
-        .prepare(
-          `DELETE FROM sessions WHERE expires_at <= ?1
+    const ended = `expires_at <= ?1
              OR (remember = 1 AND last_seen_at + ?2 <= ?1)
-             OR (remember = 0 AND last_seen_at + ?3 <= ?1)`,
-        )
-        .run(now, LONG_IDLE_MS, SHORT_IDLE_MS).changes,
-    );
+             OR (remember = 0 AND last_seen_at + ?3 <= ?1)`;
+    const users = this.db
+      .prepare(`SELECT DISTINCT user_id FROM sessions WHERE ${ended}`)
+      .all(now, LONG_IDLE_MS, SHORT_IDLE_MS) as { user_id: string }[];
+    for (const u of users) this.settle(u.user_id);
+    return Number(this.db.prepare(`DELETE FROM sessions WHERE ${ended}`).run(now, LONG_IDLE_MS, SHORT_IDLE_MS).changes);
   }
 }
 

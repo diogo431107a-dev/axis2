@@ -1,5 +1,5 @@
 // Heimdall's database: users, their sessions, the links sent by email, the feed of deleted
-// users for the modules, Bifrost's counts and favorites, the record of admin actions, and Draupnir's payments.
+// users for the modules, Bifrost's counts and favorites, how long each user was signed in and active, the record of admin actions, and Draupnir's payments.
 //
 // One SQLite file in the default rollback-journal mode (no WAL), so a backup is that one file.
 // Every time is a Unix time in milliseconds (INTEGER), compared as numbers.
@@ -142,6 +142,25 @@ const migrations: ((db: DatabaseSync) => void)[] = [
         user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
         module  TEXT NOT NULL,
         PRIMARY KEY (user_id, module)
+      );
+    `);
+  },
+  // v9: how long each user was signed in and active, per day in the billing time zone. Sums only.
+  (db) => {
+    db.exec(`
+      CREATE TABLE usage_days (
+        user_id   TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        day       TEXT NOT NULL,                    -- 'YYYY-MM-DD'
+        signed_ms INTEGER NOT NULL DEFAULT 0,
+        active_ms INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (user_id, day)
+      );
+
+      -- Up to when each user's time is in usage_days.
+      CREATE TABLE usage_marks (
+        user_id      TEXT PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+        signed_until INTEGER NOT NULL DEFAULT 0,
+        active_at    INTEGER NOT NULL DEFAULT 0     -- the last request
       );
     `);
   },

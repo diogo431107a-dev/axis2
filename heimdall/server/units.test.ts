@@ -284,7 +284,8 @@ test("the database moves Bifrost's counts for Valhalla 2 to Valhalla", async () 
     const before = openDb(file);
     before.exec("PRAGMA foreign_keys = OFF");
     before.exec("INSERT INTO app_visits (user_id, module, count) VALUES ('u1', 'valhalla2', 3), ('u1', 'tyr', 2)");
-    before.exec("DROP TABLE app_favorites"); // made by a later step, so not there at v6
+    // Made by later steps, so not there at v6.
+    before.exec("DROP TABLE app_favorites; DROP TABLE usage_days; DROP TABLE usage_marks");
     before.exec("PRAGMA user_version = 6");
     before.close();
     const after = openDb(file);

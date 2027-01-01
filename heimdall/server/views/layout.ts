@@ -74,6 +74,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 h3.gap{margin-top:20px}
 h2 + h3.gap{margin-top:0}
 .small{font-size:13px}
+.nowrap{white-space:nowrap}
 .trap{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
 .app{display:block;padding:16px 18px;border:1px solid var(--line);border-radius:var(--radius);background:var(--card);color:var(--text);text-decoration:none}

@@ -1,5 +1,9 @@
 # Heimdall 2 changelog
 
+## Unreleased
+
+- **Session statistics, on Home.** Under the "Open Bifrost" button, Heimdall shows your session time and your active time for today, the last 7 days, this month and in total. Session time is how long you were signed in, even with nothing open. Active time is how long the apps kept asking the server for something, with no more than 5 minutes between requests, so an app that refreshes on its own while it is showing (Atman, Hermod) counts. Several devices at once count once. Active time starts at zero with this version; session time also includes the sessions open right now, from when they were signed in. Only the two sums per day are kept, never which app you used. These are not your worked hours: Urd keeps those.
+
 ## 0.0.72 — 2027-01-01
 
 - **Newer mail library.** The library that sends Heimdall's mail is up to date, which clears the security warnings about its old version. Nothing changes in the mails.

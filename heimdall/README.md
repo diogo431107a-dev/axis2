@@ -18,6 +18,7 @@ server/
   db.ts          the database and its migrations
   users.ts       accounts, and the rules for usernames, names, emails and passwords
   sessions.ts    sessions and their lifetimes
+  usage.ts       session time and active time per day, for Home
   tokens.ts      the links sent by email
   tiers.ts       the plans and what each opens
   modules.ts     the installed modules (and other apps, from deploy/links), read from /etc/axis2/modules.d
@@ -123,6 +124,10 @@ Draupnir (`/draupnir`) is where users pay for Tier 1, Tier 2 or Tier 3 a month, 
   - It ends at 04:00 Brasília time (`BILLING_TIME_ZONE`, as for payments), so nobody is signed out in the middle of the day.
   - Leave it unticked on a computer others use: whoever opens that browser within 48 hours is signed in, to Janus's passwords too.
 - Using any module counts as use. The Account page lists every device signed in, and can sign out one or all the others.
+- **Home shows session statistics:** today, the last 7 days (today included), this calendar month and in total, for the signed-in user only. Days are counted in `BILLING_TIME_ZONE`.
+  - **Session time** is how long you were signed in on any device, even with nothing open. Closing the browser without "Keep me signed in" doesn't tell Heimdall, so that session counts until its 12 hours are over.
+  - **Active time** adds up the gaps of at most 5 minutes between requests to Heimdall, which every request to a module makes. Reading longer than that without touching anything isn't counted. An app that refreshes on its own is counted while it does.
+  - Several devices at once count once. The database keeps the two sums per user and day, not which module was used. They are deleted with the account. Worked time is Urd's, and has nothing to do with these.
 - **What signs people out:**
   - Changing the password signs out every other device.
   - A password reset by email signs out every device.

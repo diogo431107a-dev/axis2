@@ -670,6 +670,7 @@ export function createApp(cfg: AppConfig) {
         homePage(
           signedInCtx(ctx, cur),
           cur.session,
+          sessions.usageSummary(cur.user.id),
           billing.status(cur.user.id),
           paypal !== null,
           takeFlash(cur.session),
