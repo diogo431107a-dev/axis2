@@ -2,6 +2,11 @@
 
 Each module has its own changelog in its folder. This file lists the releases of Axis 2 as a whole, with every module's version at the time.
 
+## 0.0.280 — 2027-01-01
+
+- **Stoa speaks at the end.** A recording plays as the words start falling on the last screen.
+- Modules: Heimdall 0.0.77, Atman 0.0.28, Angel Saga 0.0.16, Loggbok 0.0.20, Vinr 0.0.14, Chronos 0.0.19, Yggdrasil 0.0.23, Janus 0.0.23, Papyrus 0.0.13, Valkyrie 0.0.13, Mimir 0.0.11, Urd 0.0.10, Every Man is a Star 0.0.7, Fafnir Personal Finances 0.0.13, Tyr 0.0.7, Althing 0.0.7, Valhalla 0.0.14, Hermod 0.0.7, Jörmungandr 0.0.15, Valgrind 0.0.4, Skalds 0.0.4, Runar 0.0.6.
+
 ## 0.0.278 — 2027-01-01
 
 - **Stoa, a life clock in Heimdall.** A small tombstone in the corner of every Heimdall page opens it. It asks a few questions and shows your life in large numbers.

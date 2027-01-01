@@ -1,6 +1,6 @@
 # Heimdall 2 changelog
 
-## Unreleased
+## 0.0.77 — 2027-01-01
 
 - **Stoa speaks at the end.** When you leave, a recording plays from the moment the words start falling on the page. The last screen stays until you click, and clicking fades the sound out. If your browser blocks sound, the page is the same, in silence.
 
