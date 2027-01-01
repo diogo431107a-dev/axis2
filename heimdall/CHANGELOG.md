@@ -1,5 +1,12 @@
 # Heimdall 2 changelog
 
+## Unreleased
+
+- **Newer mail library.** The library that sends Heimdall's mail is up to date, which clears the security warnings about its old version. Nothing changes in the mails.
+- **Sign-in limits hold for IPv6 too.** Addresses of the same IPv6 network now count as one, so someone can't get more tries at a password, or ask for more mails, by changing address within it.
+- **Email addresses are checked more strictly.** Addresses with characters like `<`, `(` or `,` are refused, so the address kept is always the one written to.
+- **A memory limit.** Heimdall can't use more than 1 GB of memory, far more than it needs. Past that it restarts, instead of crowding out the mail server.
+
 ## 0.0.68 — 2027-01-01
 
 - **A new password cancels a waiting email change.** Resetting or changing your password now stops any link to change your email that hasn't been opened yet, and the Account page says so when you change it there. If you did ask for the email change yourself, ask again.
