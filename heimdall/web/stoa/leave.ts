@@ -1,14 +1,16 @@
 // The way out: Seneca, and De brevitate vitae 3.1. The words drop onto the page one at a time, then the
-// translation appears under them. It lingers; a click or a key ends it.
+// translation appears under them. A recording plays from the first word. It lingers; a click or a key ends it.
 import { $, fill, still } from "./dom.ts";
 import { LATIN } from "./facts.ts";
 import { end } from "./state.ts";
+import { openVoice } from "./voice.ts";
 
 const words = LATIN.split(" ");
 
 export function leave(): void {
   end();
   const fin = $("fin");
+  const voice = openVoice();
   const later = (ms: number, fn: () => void) => setTimeout(fn, ms);
   const landed = 6800 + (still ? 0 : words.length * 420 + 1300);
   fill(
@@ -29,12 +31,16 @@ export function leave(): void {
     fin.querySelector("img")?.classList.add("in2");
   });
   later(5000, () => $("leaf").classList.add("in2"));
-  later(6800, () => $("lat").classList.add("fall"));
+  later(6800, () => {
+    $("lat").classList.add("fall");
+    voice.play();
+  });
   later(landed, () => $("eng").classList.add("in2"));
   later(landed + 2500, () => {
     const out = () => {
       removeEventListener("click", out);
       removeEventListener("keydown", out);
+      voice.stop(still ? 0 : 2);
       for (const e of fin.children) {
         (e as HTMLElement).style.transitionDuration = "2s";
         e.classList.remove("in2");

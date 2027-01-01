@@ -20,7 +20,7 @@ server/
   sessions.ts    sessions and their lifetimes
   usage.ts       session time and active time per day, for Home and Stoa
   stoa.ts        Stoa's answers, and the files of its page
-  copy-assets.ts puts Stoa's pictures, fonts and stylesheet in dist (part of the build)
+  copy-assets.ts puts Stoa's pictures, recording, fonts and stylesheet in dist (part of the build)
   tokens.ts      the links sent by email
   tiers.ts       the plans and what each opens
   modules.ts     the installed modules (and other apps, from deploy/links), read from /etc/axis2/modules.d
@@ -30,7 +30,7 @@ server/
   html.ts        the escaping template tag
   cli.ts         the server command (axis2-heimdall)
   views/         the pages and the emails
-web/stoa/        Stoa's page in the browser: its calculations, script, look, pictures and fonts
+web/stoa/        Stoa's page in the browser: its calculations, script, look, pictures, recording and fonts
 deploy/
   axis2-heimdall.service   systemd unit
   axis2-heimdall.caddy     Caddy site
@@ -87,8 +87,9 @@ Stoa (`/stoa`) is a life clock in the spirit of the Stoics. It opens from the sm
 - **The life clock is the one 12-hour clock in Axis 2:** born at midnight, gone by 11:59 PM. Every real date and time is written the suite's way.
 - **"Your time in Axis"** is the total active time on Home, since the first day any was counted.
 - **Its security policy is its own** (`STOA_CSP`): files only from Heimdall, no inline styles or scripts. Every other page keeps the strict one. Scripts write `data-css="…"` instead of `style="…"` (`dom.ts`).
+- **A recording plays on the way out** (`seneca.mp3`, 19 seconds), from the moment the words start falling. Leaving fades it out. If the browser refuses sound or the file is late, the page is the same in silence (`voice.ts`).
 - **Passages are word for word** from published translations. The calculations must keep giving the numbers in `server/stoa-expected.json`.
-- **Credits:** life expectancy from the UN's World Population Prospects 2024; cities from GeoNames (CC BY 4.0); the fonts GFS Didot and Commissioner (OFL, licences beside them). The pictures are the owner's.
+- **Credits:** life expectancy from the UN's World Population Prospects 2024; cities from GeoNames (CC BY 4.0); the fonts GFS Didot and Commissioner (OFL, licences beside them). The pictures are the owner's, and the owner supplied the recording.
 
 ## Payments (Draupnir)
 

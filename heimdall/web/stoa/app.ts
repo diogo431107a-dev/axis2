@@ -6,6 +6,7 @@ import { estimate } from "./engine.ts";
 import { leave } from "./leave.ts";
 import { draw, life, quiet } from "./life.ts";
 import { answers, given, knowsCountry, show } from "./state.ts";
+import { fetchVoice } from "./voice.ts";
 import { wait } from "./wait.ts";
 
 /** Health and orgasms stay in this page. The account's country is already Heimdall's. */
@@ -31,7 +32,10 @@ function begin(): void {
       console.error("The answers were not kept:", err);
       $("unsaved").hidden = false;
     });
-    wait(estimate(answers), life);
+    wait(estimate(answers), () => {
+      life();
+      fetchVoice();
+    });
   }, door);
 }
 

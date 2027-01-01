@@ -1,4 +1,4 @@
-// Copies what tsc doesn't (Stoa's pictures, fonts and stylesheet) from web/stoa to dist/web/stoa, next to
+// Copies what tsc doesn't (Stoa's pictures, recording, fonts and stylesheet) from web/stoa to dist/web/stoa, next to
 // the scripts. `pnpm build` runs it from the checkout, after tsc.
 // Usage: node server/copy-assets.ts
 import { cpSync } from "node:fs";

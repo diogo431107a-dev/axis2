@@ -24,6 +24,7 @@ export interface Asset {
 const TYPES: Readonly<Record<string, string>> = {
   ".css": "text/css; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
+  ".mp3": "audio/mpeg",
   ".ts": "text/javascript; charset=utf-8",
   ".webp": "image/webp",
   ".woff2": "font/woff2",
