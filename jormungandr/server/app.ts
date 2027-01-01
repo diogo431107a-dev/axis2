@@ -38,6 +38,7 @@ export function createApp({ store, studio, heimdall }: AppOptions): express.Expr
   // Bodies are read only once the user is known. A picture is the largest thing sent.
   app.use("/api/art", express.json({ limit: ART_BODY }));
   app.use("/api/data", express.json({ limit: "8mb" }));
+  app.use("/api/studio/uploads", express.json({ limit: ART_BODY }));
   app.use("/api/studio/set", express.json({ limit: "8mb" }));
   app.use("/api", express.json({ limit: "2mb" }));
 

@@ -229,6 +229,49 @@ describe("the studio", () => {
     assert.equal(readdirSync(join(dir, "takes")).length, TAKES_KEPT);
   });
 
+  test("takes an uploaded picture of the right proportions, as it is, and makes it the card's", async () => {
+    const png = (width: number, height: number, tail = 0) => {
+      const b = Buffer.alloc(34, tail);
+      b.write("\x89PNG\r\n\x1a\n\0\0\0\rIHDR", "latin1");
+      b.writeUInt32BE(width, 16);
+      b.writeUInt32BE(height, 20);
+      return b;
+    };
+    const send = (user: string, bytes: Uint8Array, more = {}) =>
+      api(user, "POST", "/api/studio/uploads", {
+        card: "scylla",
+        stage: 2,
+        name: "scylla.png",
+        image: Buffer.from(bytes).toString("base64"),
+        ...more,
+      });
+    assert.equal((await send("ana", png(832, 1216))).status, 403);
+    const wide = await send("root", png(1216, 832));
+    assert.equal(wide.status, 400);
+    assert.match(String(wide.body!.error), /^The picture is 1216 × 832\. It must be 832 × 1216/);
+    assert.equal((await send("root", Buffer.from("hello"))).status, 415);
+    assert.equal((await send("root", new Uint8Array(JPEG))).status, 415, "a JPEG that doesn't say its size");
+    assert.equal((await send("root", png(832, 1216), { image: 5 })).status, 400);
+    assert.equal((await send("root", png(832, 1216), { stage: 3 })).status, 400);
+    assert.equal((await send("root", png(832, 1216), { card: "nobody" })).status, 404);
+
+    const up = await send("root", png(1664, 2432, 1));
+    assert.equal(up.status, 200);
+    const take = up.body as unknown as Take;
+    assert.deepEqual([take.status, take.uploaded, take.seed, take.usedAt], ["done", "scylla.png", null, null]);
+    assert.deepEqual(Buffer.from((await api("root", "GET", take.url!)).bytes), png(1664, 2432, 1));
+    const used = await api("root", "POST", `/api/studio/takes/${take.id}/use`, {});
+    assert.deepEqual(Buffer.from((await api("ana", "GET", String(used.body!.url))).bytes), png(1664, 2432, 1));
+
+    // A take thrown away can leave its id to the next one, whose address must still be new.
+    assert.equal((await api("root", "DELETE", `/api/studio/takes/${take.id}`)).status, 204);
+    await new Promise((r) => setTimeout(r, 2));
+    const next = (await send("root", png(832, 1216, 2))).body as unknown as Take;
+    assert.equal(next.id, take.id);
+    assert.notEqual(next.url, take.url);
+    assert.equal((await api("root", "DELETE", `/api/studio/takes/${next.id}`)).status, 204);
+  });
+
   test("picks up a picture the last run left unfinished", async () => {
     const job = { ...asked.at(-1)!, seed: 1234567890 };
     db.prepare(

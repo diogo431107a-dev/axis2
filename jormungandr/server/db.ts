@@ -72,7 +72,7 @@ const migrations: ((db: DatabaseSync) => void)[] = [
         card_id     TEXT NOT NULL REFERENCES cards (id),
         stage       INTEGER NOT NULL CHECK (stage BETWEEN 0 AND 2),
         status      TEXT NOT NULL CHECK (status IN ('working', 'done', 'failed')),
-        job         TEXT NOT NULL,  -- the PictureJob as JSON: prompt, checkpoint, settings, seed
+        job         TEXT NOT NULL,  -- the PictureJob as JSON; for an uploaded picture { uploaded: file name }
         workflow    TEXT,           -- CivitAI's id for it, once submitted
         file        TEXT,           -- its name in takes/, once done
         error       TEXT,
