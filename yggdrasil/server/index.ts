@@ -202,9 +202,6 @@ app.put("/api/files/:id/preview", auth.requireUser, uploadGuard, async (req, res
   }
 });
 
-// An imported data file holds the whole outline; an OPML import sends a few thousand bullets.
-app.use("/api/data", express.json({ limit: "64mb" }));
-app.use(express.json({ limit: "10mb" }));
 app.use("/api", auth.sameOriginWrites, auth.requireUser, (req, res, next) => {
   res.set("Cache-Control", "no-store");
   // A page names the user (their Heimdall id) whose tree it shows. If someone else has signed in since (in another
@@ -215,6 +212,10 @@ app.use("/api", auth.sameOriginWrites, auth.requireUser, (req, res, next) => {
   }
   next();
 });
+// Bodies are read only once the user is known: anyone could send large ones otherwise.
+// An imported data file holds the whole outline; an OPML import sends a few thousand bullets.
+app.use("/api/data", express.json({ limit: "64mb" }));
+app.use("/api", express.json({ limit: "10mb" }));
 
 // The signed-in user
 app.get("/api/me", auth.me);
